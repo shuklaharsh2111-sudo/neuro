@@ -1757,3 +1757,93 @@ a.attach-item__name:hover {
 .company-toast__boxes .stats-grid {
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
 }
+
+/* ---------- Members dropdown list ---------- */
+.member-menu {
+  gap: 2px;
+  padding: 6px;
+}
+
+.member-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  font-size: 13px;
+  color: var(--text-h);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.member-option:hover {
+  background: #f3f4f6;
+}
+
+.member-option--on {
+  background: #f3f4f6;
+  font-weight: 600;
+}
+
+.member-option input {
+  width: auto;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--ink);
+}
+
+.member-option b {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  font-size: 10px;
+  color: #fff;
+  background: var(--ink);
+  border-radius: 50%;
+}
+
+.member-option span {
+  flex: 1;
+}
+
+/* ---------- Yellow revision button ---------- */
+.review__person {
+  flex-wrap: wrap;
+}
+
+.review__btn--revision {
+  width: auto;
+  gap: 4px;
+  padding: 0 8px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #92400e;
+  background: #fde047;
+  border-color: #facc15;
+}
+
+.review__btn--revision:hover,
+.review__btn--revision[aria-pressed='true'] {
+  color: #713f12;
+  background: #facc15;
+  border-color: #eab308;
+}
+
+.review__seg--revision {
+  background: #facc15;
+}
+
+.review__summary--rev {
+  color: #a16207;
+}
+
+.review__person--revision {
+  border-color: #fde047;
+  background: #fefce8;
+}
+
+.review__mark--revision {
+  background: #eab308;
+}
