@@ -1,8 +1,18 @@
-import { useState } from 'react'
-import { CirclePlus, Loader, CircleCheck, TriangleAlert } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { CirclePlus, Loader, CircleCheck, BadgeCheck, TriangleAlert } from 'lucide-react'
 import StatCard from './StatCard'
 import NewTaskModal from './NewTaskModal'
-import { companies, getCompanyStats } from '../data/dashboardData'
+import { companies, getCompanyStats, getCompanyOverdueTasks } from '../data/dashboardData'
+
+const OVERDUE_DELAY_MS = 450
+const BOXES_DELAY_MS = 900
+
+const formatDue = (iso) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  })
 
 function CompanyLogo({ company }) {
   return company.logo ? (
@@ -17,21 +27,92 @@ function CompanyLogo({ company }) {
 export default function CompanyLogos({ user }) {
   // First company is open by default so the section never looks empty.
   const [selectedId, setSelectedId] = useState(companies[0].id)
+  const [showOverdue, setShowOverdue] = useState(true)
+  const [showBoxes, setShowBoxes] = useState(true)
   const [showNewTask, setShowNewTask] = useState(false)
+
+  const rowRef = useRef(null)
+  const logoRefs = useRef({})
+  const toastRef = useRef(null)
+  const arrowRef = useRef(null)
+  const timersRef = useRef([])
+
   const selected = companies.find((c) => c.id === selectedId)
   const stats = selected ? getCompanyStats(selected.id) : null
+  const overdueTasks = selected ? getCompanyOverdueTasks(selected.id) : []
 
-  const toggle = (id) => setSelectedId((current) => (current === id ? null : id))
+  // Place the toast under the chosen logo and point its arrow at it.
+  useLayoutEffect(() => {
+    if (!selectedId) return undefined
+
+    const place = () => {
+      const row = rowRef.current
+      const logo = logoRefs.current[selectedId]
+      const toast = toastRef.current
+      const arrow = arrowRef.current
+      if (!row || !logo || !toast || !arrow) return
+      const center = logo.offsetLeft + logo.offsetWidth / 2
+      const width = toast.offsetWidth
+      const left = Math.max(0, Math.min(center - width / 2, row.clientWidth - width))
+      toast.style.left = `${left}px`
+      arrow.style.left = `${center - left - 6}px`
+    }
+
+    place()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [selectedId])
+
+  useEffect(() => () => timersRef.current.forEach(clearTimeout), [])
+
+  const select = (id) => {
+    timersRef.current.forEach(clearTimeout)
+    timersRef.current = []
+    setShowOverdue(false)
+    setShowBoxes(false)
+    if (id === selectedId) {
+      setSelectedId(null)
+      return
+    }
+    // Summary first, then the overdue box, then the task boxes.
+    setSelectedId(id)
+    timersRef.current = [
+      setTimeout(() => setShowOverdue(true), OVERDUE_DELAY_MS),
+      setTimeout(() => setShowBoxes(true), BOXES_DELAY_MS),
+    ]
+  }
+
+  const donePct = stats && stats.total ? Math.round((stats.completed / stats.total) * 100) : 0
+  const summary = stats && [
+    { label: 'New Tasks', value: stats.new, hint: 'Waiting to start' },
+    { label: 'Work in Progress', value: stats.inProgress, hint: 'Being worked on' },
+    {
+      label: 'Completed Tasks',
+      value: stats.completed,
+      hint: `${donePct}% of ${stats.total} tasks`,
+      hintTone: 'good',
+    },
+    { label: 'Approved', value: stats.approved, hint: 'Signed off', hintTone: 'good' },
+    {
+      label: 'Overdue',
+      value: stats.overdue,
+      hint: stats.overdue > 0 ? 'Past due date' : 'Nothing overdue',
+      hintTone: stats.overdue > 0 ? 'bad' : 'good',
+    },
+  ]
 
   return (
     <div>
-      <div className="company-logos">
+      <div className="company-logos" ref={rowRef}>
         {companies.map((company) => (
           <button
             key={company.id}
+            ref={(el) => {
+              logoRefs.current[company.id] = el
+            }}
             type="button"
             className={`company-logo${selectedId === company.id ? ' company-logo--active' : ''}`}
-            onClick={() => toggle(company.id)}
+            onClick={() => select(company.id)}
             aria-pressed={selectedId === company.id}
             aria-label={company.name}
             title={company.name}
@@ -43,22 +124,70 @@ export default function CompanyLogos({ user }) {
       </div>
 
       {selected && (
-        <div className="company-panel">
-          <div className="company-panel__head">
-            <h3 className="company-panel__title">{selected.name}</h3>
-            <span className="company-panel__meta">{stats.total} tasks in total</span>
-          </div>
-          <div className="stats-grid">
-            <StatCard
-              label="New"
-              value={stats.new}
-              icon={CirclePlus}
-              onAction={() => setShowNewTask(true)}
-              actionLabel="Add new task"
-            />
-            <StatCard label="Work in Progress" value={stats.inProgress} icon={Loader} />
-            <StatCard label="Completed" value={stats.completed} icon={CircleCheck} />
-            <StatCard label="Overdue" value={stats.overdue} icon={TriangleAlert} />
+        <div className="company-toast-wrap">
+          <div
+            key={selected.id}
+            ref={toastRef}
+            className="company-toast"
+            role="status"
+            aria-label={`${selected.name} task details`}
+          >
+            <span className="company-toast__arrow" ref={arrowRef} />
+
+            <div className="company-toast__head">
+              <h3>{selected.name}</h3>
+              <span>{stats.total} tasks in total</span>
+            </div>
+
+            <div className="company-toast__summary">
+              <div className="stats-grid">
+                {summary.map((card) => (
+                  <StatCard key={card.label} {...card} />
+                ))}
+              </div>
+            </div>
+
+            {showOverdue && (
+              <div className="company-toast__overdue">
+                <div className="company-toast__overdue-head">
+                  <TriangleAlert size={13} />
+                  Overdue tasks
+                  <b>{overdueTasks.length}</b>
+                </div>
+                {overdueTasks.length === 0 ? (
+                  <p className="company-toast__none">No overdue tasks</p>
+                ) : (
+                  <ul>
+                    {overdueTasks.map((t) => (
+                      <li key={t.id}>
+                        <span className="company-toast__task">{t.title}</span>
+                        <span className="company-toast__late">
+                          due {formatDue(t.dueDate)} · {t.daysLate} {t.daysLate === 1 ? 'day' : 'days'} late
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+
+            {showBoxes && (
+              <div className="company-toast__boxes">
+                <div className="stats-grid">
+                  <StatCard
+                    label="New"
+                    value={stats.new}
+                    icon={CirclePlus}
+                    onAction={() => setShowNewTask(true)}
+                    actionLabel="Add new task"
+                  />
+                  <StatCard label="Work in Progress" value={stats.inProgress} icon={Loader} />
+                  <StatCard label="Completed" value={stats.completed} icon={CircleCheck} />
+                  <StatCard label="Approved" value={stats.approved} icon={BadgeCheck} />
+                </div>
+              </div>
+            )}
+
           </div>
         </div>
       )}
