@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import {
   X,
+  RotateCcw,
   FileText,
   Upload,
   MessageSquare,
   Plus,
   Paperclip,
   UserPlus,
-  Play,
   Check,
   Bell,
   CalendarDays,
@@ -20,6 +20,9 @@ import { teamMembers, getAutoPriority } from '../data/dashboardData'
 const REMINDER_PRESETS = [
   { value: 'none', label: 'No reminder' },
   { value: 'on_due', label: 'On the due date' },
+  { value: '15m', label: '15 minutes before' },
+  { value: '30m', label: '30 minutes before' },
+  { value: '60m', label: '60 minutes before' },
   { value: '1d', label: '1 day before' },
   { value: '2d', label: '2 days before' },
   { value: '1w', label: '1 week before' },
@@ -84,7 +87,11 @@ const REVIEWERS = [
 function reviewSummary(value = {}) {
   const approved = REVIEWERS.filter((r) => value[r.id] === 'approved')
   const rejected = REVIEWERS.filter((r) => value[r.id] === 'rejected')
+  const revision = REVIEWERS.filter((r) => value[r.id] === 'revision')
   if (rejected.length) return { tone: 'bad', text: `Rejected by ${rejected.map((r) => r.label).join(', ')}` }
+  if (revision.length) {
+    return { tone: 'rev', text: `Revision requested by ${revision.map((r) => r.label).join(', ')}` }
+  }
   if (approved.length === REVIEWERS.length) return { tone: 'good', text: 'Approved by all' }
   if (approved.length) {
     return {
@@ -97,7 +104,7 @@ function reviewSummary(value = {}) {
 
 function ReviewBar({ value = {}, onChange, myRole }) {
   const summary = reviewSummary(value)
-  const statusText = { approved: 'Approved', rejected: 'Rejected', pending: 'Pending' }
+  const statusText = { approved: 'Approved', rejected: 'Rejected', revision: 'Revision', pending: 'Pending' }
   return (
     <div className="review">
       <div className="review__bar" role="img" aria-label={summary.text}>
@@ -141,11 +148,21 @@ function ReviewBar({ value = {}, onChange, myRole }) {
                   >
                     <X size={13} />
                   </button>
+                  <button
+                    type="button"
+                    className="review__btn review__btn--revision"
+                    aria-pressed={state === 'revision'}
+                    aria-label={`${r.label}: request revision`}
+                    title="Request revision"
+                    onClick={() => onChange(r.id, 'revision')}
+                  >
+                    <RotateCcw size={12} /> Revision
+                  </button>
                 </div>
               )}
               {!mine && state !== 'pending' && (
                 <span className={`review__mark review__mark--${state}`}>
-                  {state === 'approved' ? <Check size={13} /> : <X size={13} />}
+                  {state === 'approved' ? <Check size={13} /> : state === 'revision' ? <RotateCcw size={12} /> : <X size={13} />}
                 </span>
               )}
             </div>
@@ -422,10 +439,10 @@ export default function NewTaskModal({ user, onClose }) {
       return out
     })
 
-  const addMember = (id) => {
-    const member = teamMembers.find((m) => m.id === id)
-    if (member) setMembers((prev) => [...prev, member])
-  }
+  const toggleMember = (member) =>
+    setMembers((prev) =>
+      prev.some((x) => x.id === member.id) ? prev.filter((x) => x.id !== member.id) : [...prev, member]
+    )
 
   const addComment = () => {
     const text = commentText.trim()
@@ -465,7 +482,6 @@ export default function NewTaskModal({ user, onClose }) {
         return dueTime ? `${day}, ${dueTime}` : day
       })()
     : 'Set due date'
-  const availableMembers = teamMembers.filter((m) => !members.some((x) => x.id === m.id))
 
   return (
     <div className="modal-overlay" onClick={onClose}>
@@ -613,6 +629,7 @@ export default function NewTaskModal({ user, onClose }) {
                           onChange={(e) => setCustomAmount(e.target.value)}
                         />
                         <select value={customUnit} onChange={(e) => setCustomUnit(e.target.value)}>
+                          <option value="minutes">Minutes</option>
                           <option value="hours">Hours</option>
                           <option value="days">Days</option>
                           <option value="weeks">Weeks</option>
@@ -625,38 +642,18 @@ export default function NewTaskModal({ user, onClose }) {
                 )}
 
                 {panel === 'members' && (
-                  <div className="due-section">
-                    <select
-                      value=""
-                      onChange={(e) => addMember(e.target.value)}
-                      disabled={availableMembers.length === 0}
-                    >
-                      <option value="">
-                        {availableMembers.length === 0 ? 'Everyone added' : 'Select a member…'}
-                      </option>
-                      {availableMembers.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.name}
-                        </option>
-                      ))}
-                    </select>
-                    {members.length > 0 && (
-                      <ul className="chip-list">
-                        {members.map((m) => (
-                          <li key={m.id} className="chip chip--member">
-                            <b>{initials(m.name)}</b>
-                            <span>{m.name}</span>
-                            <button
-                              type="button"
-                              onClick={() => setMembers((prev) => prev.filter((x) => x.id !== m.id))}
-                              aria-label={`Remove ${m.name}`}
-                            >
-                              <X size={12} />
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
+                  <div className="due-section member-menu" role="group" aria-label="Members assigned">
+                    {teamMembers.map((m) => {
+                      const checked = members.some((x) => x.id === m.id)
+                      return (
+                        <label key={m.id} className={`member-option${checked ? ' member-option--on' : ''}`}>
+                          <input type="checkbox" checked={checked} onChange={() => toggleMember(m)} />
+                          <b>{initials(m.name)}</b>
+                          <span>{m.name}</span>
+                          {checked && <Check size={14} />}
+                        </label>
+                      )
+                    })}
                   </div>
                 )}
 
@@ -720,11 +717,11 @@ export default function NewTaskModal({ user, onClose }) {
             >
               {started ? (
                 <>
-                  <Check size={16} /> Work started
+                  <Check size={16} /> Task added
                 </>
               ) : (
                 <>
-                  <Play size={15} /> Start work
+                  <Plus size={15} /> Add task
                 </>
               )}
             </button>

@@ -82,23 +82,12 @@ export default function CompanyLogos({ user }) {
     ]
   }
 
-  const donePct = stats && stats.total ? Math.round((stats.completed / stats.total) * 100) : 0
   const summary = stats && [
-    { label: 'New Tasks', value: stats.new, hint: 'Waiting to start' },
-    { label: 'Work in Progress', value: stats.inProgress, hint: 'Being worked on' },
-    {
-      label: 'Completed Tasks',
-      value: stats.completed,
-      hint: `${donePct}% of ${stats.total} tasks`,
-      hintTone: 'good',
-    },
-    { label: 'Approved', value: stats.approved, hint: 'Signed off', hintTone: 'good' },
-    {
-      label: 'Overdue',
-      value: stats.overdue,
-      hint: stats.overdue > 0 ? 'Past due date' : 'Nothing overdue',
-      hintTone: stats.overdue > 0 ? 'bad' : 'good',
-    },
+    { label: 'New Tasks', value: stats.new },
+    { label: 'Work in Progress', value: stats.inProgress },
+    { label: 'Completed Tasks', value: stats.completed },
+    { label: 'Approved', value: stats.approved },
+    { label: 'Overdue', value: stats.overdue },
   ]
 
   return (
