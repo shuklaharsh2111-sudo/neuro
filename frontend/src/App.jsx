@@ -104,8 +104,10 @@ function App() {
             </div>
           </section>
 
+          <div className="dashboard-divider" />
+
           <section>
-            <h2 className="section-title">Companies</h2>
+            <h2 className="section-title">Active Brands</h2>
             <CompanyLogos user={user} />
           </section>
         </main>
