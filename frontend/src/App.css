@@ -1280,3 +1280,68 @@
   font-size: 12px;
   color: rgba(255, 255, 255, 0.55);
 }
+
+/* ---------- Brief refinements ---------- */
+.brief-row3 {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1.3fr;
+  gap: 10px;
+}
+
+.numbered {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.numbered__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.numbered__n {
+  width: 18px;
+  flex-shrink: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+}
+
+.link-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: flex-start;
+  padding: 2px 0;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-h);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.link-btn:hover {
+  text-decoration: underline;
+}
+
+.priority__btn i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.priority__btn--active {
+  border-color: var(--p);
+  background: color-mix(in srgb, var(--p) 12%, #fff);
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .brief-row3 {
+    grid-template-columns: 1fr;
+  }
+}

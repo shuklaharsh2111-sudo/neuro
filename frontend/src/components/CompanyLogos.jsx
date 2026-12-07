@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { CirclePlus, Loader, CircleCheck, TriangleAlert } from 'lucide-react'
+import { CirclePlus, Loader, CircleCheck, BadgeCheck, TriangleAlert } from 'lucide-react'
 import StatCard from './StatCard'
 import NewTaskModal from './NewTaskModal'
 import { companies, getCompanyStats, getCompanyOverdueTasks } from '../data/dashboardData'
@@ -169,7 +169,7 @@ export default function CompanyLogos({ user }) {
             />
             <StatCard label="Work in Progress" value={stats.inProgress} icon={Loader} />
             <StatCard label="Completed" value={stats.completed} icon={CircleCheck} />
-            <StatCard label="Overdue" value={stats.overdue} icon={TriangleAlert} />
+            <StatCard label="Approved" value={stats.approved} icon={BadgeCheck} />
           </div>
         </div>
       )}
