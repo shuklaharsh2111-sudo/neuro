@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CirclePlus, Loader, CircleCheck, TriangleAlert } from 'lucide-react'
 import StatCard from './StatCard'
 import NewTaskModal from './NewTaskModal'
 import { companies, getCompanyStats } from '../data/dashboardData'
+
+const PANEL_DELAY_MS = 650
 
 function CompanyLogo({ company }) {
   return company.logo ? (
@@ -17,21 +19,75 @@ function CompanyLogo({ company }) {
 export default function CompanyLogos({ user }) {
   // First company is open by default so the section never looks empty.
   const [selectedId, setSelectedId] = useState(companies[0].id)
+  const [showPanel, setShowPanel] = useState(true)
   const [showNewTask, setShowNewTask] = useState(false)
+
+  const rowRef = useRef(null)
+  const logoRefs = useRef({})
+  const toastRef = useRef(null)
+  const arrowRef = useRef(null)
+  const timerRef = useRef(null)
+
   const selected = companies.find((c) => c.id === selectedId)
   const stats = selected ? getCompanyStats(selected.id) : null
 
-  const toggle = (id) => setSelectedId((current) => (current === id ? null : id))
+  // Place the toast under the chosen logo and point its arrow at it.
+  useLayoutEffect(() => {
+    if (!selectedId) return undefined
+
+    const place = () => {
+      const row = rowRef.current
+      const logo = logoRefs.current[selectedId]
+      const toast = toastRef.current
+      const arrow = arrowRef.current
+      if (!row || !logo || !toast || !arrow) return
+      const center = logo.offsetLeft + logo.offsetWidth / 2
+      const width = toast.offsetWidth
+      const left = Math.max(0, Math.min(center - width / 2, row.clientWidth - width))
+      toast.style.left = `${left}px`
+      arrow.style.left = `${center - left - 6}px`
+    }
+
+    place()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [selectedId])
+
+  useEffect(() => () => clearTimeout(timerRef.current), [])
+
+  const select = (id) => {
+    clearTimeout(timerRef.current)
+    if (id === selectedId) {
+      setSelectedId(null)
+      setShowPanel(false)
+      return
+    }
+    // Counts pop up first, then the boxes slide in below.
+    setSelectedId(id)
+    setShowPanel(false)
+    timerRef.current = setTimeout(() => setShowPanel(true), PANEL_DELAY_MS)
+  }
+
+  const counts = stats && [
+    { label: 'New', value: stats.new, dot: '#60a5fa' },
+    { label: 'Work in Progress', value: stats.inProgress, dot: '#fbbf24' },
+    { label: 'Completed', value: stats.completed, dot: '#4ade80' },
+    { label: 'Approved', value: stats.approved, dot: '#a78bfa' },
+    { label: 'Overdue', value: stats.overdue, dot: '#f87171', bad: stats.overdue > 0 },
+  ]
 
   return (
     <div>
-      <div className="company-logos">
+      <div className="company-logos" ref={rowRef}>
         {companies.map((company) => (
           <button
             key={company.id}
+            ref={(el) => {
+              logoRefs.current[company.id] = el
+            }}
             type="button"
             className={`company-logo${selectedId === company.id ? ' company-logo--active' : ''}`}
-            onClick={() => toggle(company.id)}
+            onClick={() => select(company.id)}
             aria-pressed={selectedId === company.id}
             aria-label={company.name}
             title={company.name}
@@ -43,7 +99,30 @@ export default function CompanyLogos({ user }) {
       </div>
 
       {selected && (
-        <div className="company-panel">
+        <div className="company-toast-wrap">
+          <div
+            key={selected.id}
+            ref={toastRef}
+            className="company-toast"
+            role="status"
+            aria-label={`${selected.name} task counts`}
+          >
+            <span className="company-toast__arrow" ref={arrowRef} />
+            {counts.map((c) => (
+              <div key={c.label} className="company-toast__item">
+                <b className={c.bad ? 'company-toast__value--bad' : ''}>{c.value}</b>
+                <span>
+                  <i style={{ background: c.dot }} />
+                  {c.label}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {selected && showPanel && (
+        <div className="company-panel company-panel--enter" key={`panel-${selected.id}`}>
           <div className="company-panel__head">
             <h3 className="company-panel__title">{selected.name}</h3>
             <span className="company-panel__meta">{stats.total} tasks in total</span>

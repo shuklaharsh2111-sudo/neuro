@@ -28,8 +28,8 @@ export const teamMembers = [
   { id: 'm5', name: 'Ananya Rao' },
 ]
 
-// status: 'new' | 'in_progress' | 'completed'
-// A task counts as overdue if it is not completed and its dueDate is in the past.
+// status: 'new' | 'in_progress' | 'completed' | 'approved'
+// A task counts as overdue if it is not completed/approved and its dueDate is in the past.
 const daysFromNow = (d) => {
   const date = new Date()
   date.setDate(date.getDate() + d)
@@ -47,6 +47,8 @@ export const tasks = [
   { id: 8, title: 'Archive old case files', status: 'completed', dueDate: daysFromNow(-2), companyId: 'c3' },
   { id: 9, title: 'Send compliance documents', status: 'new', dueDate: daysFromNow(-2), companyId: 'c4' },
   { id: 10, title: 'Audit access permissions', status: 'completed', dueDate: daysFromNow(-5), companyId: 'c5' },
+  { id: 11, title: 'Sign off clinic SOP', status: 'approved', dueDate: daysFromNow(-4), companyId: 'c1' },
+  { id: 12, title: 'Approve vendor contract', status: 'approved', dueDate: daysFromNow(-1), companyId: 'c2' },
 ]
 
 export function getTaskStats(list) {
@@ -55,7 +57,10 @@ export function getTaskStats(list) {
     new: list.filter((t) => t.status === 'new').length,
     inProgress: list.filter((t) => t.status === 'in_progress').length,
     completed: list.filter((t) => t.status === 'completed').length,
-    overdue: list.filter((t) => t.status !== 'completed' && t.dueDate < today).length,
+    approved: list.filter((t) => t.status === 'approved').length,
+    overdue: list.filter(
+      (t) => t.status !== 'completed' && t.status !== 'approved' && t.dueDate < today
+    ).length,
     total: list.length,
   }
 }
