@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { CirclePlus, Loader, CircleCheck, TriangleAlert } from 'lucide-react'
 import StatCard from './StatCard'
+import NewTaskModal from './NewTaskModal'
 import { companies, getCompanyStats } from '../data/dashboardData'
 
 function CompanyLogo({ company }) {
@@ -13,9 +14,12 @@ function CompanyLogo({ company }) {
   )
 }
 
-export default function CompanyLogos() {
-  const [selectedId, setSelectedId] = useState(null)
+export default function CompanyLogos({ user }) {
+  // First company is open by default so the section never looks empty.
+  const [selectedId, setSelectedId] = useState(companies[0].id)
+  const [showNewTask, setShowNewTask] = useState(false)
   const selected = companies.find((c) => c.id === selectedId)
+  const stats = selected ? getCompanyStats(selected.id) : null
 
   const toggle = (id) => setSelectedId((current) => (current === id ? null : id))
 
@@ -40,19 +44,26 @@ export default function CompanyLogos() {
 
       {selected && (
         <div className="company-panel">
-          <h3 className="company-panel__title">{selected.name}</h3>
+          <div className="company-panel__head">
+            <h3 className="company-panel__title">{selected.name}</h3>
+            <span className="company-panel__meta">{stats.total} tasks in total</span>
+          </div>
           <div className="stats-grid">
-            <StatCard label="New" value={getCompanyStats(selected.id).new} icon={CirclePlus} />
             <StatCard
-              label="Work in Progress"
-              value={getCompanyStats(selected.id).inProgress}
-              icon={Loader}
+              label="New"
+              value={stats.new}
+              icon={CirclePlus}
+              onAction={() => setShowNewTask(true)}
+              actionLabel="Add new task"
             />
-            <StatCard label="Completed" value={getCompanyStats(selected.id).completed} icon={CircleCheck} />
-            <StatCard label="Overdue" value={getCompanyStats(selected.id).overdue} icon={TriangleAlert} />
+            <StatCard label="Work in Progress" value={stats.inProgress} icon={Loader} />
+            <StatCard label="Completed" value={stats.completed} icon={CircleCheck} />
+            <StatCard label="Overdue" value={stats.overdue} icon={TriangleAlert} />
           </div>
         </div>
       )}
+
+      {showNewTask && <NewTaskModal user={user} onClose={() => setShowNewTask(false)} />}
     </div>
   )
 }
