@@ -1345,3 +1345,102 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Toast: header, badges and boxes ---------- */
+.company-toast {
+  min-width: min(760px, 100%);
+}
+
+.company-toast__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px 0;
+}
+
+.company-toast__head h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.company-toast__head span {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.company-toast__boxes {
+  padding: 0 16px 14px;
+  animation: panel-in 0.4s ease both;
+}
+
+.company-toast .stats-grid {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.company-toast .stat-card {
+  padding: 12px 14px;
+  background: #fff;
+  border: none;
+  box-shadow: none;
+}
+
+.company-toast__overdue {
+  margin: 0 16px 16px;
+}
+
+@media (max-width: 760px) {
+  .company-toast .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .company-toast__boxes {
+    animation: none;
+  }
+}
+
+/* ---------- Toast: Total Overview style summary ---------- */
+.company-toast {
+  min-width: min(880px, 100%);
+}
+
+.company-toast__summary {
+  padding: 12px 16px 14px;
+}
+
+.company-toast__summary .stat-card {
+  padding: 12px 14px;
+}
+
+.company-toast__summary .stat-card__value {
+  font-size: 20px;
+}
+
+.company-toast__overdue {
+  margin: 0 16px 14px;
+}
+
+.company-toast__boxes {
+  padding: 0 16px 16px;
+}
+
+@media (min-width: 761px) {
+  .company-toast__summary .stats-grid {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}
+
+.company-toast__overdue {
+  animation: panel-in 0.4s ease both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .company-toast__overdue {
+    animation: none;
+  }
+}
