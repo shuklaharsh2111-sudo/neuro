@@ -3,6 +3,7 @@ import axios from 'axios'
 import { CirclePlus, Loader, CircleCheck, TriangleAlert, Search, Bell, Settings } from 'lucide-react'
 import Sidebar from './components/Sidebar'
 import StatCard from './components/StatCard'
+import CompanyLogos from './components/CompanyLogos'
 import { currentUser, tasks, getTaskStats } from './data/dashboardData'
 import './App.css'
 
@@ -116,6 +117,11 @@ function App() {
                 <StatCard key={card.label} {...card} />
               ))}
             </div>
+          </section>
+
+          <section>
+            <h2 className="section-title">Companies</h2>
+            <CompanyLogos />
           </section>
         </main>
       </div>

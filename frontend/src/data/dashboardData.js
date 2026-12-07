@@ -9,6 +9,16 @@ export const currentUser = {
   },
 }
 
+// Companies shown in the logo row. Set `logo` to an image URL to use a real logo;
+// the initials badge is shown when it is empty.
+export const companies = [
+  { id: 'c1', name: 'Apex Health', initials: 'AH', color: '#2563eb', logo: '' },
+  { id: 'c2', name: 'Bluewave Labs', initials: 'BL', color: '#0891b2', logo: '' },
+  { id: 'c3', name: 'Cedar Systems', initials: 'CS', color: '#16a34a', logo: '' },
+  { id: 'c4', name: 'Delta Diagnostics', initials: 'DD', color: '#d97706', logo: '' },
+  { id: 'c5', name: 'Evergreen Clinics', initials: 'EC', color: '#7c3aed', logo: '' },
+]
+
 // status: 'new' | 'in_progress' | 'completed'
 // A task counts as overdue if it is not completed and its dueDate is in the past.
 const daysFromNow = (d) => {
@@ -18,16 +28,16 @@ const daysFromNow = (d) => {
 }
 
 export const tasks = [
-  { id: 1, title: 'Review patient intake form', status: 'new', dueDate: daysFromNow(2) },
-  { id: 2, title: 'Update MRI report template', status: 'new', dueDate: daysFromNow(4) },
-  { id: 3, title: 'Schedule team sync', status: 'new', dueDate: daysFromNow(1) },
-  { id: 4, title: 'Validate scan upload pipeline', status: 'in_progress', dueDate: daysFromNow(3) },
-  { id: 5, title: 'Prepare weekly summary', status: 'in_progress', dueDate: daysFromNow(1) },
-  { id: 6, title: 'Fix OCR parsing issue', status: 'in_progress', dueDate: daysFromNow(-1) },
-  { id: 7, title: 'Onboard new clinician', status: 'completed', dueDate: daysFromNow(-3) },
-  { id: 8, title: 'Archive old case files', status: 'completed', dueDate: daysFromNow(-2) },
-  { id: 9, title: 'Send compliance documents', status: 'new', dueDate: daysFromNow(-2) },
-  { id: 10, title: 'Audit access permissions', status: 'completed', dueDate: daysFromNow(-5) },
+  { id: 1, title: 'Review patient intake form', status: 'new', dueDate: daysFromNow(2), companyId: 'c1' },
+  { id: 2, title: 'Update MRI report template', status: 'new', dueDate: daysFromNow(4), companyId: 'c2' },
+  { id: 3, title: 'Schedule team sync', status: 'new', dueDate: daysFromNow(1), companyId: 'c3' },
+  { id: 4, title: 'Validate scan upload pipeline', status: 'in_progress', dueDate: daysFromNow(3), companyId: 'c4' },
+  { id: 5, title: 'Prepare weekly summary', status: 'in_progress', dueDate: daysFromNow(1), companyId: 'c1' },
+  { id: 6, title: 'Fix OCR parsing issue', status: 'in_progress', dueDate: daysFromNow(-1), companyId: 'c5' },
+  { id: 7, title: 'Onboard new clinician', status: 'completed', dueDate: daysFromNow(-3), companyId: 'c2' },
+  { id: 8, title: 'Archive old case files', status: 'completed', dueDate: daysFromNow(-2), companyId: 'c3' },
+  { id: 9, title: 'Send compliance documents', status: 'new', dueDate: daysFromNow(-2), companyId: 'c4' },
+  { id: 10, title: 'Audit access permissions', status: 'completed', dueDate: daysFromNow(-5), companyId: 'c5' },
 ]
 
 export function getTaskStats(list) {
@@ -39,4 +49,8 @@ export function getTaskStats(list) {
     overdue: list.filter((t) => t.status !== 'completed' && t.dueDate < today).length,
     total: list.length,
   }
+}
+
+export function getCompanyStats(companyId) {
+  return getTaskStats(tasks.filter((t) => t.companyId === companyId))
 }
