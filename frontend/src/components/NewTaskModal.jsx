@@ -8,7 +8,6 @@ import {
   Plus,
   Paperclip,
   UserPlus,
-  Play,
   Check,
   Bell,
   CalendarDays,
@@ -718,11 +717,11 @@ export default function NewTaskModal({ user, onClose }) {
             >
               {started ? (
                 <>
-                  <Check size={16} /> Work started
+                  <Check size={16} /> Task added
                 </>
               ) : (
                 <>
-                  <Play size={15} /> Start work
+                  <Plus size={15} /> Add task
                 </>
               )}
             </button>
