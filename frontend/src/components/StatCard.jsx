@@ -1,4 +1,6 @@
-export default function StatCard({ label, value, icon: Icon, hint, hintTone }) {
+import { Plus } from 'lucide-react'
+
+export default function StatCard({ label, value, icon: Icon, hint, hintTone, onAction, actionLabel }) {
   return (
     <div className="stat-card">
       <div>
@@ -10,10 +12,22 @@ export default function StatCard({ label, value, icon: Icon, hint, hintTone }) {
           </p>
         )}
       </div>
-      {Icon && (
-        <div className="stat-card__icon">
-          <Icon size={20} />
-        </div>
+      {onAction ? (
+        <button
+          type="button"
+          className="stat-card__icon stat-card__plus"
+          onClick={onAction}
+          aria-label={actionLabel || 'Add'}
+          title={actionLabel || 'Add'}
+        >
+          <Plus size={20} />
+        </button>
+      ) : (
+        Icon && (
+          <div className="stat-card__icon">
+            <Icon size={20} />
+          </div>
+        )
       )}
     </div>
   )

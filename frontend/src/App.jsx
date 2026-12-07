@@ -98,7 +98,7 @@ function App() {
 
           <section>
             <h2 className="section-title">Companies</h2>
-            <CompanyLogos />
+            <CompanyLogos user={user} />
           </section>
         </main>
       </div>
