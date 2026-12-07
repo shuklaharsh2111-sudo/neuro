@@ -12,6 +12,15 @@ app.use(express.json())
 app.use(cookieParser())
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }))
+app.get('/', (req, res) => {
+  res.json({
+    message: 'NEURO API is running',
+    health: '/api/health',
+    auth: '/api/auth',
+    tasks: '/api/tasks',
+    dashboard: '/api/dashboard'
+  })
+})
 app.use('/api/auth', authRoutes)
 app.use('/api/tasks', taskRoutes)
 app.use('/api/dashboard', dashboardRoutes)
