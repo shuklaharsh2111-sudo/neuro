@@ -5,21 +5,19 @@ import {
   Upload,
   MessageSquare,
   Plus,
-  Trash2,
   Paperclip,
   UserPlus,
   Play,
   Check,
   Bell,
-  ListChecks,
 } from 'lucide-react'
 import { teamMembers } from '../data/dashboardData'
 
 const PRIORITIES = [
-  { value: 'low', label: 'Low', color: '#16a34a' },
-  { value: 'medium', label: 'Medium', color: '#d97706' },
-  { value: 'high', label: 'High', color: '#ea580c' },
-  { value: 'critical', label: 'Critical', color: '#dc2626' },
+  { value: 'critical', label: 'Critical', color: '#DC2626' },
+  { value: 'high', label: 'High', color: '#F97316' },
+  { value: 'medium', label: 'Medium', color: '#EAB308' },
+  { value: 'low', label: 'Low', color: '#3B82F6' },
 ]
 
 const REMINDER_PRESETS = [
@@ -39,19 +37,55 @@ const initials = (name) =>
     .join('')
     .toUpperCase()
 
+// A numbered list of text inputs (1., 2., 3. …) used for deliverables and competitors.
+function NumberedList({ items, setItems, placeholder, minRows, addLabel }) {
+  const update = (index, value) =>
+    setItems((prev) => prev.map((item, i) => (i === index ? value : item)))
+  const remove = (index) => setItems((prev) => prev.filter((_, i) => i !== index))
+
+  return (
+    <div className="numbered">
+      {items.map((item, index) => (
+        <div key={index} className="numbered__row">
+          <span className="numbered__n">{index + 1}.</span>
+          <input
+            value={item}
+            onChange={(e) => update(index, e.target.value)}
+            placeholder={`${placeholder} ${index + 1}`}
+          />
+          {items.length > minRows && (
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => remove(index)}
+              aria-label={`Remove ${index + 1}`}
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
+      ))}
+      <button type="button" className="link-btn" onClick={() => setItems((prev) => [...prev, ''])}>
+        <Plus size={13} /> {addLabel}
+      </button>
+    </div>
+  )
+}
+
 export default function NewTaskModal({ user, onClose }) {
   // Brief
   const [title, setTitle] = useState('')
-  const [description, setDescription] = useState('')
-  const [priority, setPriority] = useState('medium')
   const [dueDate, setDueDate] = useState('')
+  const [dueTime, setDueTime] = useState('')
   const [reminder, setReminder] = useState('none')
   const [customAmount, setCustomAmount] = useState(3)
   const [customUnit, setCustomUnit] = useState('days')
-  const [checklist, setChecklist] = useState([])
-  const [checkText, setCheckText] = useState('')
-  const [attachments, setAttachments] = useState([])
   const [members, setMembers] = useState([])
+  const [description, setDescription] = useState('')
+  const [references, setReferences] = useState([])
+  const [deliverables, setDeliverables] = useState(['', ''])
+  const [competitors, setCompetitors] = useState(['', '', ''])
+  const [priority, setPriority] = useState('medium')
   const [titleError, setTitleError] = useState(false)
   const [started, setStarted] = useState(false)
 
@@ -68,18 +102,6 @@ export default function NewTaskModal({ user, onClose }) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
-
-  const addCheckItem = () => {
-    const text = checkText.trim()
-    if (!text) return
-    setChecklist((prev) => [...prev, { id: Date.now(), text, done: false }])
-    setCheckText('')
-  }
-
-  const toggleCheckItem = (id) =>
-    setChecklist((prev) => prev.map((i) => (i.id === id ? { ...i, done: !i.done } : i)))
-
-  const removeCheckItem = (id) => setChecklist((prev) => prev.filter((i) => i.id !== id))
 
   const addMember = (id) => {
     const member = teamMembers.find((m) => m.id === id)
@@ -110,7 +132,6 @@ export default function NewTaskModal({ user, onClose }) {
     setStarted(true)
   }
 
-  const doneCount = checklist.filter((i) => i.done).length
   const availableMembers = teamMembers.filter((m) => !members.some((x) => x.id === m.id))
 
   return (
@@ -138,6 +159,7 @@ export default function NewTaskModal({ user, onClose }) {
 
             <div className="brief">
               <div className="brief__col">
+                {/* 1. Task title */}
                 <label className="field">
                   <span>Task title</span>
                   <input
@@ -152,164 +174,56 @@ export default function NewTaskModal({ user, onClose }) {
                   {titleError && <em className="field__error">Please enter a task title.</em>}
                 </label>
 
-                <label className="field">
-                  <span>Description</span>
-                  <textarea
-                    rows={4}
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    placeholder="What needs to be done?"
-                  />
-                </label>
-
-                <div className="field">
-                  <span>Priority</span>
-                  <div className="priority">
-                    {PRIORITIES.map((p) => (
-                      <button
-                        key={p.value}
-                        type="button"
-                        className={`priority__btn${priority === p.value ? ' priority__btn--active' : ''}`}
-                        style={{ '--p': p.color }}
-                        onClick={() => setPriority(p.value)}
-                        aria-pressed={priority === p.value}
-                      >
-                        <i /> {p.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="field">
-                  <span>Due date</span>
-                  <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-                </div>
-
-                <div className="field">
-                  <span>
-                    <Bell size={12} /> Reminder
-                  </span>
-                  <select
-                    value={reminder}
-                    onChange={(e) => setReminder(e.target.value)}
-                    disabled={!dueDate}
-                  >
-                    {REMINDER_PRESETS.map((r) => (
-                      <option key={r.value} value={r.value}>
-                        {r.label}
-                      </option>
-                    ))}
-                  </select>
-                  {!dueDate && <em className="field__hint">Pick a due date to set a reminder.</em>}
-                  {dueDate && reminder === 'custom' && (
-                    <div className="reminder-custom">
-                      <input
-                        type="number"
-                        min="1"
-                        value={customAmount}
-                        onChange={(e) => setCustomAmount(e.target.value)}
-                      />
-                      <select value={customUnit} onChange={(e) => setCustomUnit(e.target.value)}>
-                        <option value="hours">Hours</option>
-                        <option value="days">Days</option>
-                        <option value="weeks">Weeks</option>
-                        <option value="months">Months</option>
-                      </select>
-                      <span>before due</span>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="brief__col">
-                {/* Checklist */}
-                <div className="field">
-                  <span>
-                    <ListChecks size={12} /> Checklist
-                    {checklist.length > 0 && (
-                      <b className="field__count">
-                        {doneCount}/{checklist.length}
-                      </b>
-                    )}
-                  </span>
-                  <div className="inline-add">
-                    <input
-                      value={checkText}
-                      onChange={(e) => setCheckText(e.target.value)}
-                      onKeyDown={(e) => e.key === 'Enter' && addCheckItem()}
-                      placeholder="Add an item"
-                    />
-                    <button type="button" className="btn-square" onClick={addCheckItem} aria-label="Add item">
-                      <Plus size={16} />
-                    </button>
-                  </div>
-                  {checklist.length > 0 && (
-                    <ul className="checklist">
-                      {checklist.map((item) => (
-                        <li key={item.id} className={item.done ? 'checklist__item--done' : ''}>
-                          <label>
-                            <input
-                              type="checkbox"
-                              checked={item.done}
-                              onChange={() => toggleCheckItem(item.id)}
-                            />
-                            <span>{item.text}</span>
-                          </label>
-                          <button
-                            type="button"
-                            className="icon-btn"
-                            onClick={() => removeCheckItem(item.id)}
-                            aria-label="Remove item"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-
-                {/* Attachments */}
-                <div className="field">
-                  <span>
-                    <Paperclip size={12} /> Attachments
-                  </span>
-                  <label className="upload upload--small">
-                    <Paperclip size={15} />
-                    <span>Attach files</span>
-                    <input
-                      type="file"
-                      multiple
-                      hidden
-                      onChange={(e) => {
-                        const names = Array.from(e.target.files).map((f) => f.name)
-                        setAttachments((prev) => [...prev, ...names.filter((n) => !prev.includes(n))])
-                        e.target.value = ''
-                      }}
-                    />
+                {/* 2. Due date | Due time | Reminder */}
+                <div className="brief-row3">
+                  <label className="field">
+                    <span>Due date</span>
+                    <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
                   </label>
-                  {attachments.length > 0 && (
-                    <ul className="chip-list">
-                      {attachments.map((name) => (
-                        <li key={name} className="chip">
-                          <span>{name}</span>
-                          <button
-                            type="button"
-                            onClick={() => setAttachments((prev) => prev.filter((n) => n !== name))}
-                            aria-label={`Remove ${name}`}
-                          >
-                            <X size={12} />
-                          </button>
-                        </li>
+                  <label className="field">
+                    <span>Due time</span>
+                    <input type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} />
+                  </label>
+                  <label className="field">
+                    <span>
+                      <Bell size={12} /> Reminder
+                    </span>
+                    <select
+                      value={reminder}
+                      onChange={(e) => setReminder(e.target.value)}
+                      disabled={!dueDate}
+                    >
+                      {REMINDER_PRESETS.map((r) => (
+                        <option key={r.value} value={r.value}>
+                          {r.label}
+                        </option>
                       ))}
-                    </ul>
-                  )}
+                    </select>
+                  </label>
                 </div>
+                {!dueDate && <em className="field__hint">Pick a due date to set a reminder.</em>}
+                {dueDate && reminder === 'custom' && (
+                  <div className="reminder-custom">
+                    <input
+                      type="number"
+                      min="1"
+                      value={customAmount}
+                      onChange={(e) => setCustomAmount(e.target.value)}
+                    />
+                    <select value={customUnit} onChange={(e) => setCustomUnit(e.target.value)}>
+                      <option value="hours">Hours</option>
+                      <option value="days">Days</option>
+                      <option value="weeks">Weeks</option>
+                      <option value="months">Months</option>
+                    </select>
+                    <span>before due</span>
+                  </div>
+                )}
 
-                {/* Members */}
+                {/* 3. Members assigned */}
                 <div className="field">
                   <span>
-                    <UserPlus size={12} /> Add member
+                    <UserPlus size={12} /> Members assigned
                   </span>
                   <select
                     value=""
@@ -342,6 +256,99 @@ export default function NewTaskModal({ user, onClose }) {
                       ))}
                     </ul>
                   )}
+                </div>
+
+                {/* 4. Description (client's exact words) */}
+                <label className="field">
+                  <span>Description (client&rsquo;s exact words)</span>
+                  <textarea
+                    rows={5}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Paste the client’s brief exactly as they wrote it"
+                  />
+                </label>
+              </div>
+
+              <div className="brief__col">
+                {/* 5. Reference (attachment) */}
+                <div className="field">
+                  <span>
+                    <Paperclip size={12} /> Reference (attachment)
+                  </span>
+                  <label className="upload upload--small">
+                    <Paperclip size={15} />
+                    <span>Attach reference files</span>
+                    <input
+                      type="file"
+                      multiple
+                      hidden
+                      onChange={(e) => {
+                        const names = Array.from(e.target.files).map((f) => f.name)
+                        setReferences((prev) => [...prev, ...names.filter((n) => !prev.includes(n))])
+                        e.target.value = ''
+                      }}
+                    />
+                  </label>
+                  {references.length > 0 && (
+                    <ul className="chip-list">
+                      {references.map((name) => (
+                        <li key={name} className="chip">
+                          <span>{name}</span>
+                          <button
+                            type="button"
+                            onClick={() => setReferences((prev) => prev.filter((n) => n !== name))}
+                            aria-label={`Remove ${name}`}
+                          >
+                            <X size={12} />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                {/* 6. List of deliverables */}
+                <div className="field">
+                  <span>List of deliverables</span>
+                  <NumberedList
+                    items={deliverables}
+                    setItems={setDeliverables}
+                    placeholder="Deliverable"
+                    minRows={1}
+                    addLabel="Add deliverable"
+                  />
+                </div>
+
+                {/* 7. Competitors */}
+                <div className="field">
+                  <span>Competitors</span>
+                  <NumberedList
+                    items={competitors}
+                    setItems={setCompetitors}
+                    placeholder="Competitor"
+                    minRows={1}
+                    addLabel="Add competitor"
+                  />
+                </div>
+
+                {/* 8. Task priority */}
+                <div className="field">
+                  <span>Task priority</span>
+                  <div className="priority">
+                    {PRIORITIES.map((p) => (
+                      <button
+                        key={p.value}
+                        type="button"
+                        className={`priority__btn${priority === p.value ? ' priority__btn--active' : ''}`}
+                        style={{ '--p': p.color }}
+                        onClick={() => setPriority(p.value)}
+                        aria-pressed={priority === p.value}
+                      >
+                        <i /> {p.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>

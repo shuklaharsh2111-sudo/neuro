@@ -3,7 +3,7 @@ import axios from 'axios'
 import Sidebar from './components/Sidebar'
 import StatCard from './components/StatCard'
 import CompanyLogos from './components/CompanyLogos'
-import { currentUser, tasks, getTaskStats } from './data/dashboardData'
+import { currentUser, tasks, companies, getTaskStats } from './data/dashboardData'
 import './App.css'
 
 function getGreeting() {
@@ -34,7 +34,8 @@ function App() {
 
   const { user, stats } = data
   const firstName = user.name.split(' ')[0]
-  const total = stats.total ?? stats.new + stats.inProgress + stats.completed
+  const approved = stats.approved ?? 0
+  const total = stats.total ?? stats.new + stats.inProgress + stats.completed + approved
   const donePct = total ? Math.round((stats.completed / total) * 100) : 0
   const today = new Date().toLocaleDateString('en-IN', {
     weekday: 'long',
@@ -44,6 +45,11 @@ function App() {
   })
 
   const cards = [
+    {
+      label: 'Active Brands',
+      value: companies.length,
+      hint: 'Companies on board',
+    },
     {
       label: 'New Tasks',
       value: stats.new,
@@ -58,6 +64,12 @@ function App() {
       label: 'Completed Tasks',
       value: stats.completed,
       hint: `${donePct}% of ${total} tasks`,
+      hintTone: 'good',
+    },
+    {
+      label: 'Approved',
+      value: approved,
+      hint: 'Signed off',
       hintTone: 'good',
     },
     {
