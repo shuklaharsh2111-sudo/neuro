@@ -10,9 +10,11 @@ export default function StatCard({ label, value, icon: Icon, hint, hintTone }) {
           </p>
         )}
       </div>
-      <div className="stat-card__icon">
-        <Icon size={20} />
-      </div>
+      {Icon && (
+        <div className="stat-card__icon">
+          <Icon size={20} />
+        </div>
+      )}
     </div>
   )
 }

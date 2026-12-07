@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import axios from 'axios'
-import { CirclePlus, Loader, CircleCheck, TriangleAlert, Search, Bell, Settings } from 'lucide-react'
 import Sidebar from './components/Sidebar'
 import StatCard from './components/StatCard'
 import CompanyLogos from './components/CompanyLogos'
@@ -48,26 +47,22 @@ function App() {
     {
       label: 'New Tasks',
       value: stats.new,
-      icon: CirclePlus,
       hint: 'Waiting to start',
     },
     {
       label: 'Work in Progress',
       value: stats.inProgress,
-      icon: Loader,
       hint: 'Being worked on',
     },
     {
       label: 'Completed Tasks',
       value: stats.completed,
-      icon: CircleCheck,
       hint: `${donePct}% of ${total} tasks`,
       hintTone: 'good',
     },
     {
       label: 'Overdue',
       value: stats.overdue,
-      icon: TriangleAlert,
       hint: stats.overdue > 0 ? 'Past due date' : 'Nothing overdue',
       hintTone: stats.overdue > 0 ? 'bad' : 'good',
     },
@@ -79,36 +74,18 @@ function App() {
         <Sidebar user={user} />
 
         <main className="content">
-          <div className="topbar">
-            <p className="breadcrumb">
-              Pages / <span>Dashboard</span>
-            </p>
-            <div className="topbar__actions">
-              <div className="search">
-                <Search size={15} />
-                Type here…
-              </div>
-              <button type="button" className="icon-btn" aria-label="Notifications">
-                <Bell size={18} />
-              </button>
-              <button type="button" className="icon-btn" aria-label="Settings">
-                <Settings size={18} />
-              </button>
-            </div>
-          </div>
-
-          {offline && (
-            <div className="banner">
-              Backend not reachable, showing sample data. Start the backend and refresh.
-            </div>
-          )}
-
           <header className="content__header">
             <h1>
               {getGreeting()}, {firstName} 👋
             </h1>
             <p className="content__date">{today}</p>
           </header>
+
+          {offline && (
+            <div className="banner">
+              Backend not reachable, showing sample data. Start the backend and refresh.
+            </div>
+          )}
 
           <section>
             <h2 className="section-title">Total Overview</h2>
