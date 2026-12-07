@@ -1,23 +1,76 @@
 
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  overflow: hidden;
+  font-family: Inter, system-ui, sans-serif;
+}
+
+.app-layout {
+  display: flex;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
 .sidebar {
   width: 245px;
   min-width: 245px;
   max-width: 245px;
   height: 100vh;
   height: 100dvh;
+  position: sticky;
+  top: 0;
+  align-self: start;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  flex-shrink: 0;
-  position: relative;
-  z-index: 2;
-  padding: 18px 15px 12px;
+  padding: 32px 22px 22px;
   overflow-y: auto;
   overflow-x: hidden;
-  background: #ffffff;
-  border-right: 1px solid #e8e8f2;
-  color: #252747;
-  font-family: Inter, system-ui, sans-serif;
+  flex-shrink: 0;
+  background: linear-gradient(180deg, #ffffff 0%, #f5f3ff 100%);
+  border-right: 1px solid #d8d0f0;
+  box-shadow: 5px 0 24px rgba(57, 73, 171, 0.07);
+  z-index: 10;
+}
+
+.main-content {
+  position: relative;
+  margin-left: 245px;
+  width: calc(100% - 245px);
+  height: 100vh;
+  height: 100dvh;
+  flex: none;
+  min-width: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  box-sizing: border-box;
+}
+
+.main-content::-webkit-scrollbar {
+  width: 6px;
+}
+
+.main-content::-webkit-scrollbar-thumb {
+  background: #c9c4e5;
+  border-radius: 10px;
 }
 
 .sidebar::-webkit-scrollbar {
@@ -29,12 +82,14 @@
   border-radius: 10px;
 }
 
+/* Brand */
 .sidebar__brand {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 0 4px 14px;
   border-bottom: 1px solid #eeedf5;
+  flex-shrink: 0;
 }
 
 .sidebar__brand-icon {
@@ -43,6 +98,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
   border-radius: 10px;
   background: linear-gradient(135deg, #3949ab, #7767d8);
   color: #ffffff;
@@ -66,12 +122,14 @@
   color: #9293aa;
 }
 
+/* Profile */
 .sidebar__profile {
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
   padding: 17px 0 15px;
+  flex-shrink: 0;
 }
 
 .sidebar__avatar-wrap {
@@ -79,6 +137,7 @@
   height: 72px;
   padding: 3px;
   box-sizing: border-box;
+  flex-shrink: 0;
   border-radius: 50%;
   background: linear-gradient(135deg, #3949ab, #b8a9ed);
   box-shadow: 0 5px 14px #3949ab20;
@@ -118,6 +177,7 @@
   font-size: 11px;
   font-weight: 600;
   color: #6259b5;
+  overflow-wrap: anywhere;
 }
 
 .sidebar__department {
@@ -128,6 +188,7 @@
   margin-top: 6px;
   font-size: 10px;
   color: #85869e;
+  overflow-wrap: anywhere;
 }
 
 .sidebar__divider {
@@ -137,8 +198,10 @@
   background: #eeedf5;
 }
 
+/* Reporting manager */
 .sidebar__manager {
   padding: 14px 2px 12px;
+  flex-shrink: 0;
 }
 
 .sidebar__manager-label {
@@ -166,7 +229,7 @@
 
 .sidebar__manager-email {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
   color: #5a55a5;
   font-size: 10px;
@@ -174,7 +237,12 @@
   overflow-wrap: anywhere;
 }
 
+.sidebar__manager-email svg {
+  flex-shrink: 0;
+}
+
 .sidebar__manager-email span {
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
@@ -182,6 +250,7 @@
   color: #3949ab;
 }
 
+/* Bottom section */
 .sidebar__spacer {
   flex: 1;
   min-height: 10px;
@@ -189,6 +258,7 @@
 
 .sidebar__bottom {
   padding-top: 10px;
+  flex-shrink: 0;
   border-top: 1px solid #eeedf5;
 }
 
@@ -233,5 +303,67 @@
     min-width: 215px;
     max-width: 215px;
     padding: 15px 12px 10px;
+  }
+
+  .main-content {
+    margin-left: 215px;
+    width: calc(100% - 215px);
+  }
+}
+.app-bg {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.app-window {
+  display: grid;
+  grid-template-columns: 245px minmax(0, 1fr);
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.content {
+  grid-column: 2;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 28px 36px 40px;
+}
+
+.content::-webkit-scrollbar {
+  width: 7px;
+}
+
+.content::-webkit-scrollbar-thumb {
+  background: #c9c4e5;
+  border-radius: 10px;
+}
+
+.content::-webkit-scrollbar-track {
+  background: #f5f3ff;
+}
+
+@media (max-width: 900px) {
+  .app-window {
+    grid-template-columns: 215px minmax(0, 1fr);
+  }
+
+  .sidebar {
+    width: 215px;
+    min-width: 215px;
+    max-width: 215px;
+    padding: 22px 14px;
+  }
+
+  .content {
+    grid-column: 2;
+    padding: 22px 18px 32px;
   }
 }
