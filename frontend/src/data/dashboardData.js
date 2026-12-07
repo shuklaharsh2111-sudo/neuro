@@ -88,3 +88,38 @@ export function getCompanyOverdueTasks(companyId) {
     }))
     .sort((a, b) => b.daysLate - a.daysLate)
 }
+
+// ---------- Automatic priority (driven by the due date) ----------
+export const PRIORITY_META = {
+  critical: { label: 'Critical', color: '#DC2626' },
+  high: { label: 'High', color: '#F97316' },
+  medium: { label: 'Medium', color: '#EAB308' },
+  low: { label: 'Low', color: '#3B82F6' },
+}
+
+// Calendar days from today (local date) to the due date; negative when overdue.
+export function daysRemaining(dueDate) {
+  const now = new Date()
+  const [y, m, d] = dueDate.split('-').map(Number)
+  const due = Date.UTC(y, m - 1, d)
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
+  return Math.round((due - today) / DAY_MS)
+}
+
+// Overdue         -> Critical (red)
+// 0-2 days left   -> Critical (red)
+// 3-4 days left   -> High (orange)
+// 5-6 days left   -> Medium (yellow)
+// 7+ days left    -> Low (blue)
+// Completed/approved tasks are not incomplete, so they get no priority.
+export function getAutoPriority(dueDate, status = 'new') {
+  if (!dueDate || status === 'completed' || status === 'approved') return null
+
+  const days = daysRemaining(dueDate)
+  let key = 'low'
+  if (days <= 2) key = 'critical'
+  else if (days <= 4) key = 'high'
+  else if (days <= 6) key = 'medium'
+
+  return { key, days, overdue: days < 0, ...PRIORITY_META[key] }
+}

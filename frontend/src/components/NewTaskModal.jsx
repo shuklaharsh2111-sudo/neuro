@@ -11,14 +11,7 @@ import {
   Check,
   Bell,
 } from 'lucide-react'
-import { teamMembers } from '../data/dashboardData'
-
-const PRIORITIES = [
-  { value: 'critical', label: 'Critical', color: '#DC2626' },
-  { value: 'high', label: 'High', color: '#F97316' },
-  { value: 'medium', label: 'Medium', color: '#EAB308' },
-  { value: 'low', label: 'Low', color: '#3B82F6' },
-]
+import { teamMembers, getAutoPriority } from '../data/dashboardData'
 
 const REMINDER_PRESETS = [
   { value: 'none', label: 'No reminder' },
@@ -85,7 +78,6 @@ export default function NewTaskModal({ user, onClose }) {
   const [references, setReferences] = useState([])
   const [deliverables, setDeliverables] = useState(['', ''])
   const [competitors, setCompetitors] = useState(['', '', ''])
-  const [priority, setPriority] = useState('medium')
   const [titleError, setTitleError] = useState(false)
   const [started, setStarted] = useState(false)
 
@@ -132,6 +124,8 @@ export default function NewTaskModal({ user, onClose }) {
     setStarted(true)
   }
 
+  // Recalculated on every render, so it follows the due date as it changes.
+  const autoPriority = getAutoPriority(dueDate)
   const availableMembers = teamMembers.filter((m) => !members.some((x) => x.id === m.id))
 
   return (
@@ -219,6 +213,29 @@ export default function NewTaskModal({ user, onClose }) {
                     <span>before due</span>
                   </div>
                 )}
+
+                {/* Priority is automatic: it follows the due date */}
+                <div className="auto-priority">
+                  <span className="auto-priority__label">Priority (automatic)</span>
+                  {autoPriority ? (
+                    <>
+                      <span className="auto-priority__badge" style={{ '--p': autoPriority.color }}>
+                        <i /> {autoPriority.label}
+                      </span>
+                      <span className="auto-priority__note">
+                        {autoPriority.overdue
+                          ? `Overdue by ${Math.abs(autoPriority.days)} ${
+                              Math.abs(autoPriority.days) === 1 ? 'day' : 'days'
+                            }`
+                          : autoPriority.days === 0
+                            ? 'Due today'
+                            : `${autoPriority.days} ${autoPriority.days === 1 ? 'day' : 'days'} remaining`}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="auto-priority__note">Set a due date to calculate it</span>
+                  )}
+                </div>
 
                 {/* 3. Members assigned */}
                 <div className="field">
@@ -332,24 +349,6 @@ export default function NewTaskModal({ user, onClose }) {
                   />
                 </div>
 
-                {/* 8. Task priority */}
-                <div className="field">
-                  <span>Task priority</span>
-                  <div className="priority">
-                    {PRIORITIES.map((p) => (
-                      <button
-                        key={p.value}
-                        type="button"
-                        className={`priority__btn${priority === p.value ? ' priority__btn--active' : ''}`}
-                        style={{ '--p': p.color }}
-                        onClick={() => setPriority(p.value)}
-                        aria-pressed={priority === p.value}
-                      >
-                        <i /> {p.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
               </div>
             </div>
 
