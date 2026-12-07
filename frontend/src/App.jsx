@@ -93,11 +93,7 @@ function App() {
             <p className="content__date">{today}</p>
           </header>
 
-          {offline && (
-            <div className="banner">
-              Backend not reachable, showing sample data. Start the backend and refresh.
-            </div>
-          )}
+
 
           <section>
             <h2 className="section-title">Total Overview</h2>
