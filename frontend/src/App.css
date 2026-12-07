@@ -1704,3 +1704,55 @@ a.attach-item__name:hover {
   margin: 2px 0 0;
   color: var(--text-h);
 }
+
+/* ---------- Toast: full-width, light theme, responsive size ---------- */
+.company-toast-wrap {
+  width: 100%;
+  max-width: 100%;
+}
+
+.company-toast {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  color: var(--text-h);
+  background: linear-gradient(135deg, #f4f9ff 0%, #e6f1fb 55%, #ecf6ee 100%);
+  border: 1px solid rgba(15, 23, 42, 0.07);
+  box-shadow: 0 8px 24px rgba(40, 80, 120, 0.12);
+}
+
+.company-toast__arrow {
+  background: #f4f9ff;
+  border-left: 1px solid rgba(15, 23, 42, 0.07);
+  border-top: 1px solid rgba(15, 23, 42, 0.07);
+}
+
+.company-toast__head h3 {
+  color: var(--text-h);
+}
+
+.company-toast__head span {
+  color: var(--text);
+}
+
+.company-toast .stat-card {
+  background: #fff;
+  border: 1px solid rgba(15, 23, 42, 0.05);
+  box-shadow: 0 1px 3px rgba(40, 80, 120, 0.08);
+}
+
+.company-toast__overdue {
+  min-width: 0;
+  background: #fff5f5;
+  border: 1px solid #fecaca;
+}
+
+/* Cards share the full width evenly and wrap instead of overflowing */
+.company-toast__summary .stats-grid {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+
+.company-toast__boxes .stats-grid {
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+}
