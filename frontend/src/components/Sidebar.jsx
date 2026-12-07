@@ -79,7 +79,9 @@ export default function Sidebar({ user = {} }) {
           {managerName}
         </h3>
 
-        <div className="sidebar__manager-divider" />
+        <p className="sidebar__manager-name">
+          Reporting Manager
+        </p>
 
         <a
           href={`mailto:${managerEmail}`}
