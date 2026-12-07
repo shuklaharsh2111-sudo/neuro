@@ -19,7 +19,7 @@ export default function Sidebar({ user = {} }) {
   const designation = user.designation || user.role || 'Social Media Manager'
   const department = user.department || 'Management'
   const managerName = manager.name || 'Not Assigned'
-  const managerEmail = manager.email || 'manager@neuro.com'
+  const managerEmail = manager.email || 'yourmanager@gmail.com'
 
   const handleLogout = () => {
     localStorage.removeItem('user')
