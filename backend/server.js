@@ -27,7 +27,7 @@ app.use('/api/dashboard', dashboardRoutes)
 
 app.use(express.static(frontendPath))
 
-app.get('*', (req, res, next) => {
+app.get('/{*path}', (req, res, next) => {
   if (req.path.startsWith('/api/')) {
     return res.status(404).json({ message: 'API route not found' })
   }
