@@ -68,3 +68,23 @@ export function getTaskStats(list) {
 export function getCompanyStats(companyId) {
   return getTaskStats(tasks.filter((t) => t.companyId === companyId))
 }
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+// Overdue tasks of one company, most delayed first, with how many days late each is.
+export function getCompanyOverdueTasks(companyId) {
+  const today = new Date().toISOString().slice(0, 10)
+  return tasks
+    .filter(
+      (t) =>
+        t.companyId === companyId &&
+        t.status !== 'completed' &&
+        t.status !== 'approved' &&
+        t.dueDate < today
+    )
+    .map((t) => ({
+      ...t,
+      daysLate: Math.round((Date.parse(today) - Date.parse(t.dueDate)) / DAY_MS),
+    }))
+    .sort((a, b) => b.daysLate - a.daysLate)
+}
