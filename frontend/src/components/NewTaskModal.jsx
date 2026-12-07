@@ -10,7 +10,10 @@ import {
   Play,
   Check,
   Bell,
+  CalendarDays,
+  ChevronDown,
 } from 'lucide-react'
+import DueCalendar from './DueCalendar'
 import { teamMembers, getAutoPriority } from '../data/dashboardData'
 
 const REMINDER_PRESETS = [
@@ -70,6 +73,7 @@ export default function NewTaskModal({ user, onClose }) {
   const [title, setTitle] = useState('')
   const [dueDate, setDueDate] = useState('')
   const [dueTime, setDueTime] = useState('')
+  const [dueOpen, setDueOpen] = useState(false)
   const [reminder, setReminder] = useState('none')
   const [customAmount, setCustomAmount] = useState(3)
   const [customUnit, setCustomUnit] = useState('days')
@@ -126,6 +130,18 @@ export default function NewTaskModal({ user, onClose }) {
 
   // Recalculated on every render, so it follows the due date as it changes.
   const autoPriority = getAutoPriority(dueDate)
+  const dueLabel = dueDate
+    ? (() => {
+        const [y, m, d] = dueDate.split('-').map(Number)
+        const day = new Date(y, m - 1, d).toLocaleDateString('en-IN', {
+          weekday: 'short',
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+        })
+        return dueTime ? `${day}, ${dueTime}` : day
+      })()
+    : 'Set due date'
   const availableMembers = teamMembers.filter((m) => !members.some((x) => x.id === m.id))
 
   return (
@@ -168,72 +184,105 @@ export default function NewTaskModal({ user, onClose }) {
                   {titleError && <em className="field__error">Please enter a task title.</em>}
                 </label>
 
-                {/* 2. Due date | Due time | Reminder */}
-                <div className="brief-row3">
-                  <label className="field">
-                    <span>Due date</span>
-                    <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-                  </label>
-                  <label className="field">
-                    <span>Due time</span>
-                    <input type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} />
-                  </label>
-                  <label className="field">
-                    <span>
-                      <Bell size={12} /> Reminder
+                {/* 2. Due date: a button that opens the due date section */}
+                <div className="due">
+                  <button
+                    type="button"
+                    className={`due-toggle${dueOpen ? ' due-toggle--open' : ''}`}
+                    onClick={() => setDueOpen((open) => !open)}
+                    aria-expanded={dueOpen}
+                  >
+                    <CalendarDays size={16} />
+                    <span className="due-toggle__text">
+                      <small>Due date</small>
+                      <strong>{dueLabel}</strong>
                     </span>
-                    <select
-                      value={reminder}
-                      onChange={(e) => setReminder(e.target.value)}
-                      disabled={!dueDate}
-                    >
-                      {REMINDER_PRESETS.map((r) => (
-                        <option key={r.value} value={r.value}>
-                          {r.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-                {!dueDate && <em className="field__hint">Pick a due date to set a reminder.</em>}
-                {dueDate && reminder === 'custom' && (
-                  <div className="reminder-custom">
-                    <input
-                      type="number"
-                      min="1"
-                      value={customAmount}
-                      onChange={(e) => setCustomAmount(e.target.value)}
-                    />
-                    <select value={customUnit} onChange={(e) => setCustomUnit(e.target.value)}>
-                      <option value="hours">Hours</option>
-                      <option value="days">Days</option>
-                      <option value="weeks">Weeks</option>
-                      <option value="months">Months</option>
-                    </select>
-                    <span>before due</span>
-                  </div>
-                )}
-
-                {/* Priority is automatic: it follows the due date */}
-                <div className="auto-priority">
-                  <span className="auto-priority__label">Priority (automatic)</span>
-                  {autoPriority ? (
-                    <>
+                    {autoPriority && (
                       <span className="auto-priority__badge" style={{ '--p': autoPriority.color }}>
                         <i /> {autoPriority.label}
                       </span>
-                      <span className="auto-priority__note">
-                        {autoPriority.overdue
-                          ? `Overdue by ${Math.abs(autoPriority.days)} ${
-                              Math.abs(autoPriority.days) === 1 ? 'day' : 'days'
-                            }`
-                          : autoPriority.days === 0
-                            ? 'Due today'
-                            : `${autoPriority.days} ${autoPriority.days === 1 ? 'day' : 'days'} remaining`}
+                    )}
+                    <ChevronDown size={16} className="due-toggle__chev" />
+                  </button>
+
+                  {dueOpen && (
+                <div className="due-section">
+                  {dueDate && (
+                    <div className="due-section__head">
+                      <span>Pick a date</span>
+                      <button type="button" className="link-btn" onClick={() => setDueDate('')}>
+                        Clear
+                      </button>
+                    </div>
+                  )}
+
+                  <DueCalendar value={dueDate} onChange={setDueDate} />
+
+                  {/* Priority is automatic: it follows the due date */}
+                  <div className="auto-priority">
+                    <span className="auto-priority__label">Priority (automatic)</span>
+                    {autoPriority ? (
+                      <>
+                        <span className="auto-priority__badge" style={{ '--p': autoPriority.color }}>
+                          <i /> {autoPriority.label}
+                        </span>
+                        <span className="auto-priority__note">
+                          {autoPriority.overdue
+                            ? `Overdue by ${Math.abs(autoPriority.days)} ${
+                                Math.abs(autoPriority.days) === 1 ? 'day' : 'days'
+                              }`
+                            : autoPriority.days === 0
+                              ? 'Due today'
+                              : `${autoPriority.days} ${autoPriority.days === 1 ? 'day' : 'days'} remaining`}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="auto-priority__note">Pick a date to calculate it</span>
+                    )}
+                  </div>
+
+                  <div className="due-section__row">
+                    <label className="field">
+                      <span>Due time</span>
+                      <input type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} />
+                    </label>
+                    <label className="field">
+                      <span>
+                        <Bell size={12} /> Reminder
                       </span>
-                    </>
-                  ) : (
-                    <span className="auto-priority__note">Set a due date to calculate it</span>
+                      <select
+                        value={reminder}
+                        onChange={(e) => setReminder(e.target.value)}
+                        disabled={!dueDate}
+                      >
+                        {REMINDER_PRESETS.map((r) => (
+                          <option key={r.value} value={r.value}>
+                            {r.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+
+                  {!dueDate && <em className="field__hint">Pick a due date to set a reminder.</em>}
+                  {dueDate && reminder === 'custom' && (
+                    <div className="reminder-custom">
+                      <input
+                        type="number"
+                        min="1"
+                        value={customAmount}
+                        onChange={(e) => setCustomAmount(e.target.value)}
+                      />
+                      <select value={customUnit} onChange={(e) => setCustomUnit(e.target.value)}>
+                        <option value="hours">Hours</option>
+                        <option value="days">Days</option>
+                        <option value="weeks">Weeks</option>
+                        <option value="months">Months</option>
+                      </select>
+                      <span>before due</span>
+                    </div>
+                  )}
+                </div>
                   )}
                 </div>
 
@@ -285,9 +334,6 @@ export default function NewTaskModal({ user, onClose }) {
                     placeholder="Paste the client’s brief exactly as they wrote it"
                   />
                 </label>
-              </div>
-
-              <div className="brief__col">
                 {/* 5. Reference (attachment) */}
                 <div className="field">
                   <span>
