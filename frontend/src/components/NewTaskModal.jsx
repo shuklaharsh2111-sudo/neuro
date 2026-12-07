@@ -12,6 +12,7 @@ import {
   Bell,
   CalendarDays,
   ChevronDown,
+  Link2,
 } from 'lucide-react'
 import DueCalendar from './DueCalendar'
 import { teamMembers, getAutoPriority } from '../data/dashboardData'
@@ -34,10 +35,13 @@ const initials = (name) =>
     .toUpperCase()
 
 // A numbered list of text inputs (1., 2., 3. …) used for deliverables and competitors.
-function NumberedList({ items, setItems, placeholder, minRows, addLabel }) {
+function NumberedList({ items, setItems, placeholder, minRows, addLabel, allowAdd = true, onRemove }) {
   const update = (index, value) =>
     setItems((prev) => prev.map((item, i) => (i === index ? value : item)))
-  const remove = (index) => setItems((prev) => prev.filter((_, i) => i !== index))
+  const remove = (index) => {
+    setItems((prev) => prev.filter((_, i) => i !== index))
+    if (onRemove) onRemove(index)
+  }
 
   return (
     <div className="numbered">
@@ -61,9 +65,303 @@ function NumberedList({ items, setItems, placeholder, minRows, addLabel }) {
           )}
         </div>
       ))}
-      <button type="button" className="link-btn" onClick={() => setItems((prev) => [...prev, ''])}>
-        <Plus size={13} /> {addLabel}
-      </button>
+      {allowAdd && (
+        <button type="button" className="link-btn" onClick={() => setItems((prev) => [...prev, ''])}>
+          <Plus size={13} /> {addLabel}
+        </button>
+      )}
+    </div>
+  )
+}
+
+// QC, Management and the Client each review every submitted attachment.
+const REVIEWERS = [
+  { id: 'qc', label: 'QC' },
+  { id: 'mgmt', label: 'Management' },
+  { id: 'client', label: 'Client' },
+]
+
+function reviewSummary(value = {}) {
+  const approved = REVIEWERS.filter((r) => value[r.id] === 'approved')
+  const rejected = REVIEWERS.filter((r) => value[r.id] === 'rejected')
+  if (rejected.length) return { tone: 'bad', text: `Rejected by ${rejected.map((r) => r.label).join(', ')}` }
+  if (approved.length === REVIEWERS.length) return { tone: 'good', text: 'Approved by all' }
+  if (approved.length) {
+    return {
+      tone: 'mid',
+      text: `${approved.length} of ${REVIEWERS.length} approved (${approved.map((r) => r.label).join(', ')})`,
+    }
+  }
+  return { tone: 'none', text: 'Awaiting review' }
+}
+
+function ReviewBar({ value = {}, onChange, myRole }) {
+  const summary = reviewSummary(value)
+  const statusText = { approved: 'Approved', rejected: 'Rejected', pending: 'Pending' }
+  return (
+    <div className="review">
+      <div className="review__bar" role="img" aria-label={summary.text}>
+        {REVIEWERS.map((r) => (
+          <span key={r.id} className={`review__seg review__seg--${value[r.id] || 'pending'}`} />
+        ))}
+      </div>
+      <div className={`review__summary review__summary--${summary.tone}`}>{summary.text}</div>
+      <div className="review__people">
+        {REVIEWERS.map((r) => {
+          const state = value[r.id] || 'pending'
+          const mine = r.id === myRole
+          return (
+            <div
+              key={r.id}
+              className={`review__person review__person--${state}${mine ? ' review__person--mine' : ''}`}
+            >
+              <span className="review__name">
+                {r.label}
+                <small>{mine ? 'You' : statusText[state]}</small>
+              </span>
+              {mine && (
+                <div className="review__btns">
+                  <button
+                    type="button"
+                    className="review__btn review__btn--approve"
+                    aria-pressed={state === 'approved'}
+                    aria-label={`${r.label}: approve`}
+                    title="Approve"
+                    onClick={() => onChange(r.id, 'approved')}
+                  >
+                    <Check size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    className="review__btn review__btn--reject"
+                    aria-pressed={state === 'rejected'}
+                    aria-label={`${r.label}: reject`}
+                    title="Reject"
+                    onClick={() => onChange(r.id, 'rejected')}
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+              )}
+              {!mine && state !== 'pending' && (
+                <span className={`review__mark review__mark--${state}`}>
+                  {state === 'approved' ? <Check size={13} /> : <X size={13} />}
+                </span>
+              )}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+// Comments on one attachment, written by whichever role is reviewing.
+function ItemComments({ comments = [], onPost, myRole }) {
+  const [text, setText] = useState('')
+  const post = () => {
+    const t = text.trim()
+    if (!t) return
+    onPost(t)
+    setText('')
+  }
+  const label = (id) => REVIEWERS.find((r) => r.id === id)?.label || id
+  return (
+    <div className="item-comments">
+      {comments.map((c) => (
+        <div key={c.id} className="item-comment">
+          <div className="item-comment__meta">
+            <strong>{c.author}</strong> <em>{label(c.role)}</em> <span>{c.time}</span>
+          </div>
+          <p>{c.text}</p>
+        </div>
+      ))}
+      <div className="attach__linkrow">
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              post()
+            }
+          }}
+          placeholder={`Comment as ${label(myRole)}…`}
+        />
+        <button type="button" className="btn-add" onClick={post}>
+          <MessageSquare size={14} /> Comment
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// Attach files and/or paste links. Used for the reference and for every deliverable.
+function AttachBox({
+  files,
+  links,
+  setFiles,
+  setLinks,
+  fileLabel,
+  reviews,
+  setReviews,
+  comments,
+  setComments,
+  myRole,
+  author,
+}) {
+  const [linkText, setLinkText] = useState('')
+
+  const addLink = () => {
+    const raw = linkText.trim()
+    if (!raw) return
+    const url = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`
+    setLinks((prev) => (prev.includes(url) ? prev : [...prev, url]))
+    setLinkText('')
+  }
+
+  return (
+    <div className="attach">
+      <label className="upload upload--small">
+        <Paperclip size={15} />
+        <span>{fileLabel}</span>
+        <input
+          type="file"
+          multiple
+          hidden
+          onChange={(e) => {
+            const names = Array.from(e.target.files).map((f) => f.name)
+            setFiles((prev) => [...prev, ...names.filter((n) => !prev.includes(n))])
+            e.target.value = ''
+          }}
+        />
+      </label>
+
+      <div className="attach__linkrow">
+        <input
+          value={linkText}
+          onChange={(e) => setLinkText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              addLink()
+            }
+          }}
+          placeholder="Paste a link"
+        />
+        <button type="button" className="btn-add" onClick={addLink}>
+          <Link2 size={14} /> Add link
+        </button>
+      </div>
+
+      {(files.length > 0 || links.length > 0) &&
+        (setReviews ? (
+          <ul className="attach-items">
+            {[
+              ...files.map((name) => ({ key: `f:${name}`, kind: 'file', label: name })),
+              ...links.map((url) => ({ key: `l:${url}`, kind: 'link', label: url })),
+            ].map((item) => (
+              <li key={item.key} className="attach-item">
+                <div className="attach-item__row">
+                  {item.kind === 'file' ? <Paperclip size={13} /> : <Link2 size={13} />}
+                  {item.kind === 'file' ? (
+                    <span className="attach-item__name">{item.label}</span>
+                  ) : (
+                    <a className="attach-item__name" href={item.label} target="_blank" rel="noreferrer">
+                      {item.label.replace(/^https?:\/\//i, '')}
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label={`Remove ${item.label}`}
+                    onClick={() => {
+                      if (item.kind === 'file') setFiles((prev) => prev.filter((n) => n !== item.label))
+                      else setLinks((prev) => prev.filter((u) => u !== item.label))
+                      setReviews((prev) => {
+                        const next = { ...prev }
+                        delete next[item.key]
+                        return next
+                      })
+                      setComments((prev) => {
+                        const next = { ...prev }
+                        delete next[item.key]
+                        return next
+                      })
+                    }}
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+                <ReviewBar
+                  myRole={myRole}
+                  value={(reviews || {})[item.key]}
+                  onChange={(who, status) =>
+                    setReviews((prev) => {
+                      const cur = { ...(prev[item.key] || {}) }
+                      if (cur[who] === status) delete cur[who]
+                      else cur[who] = status
+                      return { ...prev, [item.key]: cur }
+                    })
+                  }
+                />
+                <ItemComments
+                  myRole={myRole}
+                  comments={(comments || {})[item.key]}
+                  onPost={(text) =>
+                    setComments((prev) => ({
+                      ...prev,
+                      [item.key]: [
+                        ...(prev[item.key] || []),
+                        {
+                          id: Date.now(),
+                          author,
+                          role: myRole,
+                          text,
+                          time: new Date().toLocaleTimeString('en-IN', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          }),
+                        },
+                      ],
+                    }))
+                  }
+                />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <ul className="chip-list">
+            {files.map((name) => (
+              <li key={`f-${name}`} className="chip">
+                <Paperclip size={12} />
+                <span>{name}</span>
+                <button
+                  type="button"
+                  onClick={() => setFiles((prev) => prev.filter((n) => n !== name))}
+                  aria-label={`Remove ${name}`}
+                >
+                  <X size={12} />
+                </button>
+              </li>
+            ))}
+            {links.map((url) => (
+              <li key={`l-${url}`} className="chip">
+                <Link2 size={12} />
+                <a href={url} target="_blank" rel="noreferrer">
+                  {url.replace(/^https?:\/\//i, '')}
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setLinks((prev) => prev.filter((u) => u !== url))}
+                  aria-label={`Remove ${url}`}
+                >
+                  <X size={12} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ))}
     </div>
   )
 }
@@ -73,21 +371,25 @@ export default function NewTaskModal({ user, onClose }) {
   const [title, setTitle] = useState('')
   const [dueDate, setDueDate] = useState('')
   const [dueTime, setDueTime] = useState('')
-  const [dueOpen, setDueOpen] = useState(false)
+  const [panel, setPanel] = useState(null) // 'due' | 'members' | null: one open at a time
   const [reminder, setReminder] = useState('none')
   const [customAmount, setCustomAmount] = useState(3)
   const [customUnit, setCustomUnit] = useState('days')
   const [members, setMembers] = useState([])
   const [description, setDescription] = useState('')
   const [references, setReferences] = useState([])
+  const [referenceLinks, setReferenceLinks] = useState([])
   const [deliverables, setDeliverables] = useState(['', ''])
   const [competitors, setCompetitors] = useState(['', '', ''])
   const [titleError, setTitleError] = useState(false)
   const [started, setStarted] = useState(false)
 
-  // Work submission
-  const [files, setFiles] = useState([])
-  const [notes, setNotes] = useState('')
+  // Work submission: attachments and links per deliverable (keyed by deliverable index)
+  const [submissions, setSubmissions] = useState({})
+  // Which role the person using this window reviews as (QC, Management or Client)
+  const [myRole, setMyRole] = useState(
+    REVIEWERS.some((r) => r.id === user.reviewerRole) ? user.reviewerRole : 'qc'
+  )
 
   // Comments
   const [comments, setComments] = useState([])
@@ -98,6 +400,27 @@ export default function NewTaskModal({ user, onClose }) {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
+
+  const togglePanel = (name) => setPanel((cur) => (cur === name ? null : name))
+
+  const getSub = (i) => submissions[i] || { files: [], links: [], reviews: {}, comments: {} }
+  const setSubField = (i, field) => (updater) =>
+    setSubmissions((prev) => {
+      const cur = prev[i] || { files: [], links: [], reviews: {}, comments: {} }
+      const next = typeof updater === 'function' ? updater(cur[field]) : updater
+      return { ...prev, [i]: { ...cur, [field]: next } }
+    })
+  // Keep attachments aligned when a deliverable is removed.
+  const shiftSubmissions = (removed) =>
+    setSubmissions((prev) => {
+      const out = {}
+      Object.keys(prev).forEach((k) => {
+        const n = Number(k)
+        if (n < removed) out[n] = prev[k]
+        else if (n > removed) out[n - 1] = prev[k]
+      })
+      return out
+    })
 
   const addMember = (id) => {
     const member = teamMembers.find((m) => m.id === id)
@@ -171,7 +494,6 @@ export default function NewTaskModal({ user, onClose }) {
               <div className="brief__col">
                 {/* 1. Task title */}
                 <label className="field">
-                  <span>Task title</span>
                   <input
                     value={title}
                     onChange={(e) => {
@@ -184,13 +506,13 @@ export default function NewTaskModal({ user, onClose }) {
                   {titleError && <em className="field__error">Please enter a task title.</em>}
                 </label>
 
-                {/* 2. Due date: a button that opens the due date section */}
-                <div className="due">
+                {/* 2 + 3. Due date and assigned members: two buttons on one line, one panel open at a time */}
+                <div className="brief__line">
                   <button
                     type="button"
-                    className={`due-toggle${dueOpen ? ' due-toggle--open' : ''}`}
-                    onClick={() => setDueOpen((open) => !open)}
-                    aria-expanded={dueOpen}
+                    className={`due-toggle${panel === 'due' ? ' due-toggle--open' : ''}`}
+                    onClick={() => togglePanel('due')}
+                    aria-expanded={panel === 'due'}
                   >
                     <CalendarDays size={16} />
                     <span className="due-toggle__text">
@@ -205,124 +527,138 @@ export default function NewTaskModal({ user, onClose }) {
                     <ChevronDown size={16} className="due-toggle__chev" />
                   </button>
 
-                  {dueOpen && (
-                <div className="due-section">
-                  {dueDate && (
-                    <div className="due-section__head">
-                      <span>Pick a date</span>
-                      <button type="button" className="link-btn" onClick={() => setDueDate('')}>
-                        Clear
-                      </button>
+                  <button
+                    type="button"
+                    className={`due-toggle${panel === 'members' ? ' due-toggle--open' : ''}`}
+                    onClick={() => togglePanel('members')}
+                    aria-expanded={panel === 'members'}
+                  >
+                    <UserPlus size={16} />
+                    <span className="due-toggle__text">
+                      <small>Members assigned</small>
+                      <strong>
+                        {members.length ? members.map((m) => m.name).join(', ') : 'Assign members'}
+                      </strong>
+                    </span>
+                    <ChevronDown size={16} className="due-toggle__chev" />
+                  </button>
+                </div>
+
+                {panel === 'due' && (
+                  <div className="due-section">
+                    {dueDate && (
+                      <div className="due-section__head">
+                        <span>Pick a date</span>
+                        <button type="button" className="link-btn" onClick={() => setDueDate('')}>
+                          Clear
+                        </button>
+                      </div>
+                    )}
+
+                    <DueCalendar value={dueDate} onChange={setDueDate} />
+
+                    {/* Priority is automatic: it follows the due date */}
+                    <div className="auto-priority">
+                      <span className="auto-priority__label">Priority (automatic)</span>
+                      {autoPriority ? (
+                        <>
+                          <span className="auto-priority__badge" style={{ '--p': autoPriority.color }}>
+                            <i /> {autoPriority.label}
+                          </span>
+                          <span className="auto-priority__note">
+                            {autoPriority.overdue
+                              ? `Overdue by ${Math.abs(autoPriority.days)} ${
+                                  Math.abs(autoPriority.days) === 1 ? 'day' : 'days'
+                                }`
+                              : autoPriority.days === 0
+                                ? 'Due today'
+                                : `${autoPriority.days} ${autoPriority.days === 1 ? 'day' : 'days'} remaining`}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="auto-priority__note">Pick a date to calculate it</span>
+                      )}
                     </div>
-                  )}
 
-                  <DueCalendar value={dueDate} onChange={setDueDate} />
+                    <div className="due-section__row">
+                      <label className="field">
+                        <span>Due time</span>
+                        <input type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} />
+                      </label>
+                      <label className="field">
+                        <span>
+                          <Bell size={12} /> Reminder
+                        </span>
+                        <select
+                          value={reminder}
+                          onChange={(e) => setReminder(e.target.value)}
+                          disabled={!dueDate}
+                        >
+                          {REMINDER_PRESETS.map((r) => (
+                            <option key={r.value} value={r.value}>
+                              {r.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
 
-                  {/* Priority is automatic: it follows the due date */}
-                  <div className="auto-priority">
-                    <span className="auto-priority__label">Priority (automatic)</span>
-                    {autoPriority ? (
-                      <>
-                        <span className="auto-priority__badge" style={{ '--p': autoPriority.color }}>
-                          <i /> {autoPriority.label}
-                        </span>
-                        <span className="auto-priority__note">
-                          {autoPriority.overdue
-                            ? `Overdue by ${Math.abs(autoPriority.days)} ${
-                                Math.abs(autoPriority.days) === 1 ? 'day' : 'days'
-                              }`
-                            : autoPriority.days === 0
-                              ? 'Due today'
-                              : `${autoPriority.days} ${autoPriority.days === 1 ? 'day' : 'days'} remaining`}
-                        </span>
-                      </>
-                    ) : (
-                      <span className="auto-priority__note">Pick a date to calculate it</span>
+                    {!dueDate && <em className="field__hint">Pick a due date to set a reminder.</em>}
+                    {dueDate && reminder === 'custom' && (
+                      <div className="reminder-custom">
+                        <input
+                          type="number"
+                          min="1"
+                          value={customAmount}
+                          onChange={(e) => setCustomAmount(e.target.value)}
+                        />
+                        <select value={customUnit} onChange={(e) => setCustomUnit(e.target.value)}>
+                          <option value="hours">Hours</option>
+                          <option value="days">Days</option>
+                          <option value="weeks">Weeks</option>
+                          <option value="months">Months</option>
+                        </select>
+                        <span>before due</span>
+                      </div>
                     )}
                   </div>
+                )}
 
-                  <div className="due-section__row">
-                    <label className="field">
-                      <span>Due time</span>
-                      <input type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} />
-                    </label>
-                    <label className="field">
-                      <span>
-                        <Bell size={12} /> Reminder
-                      </span>
-                      <select
-                        value={reminder}
-                        onChange={(e) => setReminder(e.target.value)}
-                        disabled={!dueDate}
-                      >
-                        {REMINDER_PRESETS.map((r) => (
-                          <option key={r.value} value={r.value}>
-                            {r.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-
-                  {!dueDate && <em className="field__hint">Pick a due date to set a reminder.</em>}
-                  {dueDate && reminder === 'custom' && (
-                    <div className="reminder-custom">
-                      <input
-                        type="number"
-                        min="1"
-                        value={customAmount}
-                        onChange={(e) => setCustomAmount(e.target.value)}
-                      />
-                      <select value={customUnit} onChange={(e) => setCustomUnit(e.target.value)}>
-                        <option value="hours">Hours</option>
-                        <option value="days">Days</option>
-                        <option value="weeks">Weeks</option>
-                        <option value="months">Months</option>
-                      </select>
-                      <span>before due</span>
-                    </div>
-                  )}
-                </div>
-                  )}
-                </div>
-
-                {/* 3. Members assigned */}
-                <div className="field">
-                  <span>
-                    <UserPlus size={12} /> Members assigned
-                  </span>
-                  <select
-                    value=""
-                    onChange={(e) => addMember(e.target.value)}
-                    disabled={availableMembers.length === 0}
-                  >
-                    <option value="">
-                      {availableMembers.length === 0 ? 'Everyone added' : 'Select a member…'}
-                    </option>
-                    {availableMembers.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.name}
+                {panel === 'members' && (
+                  <div className="due-section">
+                    <select
+                      value=""
+                      onChange={(e) => addMember(e.target.value)}
+                      disabled={availableMembers.length === 0}
+                    >
+                      <option value="">
+                        {availableMembers.length === 0 ? 'Everyone added' : 'Select a member…'}
                       </option>
-                    ))}
-                  </select>
-                  {members.length > 0 && (
-                    <ul className="chip-list">
-                      {members.map((m) => (
-                        <li key={m.id} className="chip chip--member">
-                          <b>{initials(m.name)}</b>
-                          <span>{m.name}</span>
-                          <button
-                            type="button"
-                            onClick={() => setMembers((prev) => prev.filter((x) => x.id !== m.id))}
-                            aria-label={`Remove ${m.name}`}
-                          >
-                            <X size={12} />
-                          </button>
-                        </li>
+                      {availableMembers.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name}
+                        </option>
                       ))}
-                    </ul>
-                  )}
-                </div>
+                    </select>
+                    {members.length > 0 && (
+                      <ul className="chip-list">
+                        {members.map((m) => (
+                          <li key={m.id} className="chip chip--member">
+                            <b>{initials(m.name)}</b>
+                            <span>{m.name}</span>
+                            <button
+                              type="button"
+                              onClick={() => setMembers((prev) => prev.filter((x) => x.id !== m.id))}
+                              aria-label={`Remove ${m.name}`}
+                            >
+                              <X size={12} />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
 
                 {/* 4. Description (client's exact words) */}
                 <label className="field">
@@ -339,36 +675,13 @@ export default function NewTaskModal({ user, onClose }) {
                   <span>
                     <Paperclip size={12} /> Reference (attachment)
                   </span>
-                  <label className="upload upload--small">
-                    <Paperclip size={15} />
-                    <span>Attach reference files</span>
-                    <input
-                      type="file"
-                      multiple
-                      hidden
-                      onChange={(e) => {
-                        const names = Array.from(e.target.files).map((f) => f.name)
-                        setReferences((prev) => [...prev, ...names.filter((n) => !prev.includes(n))])
-                        e.target.value = ''
-                      }}
-                    />
-                  </label>
-                  {references.length > 0 && (
-                    <ul className="chip-list">
-                      {references.map((name) => (
-                        <li key={name} className="chip">
-                          <span>{name}</span>
-                          <button
-                            type="button"
-                            onClick={() => setReferences((prev) => prev.filter((n) => n !== name))}
-                            aria-label={`Remove ${name}`}
-                          >
-                            <X size={12} />
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  <AttachBox
+                    files={references}
+                    links={referenceLinks}
+                    setFiles={setReferences}
+                    setLinks={setReferenceLinks}
+                    fileLabel="Attach reference files"
+                  />
                 </div>
 
                 {/* 6. List of deliverables */}
@@ -380,6 +693,7 @@ export default function NewTaskModal({ user, onClose }) {
                     placeholder="Deliverable"
                     minRows={1}
                     addLabel="Add deliverable"
+                    onRemove={shiftSubmissions}
                   />
                 </div>
 
@@ -390,8 +704,8 @@ export default function NewTaskModal({ user, onClose }) {
                     items={competitors}
                     setItems={setCompetitors}
                     placeholder="Competitor"
-                    minRows={1}
-                    addLabel="Add competitor"
+                    minRows={3}
+                    allowAdd={false}
                   />
                 </div>
 
@@ -421,32 +735,57 @@ export default function NewTaskModal({ user, onClose }) {
             <h3 className="modal-box__title">
               <Upload size={16} /> Work Submission
             </h3>
-            <label className="upload">
-              <Upload size={18} />
-              <span>Choose files to attach</span>
-              <input
-                type="file"
-                multiple
-                hidden
-                onChange={(e) => setFiles(Array.from(e.target.files).map((f) => f.name))}
-              />
-            </label>
-            {files.length > 0 && (
-              <ul className="file-list">
-                {files.map((name) => (
-                  <li key={name}>{name}</li>
+            <label className="field role-picker">
+              <span>Reviewing as</span>
+              <select value={myRole} onChange={(e) => setMyRole(e.target.value)}>
+                {REVIEWERS.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.label}
+                  </option>
                 ))}
-              </ul>
-            )}
-            <label className="field">
-              <span>Notes</span>
-              <textarea
-                rows={5}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Add a note about your submission"
-              />
+              </select>
             </label>
+            <div className="deliverable-subs">
+              {deliverables.map((d, i) => {
+                const sub = getSub(i)
+                const total = sub.files.length + sub.links.length
+                const approvedAll = [
+                  ...sub.files.map((n) => `f:${n}`),
+                  ...sub.links.map((u) => `l:${u}`),
+                ].filter((k) => reviewSummary(sub.reviews[k]).tone === 'good').length
+                return (
+                  <div key={i} className="deliverable-sub">
+                    <h4 className="deliverable-sub__title">
+                      <span>
+                        {i + 1}. {d.trim() || `Deliverable ${i + 1}`}
+                      </span>
+                      {total > 0 && (
+                        <small
+                          className={`deliverable-sub__count${
+                            approvedAll === total ? ' deliverable-sub__count--done' : ''
+                          }`}
+                        >
+                          {approvedAll}/{total} approved
+                        </small>
+                      )}
+                    </h4>
+                    <AttachBox
+                      files={sub.files}
+                      links={sub.links}
+                      setFiles={setSubField(i, 'files')}
+                      setLinks={setSubField(i, 'links')}
+                      reviews={sub.reviews}
+                      setReviews={setSubField(i, 'reviews')}
+                      comments={sub.comments}
+                      setComments={setSubField(i, 'comments')}
+                      myRole={myRole}
+                      author={user.name}
+                      fileLabel="Attach files"
+                    />
+                  </div>
+                )
+              })}
+            </div>
           </section>
 
           {/* ---------------- Comments ---------------- */}

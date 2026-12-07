@@ -197,9 +197,12 @@ body {
   flex-shrink: 0;
   background: #eeedf5;
 }
-
-/* Reporting manager */
+/* Reporting manager centered */
 .sidebar__manager {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
   padding: 14px 2px 12px;
   flex-shrink: 0;
 }
@@ -210,44 +213,45 @@ body {
   font-weight: 750;
   letter-spacing: 1px;
   color: #9293aa;
+  text-align: center;
 }
 
 .sidebar__manager-name {
+  width: 100%;
   margin: 0;
   font-size: 12px;
   font-weight: 700;
   color: #343653;
+  text-align: center;
   overflow-wrap: anywhere;
-}
-
-.sidebar__manager-divider {
-  width: 100%;
-  height: 1px;
-  margin: 12px 0;
-  background: #eeedf5;
 }
 
 .sidebar__manager-email {
   display: flex;
-  align-items: flex-start;
-  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-top: 8px;
   color: #5a55a5;
-  font-size: 10px;
+  background: #f2efff;
+  border: 1px solid #e5e3f2;
+  border-radius: 9px;
   text-decoration: none;
-  overflow-wrap: anywhere;
+  transition: 0.2s ease;
 }
 
 .sidebar__manager-email svg {
+  width: 15px;
+  height: 15px;
   flex-shrink: 0;
-}
-
-.sidebar__manager-email span {
-  min-width: 0;
-  overflow-wrap: anywhere;
 }
 
 .sidebar__manager-email:hover {
   color: #3949ab;
+  background: #e8e3ff;
+  border-color: #c9c1f0;
+  transform: translateY(-1px);
 }
 
 /* Bottom section */
