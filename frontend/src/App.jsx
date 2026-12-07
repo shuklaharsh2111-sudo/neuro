@@ -51,7 +51,7 @@ function App() {
       hint: 'Companies on board',
     },
     {
-      label: 'New Tasks',
+      label: 'New',
       value: stats.new,
       hint: 'Waiting to start',
     },
@@ -61,7 +61,7 @@ function App() {
       hint: 'Being worked on',
     },
     {
-      label: 'Completed Tasks',
+      label: 'Completed',
       value: stats.completed,
       hint: `${donePct}% of ${total} tasks`,
       hintTone: 'good',
@@ -93,10 +93,10 @@ function App() {
             <p className="content__date">{today}</p>
           </header>
 
-
+          <div className="dashboard-divider" />
 
           <section>
-            <h2 className="section-title">Total Overview</h2>
+            <h2 className="section-title">Total Task Overview</h2>
             <div className="stats-grid">
               {cards.map((card) => (
                 <StatCard key={card.label} {...card} />

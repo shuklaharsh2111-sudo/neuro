@@ -83,12 +83,8 @@ export default function Sidebar({ user = {} }) {
           Reporting Manager
         </p>
 
-        <a
-          href={`mailto:${managerEmail}`}
-          className="sidebar__manager-email"
-        >
+        <a href={`mailto:${managerEmail}`} className="sidebar__manager-email" >
           <Mail size={13} />
-          <span>{managerEmail}</span>
         </a>
 
       </div>
