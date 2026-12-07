@@ -2,9 +2,16 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CirclePlus, Loader, CircleCheck, TriangleAlert } from 'lucide-react'
 import StatCard from './StatCard'
 import NewTaskModal from './NewTaskModal'
-import { companies, getCompanyStats } from '../data/dashboardData'
+import { companies, getCompanyStats, getCompanyOverdueTasks } from '../data/dashboardData'
 
 const PANEL_DELAY_MS = 650
+
+const formatDue = (iso) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  })
 
 function CompanyLogo({ company }) {
   return company.logo ? (
@@ -30,6 +37,7 @@ export default function CompanyLogos({ user }) {
 
   const selected = companies.find((c) => c.id === selectedId)
   const stats = selected ? getCompanyStats(selected.id) : null
+  const overdueTasks = selected ? getCompanyOverdueTasks(selected.id) : []
 
   // Place the toast under the chosen logo and point its arrow at it.
   useLayoutEffect(() => {
@@ -108,15 +116,39 @@ export default function CompanyLogos({ user }) {
             aria-label={`${selected.name} task counts`}
           >
             <span className="company-toast__arrow" ref={arrowRef} />
-            {counts.map((c) => (
-              <div key={c.label} className="company-toast__item">
-                <b className={c.bad ? 'company-toast__value--bad' : ''}>{c.value}</b>
-                <span>
-                  <i style={{ background: c.dot }} />
-                  {c.label}
-                </span>
+            <div className="company-toast__counts">
+              {counts.map((c) => (
+                <div key={c.label} className="company-toast__item">
+                  <b className={c.bad ? 'company-toast__value--bad' : ''}>{c.value}</b>
+                  <span>
+                    <i style={{ background: c.dot }} />
+                    {c.label}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className="company-toast__overdue">
+              <div className="company-toast__overdue-head">
+                <TriangleAlert size={13} />
+                Overdue tasks
+                <b>{overdueTasks.length}</b>
               </div>
-            ))}
+              {overdueTasks.length === 0 ? (
+                <p className="company-toast__none">No overdue tasks</p>
+              ) : (
+                <ul>
+                  {overdueTasks.map((t) => (
+                    <li key={t.id}>
+                      <span className="company-toast__task">{t.title}</span>
+                      <span className="company-toast__late">
+                        due {formatDue(t.dueDate)} · {t.daysLate} {t.daysLate === 1 ? 'day' : 'days'} late
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           </div>
         </div>
       )}

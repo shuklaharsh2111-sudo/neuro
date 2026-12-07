@@ -1118,9 +1118,9 @@
 .company-toast {
   position: relative;
   display: inline-flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   max-width: 100%;
-  padding: 10px 6px;
+  padding: 0;
   color: #fff;
   background: linear-gradient(145deg, #2b2b2b, #0c0c0c);
   border-radius: 12px;
@@ -1209,4 +1209,74 @@
   .company-panel--enter {
     animation: none;
   }
+}
+
+.company-toast__counts {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 10px 6px;
+}
+
+.company-toast__overdue {
+  min-width: 320px;
+  margin: 0 8px 8px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+}
+
+.company-toast__overdue-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #f87171;
+}
+
+.company-toast__overdue-head b {
+  margin-left: auto;
+  padding: 1px 7px;
+  font-size: 11px;
+  color: #fff;
+  background: rgba(248, 113, 113, 0.28);
+  border-radius: 999px;
+}
+
+.company-toast__overdue ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.company-toast__overdue li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  font-size: 12.5px;
+}
+
+.company-toast__task {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #fff;
+}
+
+.company-toast__late {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: #fca5a5;
+  white-space: nowrap;
+}
+
+.company-toast__none {
+  margin-top: 6px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.55);
 }
