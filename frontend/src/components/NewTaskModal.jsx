@@ -74,8 +74,142 @@ function NumberedList({ items, setItems, placeholder, minRows, addLabel, allowAd
   )
 }
 
+// QC, Management and the Client each review every submitted attachment.
+const REVIEWERS = [
+  { id: 'qc', label: 'QC' },
+  { id: 'mgmt', label: 'Management' },
+  { id: 'client', label: 'Client' },
+]
+
+function reviewSummary(value = {}) {
+  const approved = REVIEWERS.filter((r) => value[r.id] === 'approved')
+  const rejected = REVIEWERS.filter((r) => value[r.id] === 'rejected')
+  if (rejected.length) return { tone: 'bad', text: `Rejected by ${rejected.map((r) => r.label).join(', ')}` }
+  if (approved.length === REVIEWERS.length) return { tone: 'good', text: 'Approved by all' }
+  if (approved.length) {
+    return {
+      tone: 'mid',
+      text: `${approved.length} of ${REVIEWERS.length} approved (${approved.map((r) => r.label).join(', ')})`,
+    }
+  }
+  return { tone: 'none', text: 'Awaiting review' }
+}
+
+function ReviewBar({ value = {}, onChange, myRole }) {
+  const summary = reviewSummary(value)
+  const statusText = { approved: 'Approved', rejected: 'Rejected', pending: 'Pending' }
+  return (
+    <div className="review">
+      <div className="review__bar" role="img" aria-label={summary.text}>
+        {REVIEWERS.map((r) => (
+          <span key={r.id} className={`review__seg review__seg--${value[r.id] || 'pending'}`} />
+        ))}
+      </div>
+      <div className={`review__summary review__summary--${summary.tone}`}>{summary.text}</div>
+      <div className="review__people">
+        {REVIEWERS.map((r) => {
+          const state = value[r.id] || 'pending'
+          const mine = r.id === myRole
+          return (
+            <div
+              key={r.id}
+              className={`review__person review__person--${state}${mine ? ' review__person--mine' : ''}`}
+            >
+              <span className="review__name">
+                {r.label}
+                <small>{mine ? 'You' : statusText[state]}</small>
+              </span>
+              {mine && (
+                <div className="review__btns">
+                  <button
+                    type="button"
+                    className="review__btn review__btn--approve"
+                    aria-pressed={state === 'approved'}
+                    aria-label={`${r.label}: approve`}
+                    title="Approve"
+                    onClick={() => onChange(r.id, 'approved')}
+                  >
+                    <Check size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    className="review__btn review__btn--reject"
+                    aria-pressed={state === 'rejected'}
+                    aria-label={`${r.label}: reject`}
+                    title="Reject"
+                    onClick={() => onChange(r.id, 'rejected')}
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+              )}
+              {!mine && state !== 'pending' && (
+                <span className={`review__mark review__mark--${state}`}>
+                  {state === 'approved' ? <Check size={13} /> : <X size={13} />}
+                </span>
+              )}
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+// Comments on one attachment, written by whichever role is reviewing.
+function ItemComments({ comments = [], onPost, myRole }) {
+  const [text, setText] = useState('')
+  const post = () => {
+    const t = text.trim()
+    if (!t) return
+    onPost(t)
+    setText('')
+  }
+  const label = (id) => REVIEWERS.find((r) => r.id === id)?.label || id
+  return (
+    <div className="item-comments">
+      {comments.map((c) => (
+        <div key={c.id} className="item-comment">
+          <div className="item-comment__meta">
+            <strong>{c.author}</strong> <em>{label(c.role)}</em> <span>{c.time}</span>
+          </div>
+          <p>{c.text}</p>
+        </div>
+      ))}
+      <div className="attach__linkrow">
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              post()
+            }
+          }}
+          placeholder={`Comment as ${label(myRole)}…`}
+        />
+        <button type="button" className="btn-add" onClick={post}>
+          <MessageSquare size={14} /> Comment
+        </button>
+      </div>
+    </div>
+  )
+}
+
 // Attach files and/or paste links. Used for the reference and for every deliverable.
-function AttachBox({ files, links, setFiles, setLinks, fileLabel }) {
+function AttachBox({
+  files,
+  links,
+  setFiles,
+  setLinks,
+  fileLabel,
+  reviews,
+  setReviews,
+  comments,
+  setComments,
+  myRole,
+  author,
+}) {
   const [linkText, setLinkText] = useState('')
 
   const addLink = () => {
@@ -120,38 +254,114 @@ function AttachBox({ files, links, setFiles, setLinks, fileLabel }) {
         </button>
       </div>
 
-      {(files.length > 0 || links.length > 0) && (
-        <ul className="chip-list">
-          {files.map((name) => (
-            <li key={`f-${name}`} className="chip">
-              <Paperclip size={12} />
-              <span>{name}</span>
-              <button
-                type="button"
-                onClick={() => setFiles((prev) => prev.filter((n) => n !== name))}
-                aria-label={`Remove ${name}`}
-              >
-                <X size={12} />
-              </button>
-            </li>
-          ))}
-          {links.map((url) => (
-            <li key={`l-${url}`} className="chip">
-              <Link2 size={12} />
-              <a href={url} target="_blank" rel="noreferrer">
-                {url.replace(/^https?:\/\//i, '')}
-              </a>
-              <button
-                type="button"
-                onClick={() => setLinks((prev) => prev.filter((u) => u !== url))}
-                aria-label={`Remove ${url}`}
-              >
-                <X size={12} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      {(files.length > 0 || links.length > 0) &&
+        (setReviews ? (
+          <ul className="attach-items">
+            {[
+              ...files.map((name) => ({ key: `f:${name}`, kind: 'file', label: name })),
+              ...links.map((url) => ({ key: `l:${url}`, kind: 'link', label: url })),
+            ].map((item) => (
+              <li key={item.key} className="attach-item">
+                <div className="attach-item__row">
+                  {item.kind === 'file' ? <Paperclip size={13} /> : <Link2 size={13} />}
+                  {item.kind === 'file' ? (
+                    <span className="attach-item__name">{item.label}</span>
+                  ) : (
+                    <a className="attach-item__name" href={item.label} target="_blank" rel="noreferrer">
+                      {item.label.replace(/^https?:\/\//i, '')}
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    aria-label={`Remove ${item.label}`}
+                    onClick={() => {
+                      if (item.kind === 'file') setFiles((prev) => prev.filter((n) => n !== item.label))
+                      else setLinks((prev) => prev.filter((u) => u !== item.label))
+                      setReviews((prev) => {
+                        const next = { ...prev }
+                        delete next[item.key]
+                        return next
+                      })
+                      setComments((prev) => {
+                        const next = { ...prev }
+                        delete next[item.key]
+                        return next
+                      })
+                    }}
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+                <ReviewBar
+                  myRole={myRole}
+                  value={(reviews || {})[item.key]}
+                  onChange={(who, status) =>
+                    setReviews((prev) => {
+                      const cur = { ...(prev[item.key] || {}) }
+                      if (cur[who] === status) delete cur[who]
+                      else cur[who] = status
+                      return { ...prev, [item.key]: cur }
+                    })
+                  }
+                />
+                <ItemComments
+                  myRole={myRole}
+                  comments={(comments || {})[item.key]}
+                  onPost={(text) =>
+                    setComments((prev) => ({
+                      ...prev,
+                      [item.key]: [
+                        ...(prev[item.key] || []),
+                        {
+                          id: Date.now(),
+                          author,
+                          role: myRole,
+                          text,
+                          time: new Date().toLocaleTimeString('en-IN', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          }),
+                        },
+                      ],
+                    }))
+                  }
+                />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <ul className="chip-list">
+            {files.map((name) => (
+              <li key={`f-${name}`} className="chip">
+                <Paperclip size={12} />
+                <span>{name}</span>
+                <button
+                  type="button"
+                  onClick={() => setFiles((prev) => prev.filter((n) => n !== name))}
+                  aria-label={`Remove ${name}`}
+                >
+                  <X size={12} />
+                </button>
+              </li>
+            ))}
+            {links.map((url) => (
+              <li key={`l-${url}`} className="chip">
+                <Link2 size={12} />
+                <a href={url} target="_blank" rel="noreferrer">
+                  {url.replace(/^https?:\/\//i, '')}
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setLinks((prev) => prev.filter((u) => u !== url))}
+                  aria-label={`Remove ${url}`}
+                >
+                  <X size={12} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        ))}
     </div>
   )
 }
@@ -176,7 +386,10 @@ export default function NewTaskModal({ user, onClose }) {
 
   // Work submission: attachments and links per deliverable (keyed by deliverable index)
   const [submissions, setSubmissions] = useState({})
-  const [notes, setNotes] = useState('')
+  // Which role the person using this window reviews as (QC, Management or Client)
+  const [myRole, setMyRole] = useState(
+    REVIEWERS.some((r) => r.id === user.reviewerRole) ? user.reviewerRole : 'qc'
+  )
 
   // Comments
   const [comments, setComments] = useState([])
@@ -190,10 +403,10 @@ export default function NewTaskModal({ user, onClose }) {
 
   const togglePanel = (name) => setPanel((cur) => (cur === name ? null : name))
 
-  const getSub = (i) => submissions[i] || { files: [], links: [] }
+  const getSub = (i) => submissions[i] || { files: [], links: [], reviews: {}, comments: {} }
   const setSubField = (i, field) => (updater) =>
     setSubmissions((prev) => {
-      const cur = prev[i] || { files: [], links: [] }
+      const cur = prev[i] || { files: [], links: [], reviews: {}, comments: {} }
       const next = typeof updater === 'function' ? updater(cur[field]) : updater
       return { ...prev, [i]: { ...cur, [field]: next } }
     })
@@ -522,34 +735,57 @@ export default function NewTaskModal({ user, onClose }) {
             <h3 className="modal-box__title">
               <Upload size={16} /> Work Submission
             </h3>
+            <label className="field role-picker">
+              <span>Reviewing as</span>
+              <select value={myRole} onChange={(e) => setMyRole(e.target.value)}>
+                {REVIEWERS.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.label}
+                  </option>
+                ))}
+              </select>
+            </label>
             <div className="deliverable-subs">
               {deliverables.map((d, i) => {
                 const sub = getSub(i)
+                const total = sub.files.length + sub.links.length
+                const approvedAll = [
+                  ...sub.files.map((n) => `f:${n}`),
+                  ...sub.links.map((u) => `l:${u}`),
+                ].filter((k) => reviewSummary(sub.reviews[k]).tone === 'good').length
                 return (
                   <div key={i} className="deliverable-sub">
                     <h4 className="deliverable-sub__title">
-                      {i + 1}. {d.trim() || `Deliverable ${i + 1}`}
+                      <span>
+                        {i + 1}. {d.trim() || `Deliverable ${i + 1}`}
+                      </span>
+                      {total > 0 && (
+                        <small
+                          className={`deliverable-sub__count${
+                            approvedAll === total ? ' deliverable-sub__count--done' : ''
+                          }`}
+                        >
+                          {approvedAll}/{total} approved
+                        </small>
+                      )}
                     </h4>
                     <AttachBox
                       files={sub.files}
                       links={sub.links}
                       setFiles={setSubField(i, 'files')}
                       setLinks={setSubField(i, 'links')}
+                      reviews={sub.reviews}
+                      setReviews={setSubField(i, 'reviews')}
+                      comments={sub.comments}
+                      setComments={setSubField(i, 'comments')}
+                      myRole={myRole}
+                      author={user.name}
                       fileLabel="Attach files"
                     />
                   </div>
                 )
               })}
             </div>
-            <label className="field">
-              <span>Notes</span>
-              <textarea
-                rows={5}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Add a note about your submission"
-              />
-            </label>
           </section>
 
           {/* ---------------- Comments ---------------- */}
