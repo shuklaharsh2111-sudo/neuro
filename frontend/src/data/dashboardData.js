@@ -19,6 +19,15 @@ export const companies = [
   { id: 'c5', name: 'Evergreen Clinics', initials: 'EC', color: '#7c3aed', logo: '' },
 ]
 
+// People who can be added to a task from the Brief box.
+export const teamMembers = [
+  { id: 'm1', name: 'Priya Mehta' },
+  { id: 'm2', name: 'Rohan Verma' },
+  { id: 'm3', name: 'Sneha Iyer' },
+  { id: 'm4', name: 'Karan Patel' },
+  { id: 'm5', name: 'Ananya Rao' },
+]
+
 // status: 'new' | 'in_progress' | 'completed'
 // A task counts as overdue if it is not completed and its dueDate is in the past.
 const daysFromNow = (d) => {
