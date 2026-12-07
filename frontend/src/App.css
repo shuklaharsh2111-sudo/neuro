@@ -1272,13 +1272,13 @@
   }
 }
 /* ---------- Total Overview: compact inline stat tabs only ---------- */
-.dashboard-divider + section .stats-grid {
+.dashboard-divider:first-of-type + section .stats-grid {
   display: grid;
   grid-template-columns: repeat(6, max-content);
   gap: 10px;
 }
 
-.dashboard-divider + section .stat-card {
+.dashboard-divider:first-of-type + section .stat-card {
   display: flex;
   align-items: center;
   justify-content: flex-start;
@@ -1289,56 +1289,35 @@
   white-space: nowrap;
 }
 
-.dashboard-divider + section .stat-card > div:first-child {
+.dashboard-divider:first-of-type + section .stat-card > div:first-child {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
 }
 
-.dashboard-divider + section .stat-card__label {
+.dashboard-divider:first-of-type + section .stat-card__label {
   margin: 0;
   font-size: 11px;
   white-space: nowrap;
 }
 
-.dashboard-divider + section .stat-card__value {
+.dashboard-divider:first-of-type + section .stat-card__value {
   margin: 0;
   font-size: 16px;
   line-height: 1;
   white-space: nowrap;
 }
 
-.dashboard-divider + section .stat-card__hint,
-.dashboard-divider + section .stat-card__icon {
+.dashboard-divider:first-of-type + section .stat-card__hint,
+.dashboard-divider:first-of-type + section .stat-card__icon {
   display: none;
 }
 
 @media (max-width: 1100px) {
-  .dashboard-divider + section .stats-grid {
+  .dashboard-divider:first-of-type + section .stats-grid {
     grid-template-columns: repeat(3, max-content);
   }
-}
-
-.company-toast__overdue-head {
-  color: #dc2626;
-}
-
-.company-toast__overdue-head b {
-  color: #b91c1c;
-  background: #fee2e2;
-}
-
-.company-toast__task {
-  color: var(--text-h);
-}
-
-.company-toast__late {
-  color: #dc2626;
-}
-
-.company-toast__none {
-  color: var(--text);
 }
 
 /* ---------- Due date + assigned members on one line ---------- */
@@ -1705,7 +1684,7 @@ a.attach-item__name:hover {
   color: var(--text-h);
 }
 
-/* ---------- Toast: full-width, light theme, responsive size ---------- */
+/* ---------- Toast: grey, full horizontal width, with badges ---------- */
 .company-toast-wrap {
   width: 100%;
   max-width: 100%;
@@ -1717,15 +1696,15 @@ a.attach-item__name:hover {
   min-width: 0;
   max-width: 100%;
   color: var(--text-h);
-  background: linear-gradient(135deg, #f4f9ff 0%, #e6f1fb 55%, #ecf6ee 100%);
-  border: 1px solid rgba(15, 23, 42, 0.07);
-  box-shadow: 0 8px 24px rgba(40, 80, 120, 0.12);
+  background: linear-gradient(135deg, #f1f2f4 0%, #e4e6ea 100%);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
 }
 
 .company-toast__arrow {
-  background: #f4f9ff;
-  border-left: 1px solid rgba(15, 23, 42, 0.07);
-  border-top: 1px solid rgba(15, 23, 42, 0.07);
+  background: #f1f2f4;
+  border-left: 1px solid rgba(15, 23, 42, 0.08);
+  border-top: 1px solid rgba(15, 23, 42, 0.08);
 }
 
 .company-toast__head h3 {
@@ -1739,13 +1718,35 @@ a.attach-item__name:hover {
 .company-toast .stat-card {
   background: #fff;
   border: 1px solid rgba(15, 23, 42, 0.05);
-  box-shadow: 0 1px 3px rgba(40, 80, 120, 0.08);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
 }
 
+/* Overdue box and its badge */
 .company-toast__overdue {
   min-width: 0;
   background: #fff5f5;
   border: 1px solid #fecaca;
+}
+
+.company-toast__overdue-head {
+  color: #dc2626;
+}
+
+.company-toast__overdue-head b {
+  color: #b91c1c;
+  background: #fee2e2;
+}
+
+.company-toast__task {
+  color: var(--text-h);
+}
+
+.company-toast__late {
+  color: #dc2626;
+}
+
+.company-toast__none {
+  color: var(--text);
 }
 
 /* Cards share the full width evenly and wrap instead of overflowing */
