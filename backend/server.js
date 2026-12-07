@@ -40,11 +40,11 @@ app.use((req, res) => {
 
 const startServer = async () => {
     try {
-        if (!process.env.mongo_uri) {
-            throw new Error('mongo_uri is missing in environment variables');
+        if (!process.env.MONGO_URI) {
+            throw new Error('MONGO_URI is missing in environment variables');
         }
 
-        await mongoose.connect(process.env.mongo_uri);
+        await mongoose.connect(process.env.MONGO_URI);
 
         console.log('MongoDB connected successfully');
 
