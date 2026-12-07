@@ -1,0 +1,39 @@
+import jwt from 'jsonwebtoken'
+import User from '../models/User.js'
+
+function readToken(req) {
+  if (req.cookies?.token) return req.cookies.token
+  const header = req.headers.authorization
+  if (header?.startsWith('Bearer ')) return header.slice(7)
+  return null
+}
+
+async function userFromToken(req) {
+  const token = readToken(req)
+  if (!token) return null
+  try {
+    const { id } = jwt.verify(token, process.env.JWT_SECRET)
+    return await User.findById(id)
+  } catch {
+    return null
+  }
+}
+
+export async function protect(req, res, next) {
+  const user = await userFromToken(req)
+  if (!user) return res.status(401).json({ message: 'Not authenticated' })
+  req.user = user
+  next()
+}
+
+// Uses the logged-in user if there is one. In development only, falls back to
+// the seeded demo user so the dashboard works before a login page exists.
+export async function protectOrDemo(req, res, next) {
+  let user = await userFromToken(req)
+  if (!user && process.env.NODE_ENV !== 'production') {
+    user = await User.findOne({ email: 'demo@neuro.com' })
+  }
+  if (!user) return res.status(401).json({ message: 'Not authenticated' })
+  req.user = user
+  next()
+}
