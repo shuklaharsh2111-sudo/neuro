@@ -5,6 +5,7 @@ import axios from 'axios'
 import AdminSidebar from '../components/AdminSidebar'
 import ConfirmLogoutModal from '../components/ConfirmLogoutModal'
 import '../styles/admin.css'
+import '../styles/adminshell.css'
 
 export default function AdminLayout() {
   const navigate = useNavigate()
@@ -13,7 +14,6 @@ export default function AdminLayout() {
   const [me, setMe] = useState(null)
   const [error, setError] = useState('')
   const [confirmingLogout, setConfirmingLogout] = useState(false)
-  const [activeSection, setActiveSection] = useState('users')
 
   useEffect(() => {
     let cancelled = false
@@ -65,23 +65,14 @@ export default function AdminLayout() {
   }
 
   return (
-    <div className="app-bg admin-page">
-      <AdminSidebar
-        me={me}
-        activeSection={activeSection}
-        onSectionChange={setActiveSection}
-        onLogout={() => setConfirmingLogout(true)}
-      />
+    <div className="app-bg">
+      <div className="app-window admin-shell">
+        <AdminSidebar me={me} onLogout={() => setConfirmingLogout(true)} />
 
-      <main className="admin-main">
-        <Outlet
-          context={{
-            me,
-            activeSection,
-            setActiveSection
-          }}
-        />
-      </main>
+        <main className="content admin-content">
+          <Outlet context={{ me }} />
+        </main>
+      </div>
 
       {confirmingLogout && (
         <ConfirmLogoutModal

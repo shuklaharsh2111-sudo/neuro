@@ -5,6 +5,8 @@ import User from '../models/User.js'
 import Task from '../models/Task.js'
 import Session from '../models/Session.js'
 import attendanceRoutes from './adminAttendance.js'
+import companyRoutes from './adminCompanies.js'
+import presenceRoutes from './adminPresence.js'
 import { protect, adminOnly } from '../middleware/auth.js'
 import upload from '../middleware/upload.js'
 import uploadToCloudinary from '../utils/uploadToCloudinary.js'
@@ -412,5 +414,9 @@ router.delete('/users/:id', async (req, res, next) => {
 
 // Login-based attendance (today / history / monthly)
 router.use('/attendance', attendanceRoutes)
+
+// Companies (name, email, logo) and who is online right now
+router.use('/companies', companyRoutes)
+router.use('/presence', presenceRoutes)
 
 export default router

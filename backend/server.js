@@ -9,6 +9,7 @@ import authRoutes from './routes/auth.js'
 import taskRoutes from './routes/tasks.js'
 import dashboardRoutes from './routes/dashboard.js'
 import adminRoutes from './routes/admin.js'
+import announcementRoutes from './routes/announcements.js'
 
 const app = express()
 
@@ -27,6 +28,7 @@ app.use('/api/auth', authRoutes)
 app.use('/api/tasks', taskRoutes)
 app.use('/api/dashboard', dashboardRoutes)
 app.use('/api/admin', adminRoutes)
+app.use('/api/announcements', announcementRoutes)
 
 app.use(express.static(frontendPath))
 

@@ -1,0 +1,65 @@
+/* Admin shell: the same frosted window + sidebar as the employee dashboard.
+   Layout lives here so every admin page (Users, Attendance, Online,
+   Companies, Announcements) gets identical spacing and ONE scroll area. */
+
+.app-window.admin-shell {
+  /* sidebar sizes itself (245px, smaller on narrow screens) */
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.admin-shell > .admin-content {
+  grid-column: 2;
+  padding: 24px 32px 36px;
+  background: transparent;
+}
+
+/* Pages render <div class="admin-window ...">. Inside the shell that wrapper
+   must not add its own padding, height or scrollbar. */
+.admin-shell .admin-content .admin-window {
+  flex: none;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  background: transparent;
+}
+
+.admin-shell .admin-content::-webkit-scrollbar {
+  width: 6px;
+}
+
+.admin-shell .admin-content::-webkit-scrollbar-thumb {
+  background: #c9c4e5;
+  border-radius: 10px;
+}
+
+/* Page header: title on the left, actions on the right */
+.admin-shell .admin-header {
+  align-items: center;
+  margin-bottom: 18px;
+}
+
+.admin-shell .admin-header h1 {
+  margin: 0;
+}
+
+.admin-shell .admin-header .content__date {
+  margin-top: 4px;
+}
+
+.admin-shell .admin-header__right {
+  margin-left: auto;
+}
+
+@media (max-width: 900px) {
+  .admin-shell > .admin-content {
+    padding: 20px 18px 28px;
+  }
+}
+
+@media (max-width: 600px) {
+  .admin-shell > .admin-content {
+    padding: 16px 12px 24px;
+  }
+}

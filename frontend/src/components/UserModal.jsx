@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from 'react'
 import axios from 'axios'
+import '../styles/usermodal.css'
 import { X, Upload, Plus, Trash2, UserRound, BriefcaseBusiness, Wallet, FileText, Laptop, ClipboardList } from 'lucide-react'
 
 const departments = [
@@ -122,12 +123,12 @@ const emptyForm = {
 
 const clone = (value) => JSON.parse(JSON.stringify(value))
 
-function Field({ label, children, required }) {
+function Field({ label, children, required, as: Tag = 'label' }) {
   return (
-    <label className="hr-field">
+    <Tag className="hr-field">
       <span>{label}{required && <b className="hr-required"> *</b>}</span>
       {children}
-    </label>
+    </Tag>
   )
 }
 
@@ -168,7 +169,7 @@ function Textarea({ label, value, onChange, rows = 3 }) {
 
 function MultiSelect({ label, options, value = [], onChange }) {
   return (
-    <Field label={label}>
+    <Field label={label} as="div">
       <div className="hr-checkbox-list">
         {options.map(option => (
           <label className="hr-checkbox" key={option}>
@@ -202,7 +203,7 @@ function ArrayEditor({ label, value = [], onChange, placeholder }) {
   }
 
   return (
-    <Field label={label}>
+    <Field label={label} as="div">
       <div className="hr-array-editor">
         <div className="hr-array-input">
           <input
@@ -574,9 +575,9 @@ export default function UserModal({ user, users = [], onClose, onSaved }) {
   ))
 
   return (
-    <div className="modal hr-modal-backdrop" onClick={onClose}>
-      <div className="modal__content hr-modal" onClick={e => e.stopPropagation()}>
-        <div className="modal__header hr-modal-header">
+    <div className="modal-overlay hr-modal-backdrop" onClick={onClose}>
+      <div className="hr-modal" onClick={e => e.stopPropagation()}>
+        <div className="hr-modal-header">
           <div>
             <span className="hr-modal-eyebrow">NEURO · HUMAN RESOURCES</span>
             <h2>{isEdit ? 'Edit Employee Profile' : 'Employee Onboarding'}</h2>

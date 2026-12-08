@@ -6,7 +6,15 @@ import { protect, sessionIdFromRequest } from '../middleware/auth.js'
 
 const router = Router()
 
-const publicUser = (u) => ({ id: u._id, name: u.name, email: u.email, role: u.role })
+const publicUser = (u) => ({
+  id: u._id,
+  name: u.name,
+  email: u.email,
+  role: u.role,
+  avatar: u.avatar || '',
+  designation: u.employment?.designation || '',
+  department: u.employment?.department || '',
+})
 
 const sign = (id, sid) => jwt.sign({ id, sid: String(sid) }, process.env.JWT_SECRET, { expiresIn: '7d' })
 
