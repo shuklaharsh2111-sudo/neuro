@@ -1,21 +1,26 @@
 import { Router } from 'express'
 import jwt from 'jsonwebtoken'
 import User from '../models/User.js'
-import { protect } from '../middleware/auth.js'
+import Session from '../models/Session.js'
+import { protect, sessionIdFromRequest } from '../middleware/auth.js'
 
 const router = Router()
 
-const sign = (id) => jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '7d' })
+const publicUser = (u) => ({ id: u._id, name: u.name, email: u.email, role: u.role })
 
-function sendToken(res, user, status = 200) {
-  const token = sign(user._id)
+const sign = (id, sid) => jwt.sign({ id, sid: String(sid) }, process.env.JWT_SECRET, { expiresIn: '7d' })
+
+async function sendToken(res, user, status = 200) {
+  // Every login is a session; attendance is computed from these.
+  const session = await Session.create({ user: user._id })
+  const token = sign(user._id, session._id)
   res.cookie('token', token, {
     httpOnly: true,
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',
     maxAge: 7 * 24 * 60 * 60 * 1000,
   })
-  res.status(status).json({ token, user: { id: user._id, name: user.name, email: user.email } })
+  res.status(status).json({ token, user: publicUser(user) })
 }
 
 router.post('/register', async (req, res) => {
@@ -27,25 +32,32 @@ router.post('/register', async (req, res) => {
     return res.status(409).json({ message: 'Email already registered' })
   }
   const user = await User.create({ name, email, password })
-  sendToken(res, user, 201)
+  await sendToken(res, user, 201)
 })
 
 router.post('/login', async (req, res) => {
   const { email, password } = req.body || {}
-  const user = await User.findOne({ email }).select('+password')
+  const user = await User.findOne({ email: String(email || '').toLowerCase().trim() }).select('+password')
   if (!user || !(await user.matchPassword(password || ''))) {
     return res.status(401).json({ message: 'Invalid email or password' })
   }
-  sendToken(res, user)
+  if (user.isActive === false) {
+    return res.status(403).json({ message: 'This account has been deactivated' })
+  }
+  await sendToken(res, user)
 })
 
-router.post('/logout', (req, res) => {
+router.post('/logout', async (req, res) => {
+  const sid = sessionIdFromRequest(req)
+  if (sid) {
+    await Session.updateOne({ _id: sid, logoutAt: null }, { $set: { logoutAt: new Date() } })
+  }
   res.clearCookie('token')
   res.json({ message: 'Logged out' })
 })
 
 router.get('/me', protect, (req, res) => {
-  res.json({ id: req.user._id, name: req.user.name, email: req.user.email })
+  res.json(publicUser(req.user))
 })
 
 export default router
