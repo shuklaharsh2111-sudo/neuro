@@ -422,3 +422,21 @@ body {
     padding: 22px 18px 32px;
   }
 }
+.sidebar__admin-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 9px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #4338ca;
+  text-decoration: none;
+  background: #eef2ff;
+  border-radius: 10px;
+  transition: background 0.15s;
+}
+
+.sidebar__admin-link:hover {
+  background: #e0e7ff;
+}
