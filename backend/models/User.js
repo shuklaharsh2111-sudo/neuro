@@ -1,5 +1,35 @@
+
 import mongoose from 'mongoose'
 import bcrypt from 'bcryptjs'
+
+const documentSchema = new mongoose.Schema(
+  {
+    category: { type: String, default: 'other' },
+    name: { type: String, default: '' },
+    url: { type: String, default: '' },
+    publicId: { type: String, default: '' },
+    resourceType: { type: String, default: 'raw' },
+    originalName: { type: String, default: '' },
+    uploadedAt: { type: Date, default: Date.now },
+  },
+  { _id: true }
+)
+
+const assetSchema = new mongoose.Schema(
+  {
+    asset: { type: String, default: '' },
+    assetType: { type: String, default: '' },
+    brand: { type: String, default: '' },
+    model: { type: String, default: '' },
+    serialNumber: { type: String, default: '' },
+    assetId: { type: String, default: '' },
+    issueDate: { type: Date, default: null },
+    returnDate: { type: Date, default: null },
+    condition: { type: String, default: '' },
+    conditionImage: { type: String, default: '' },
+  },
+  { _id: true }
+)
 
 const userSchema = new mongoose.Schema(
   {
@@ -7,6 +37,100 @@ const userSchema = new mongoose.Schema(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     password: { type: String, required: true, minlength: 6, select: false },
     avatar: { type: String, default: '' },
+
+    employeeId: { type: String, unique: true, sparse: true, default: null },
+
+    personal: {
+      dob: { type: Date, default: null },
+      gender: { type: String, enum: ['Female', 'Male', 'Other', ''], default: '' },
+      mobile: { type: String, default: '' },
+      personalEmail: { type: String, default: '' },
+      currentAddress: { type: String, default: '' },
+      permanentAddress: { type: String, default: '' },
+      emergencyContact: {
+        name: { type: String, default: '' },
+        relationship: { type: String, default: '' },
+        mobile: { type: String, default: '' },
+      },
+    },
+
+    employment: {
+      type: { type: String, enum: ['Full-time', 'Internship', ''], default: '' },
+      department: { type: String, default: '' },
+      designation: { type: String, default: '' },
+      joiningDate: { type: Date, default: null },
+      status: {
+        type: String,
+        enum: ['Probation', 'Confirmed', 'Notice Period', 'Resigned', 'Terminated', 'Absconded', ''],
+        default: 'Probation',
+      },
+      probationPeriod: { type: Number, default: 6 },
+      probationEndDate: { type: Date, default: null },
+      reportingManager: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+      functionalManager: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+      workLocation: { type: String, default: 'Mumbai Office' },
+    },
+
+    responsibilities: {
+      primaryRole: { type: String, default: '' },
+      keyResponsibilities: { type: [String], default: [] },
+      kpis: { type: [String], default: [] },
+      departmentResponsibilities: { type: String, default: '' },
+      skills: { type: [String], default: [] },
+      softwareTools: { type: [String], default: [] },
+      assignedBrands: { type: [String], default: [] },
+    },
+
+    payroll: {
+      salaryType: { type: String, enum: ['Monthly Fixed Salary', 'Stipend', ''], default: '' },
+      grossSalary: { type: Number, default: 0 },
+      basicSalary: { type: Number, default: 0 },
+      hra: { type: Number, default: 0 },
+      otherAllowances: { type: Number, default: 0 },
+      salaryRevisionDate: { type: Date, default: null },
+      nextAppraisalDate: { type: Date, default: null },
+      incentiveStructure: { type: String, default: '' },
+    },
+
+    statutory: {
+      pan: { type: String, default: '' },
+      aadhaarReference: { type: String, default: '' },
+      bankAccountHolderName: { type: String, default: '' },
+      bankName: { type: String, default: '' },
+      bankAccountNumber: { type: String, default: '' },
+      ifsc: { type: String, default: '' },
+    },
+
+    documents: { type: [documentSchema], default: [] },
+    verification: {
+      status: {
+        type: String,
+        enum: ['Pending', 'In Progress', 'Verified', 'Rejected'],
+        default: 'Pending',
+      },
+      verifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+      verificationDate: { type: Date, default: null },
+      signedHRManual: { type: Boolean, default: false },
+    },
+
+    assets: { type: [assetSchema], default: [] },
+
+    systemAccess: {
+      officialEmail: { type: String, default: '' },
+      socialAccounts: { type: [String], default: [] },
+    },
+
+    hrNotes: {
+      recruitmentSource: { type: String, default: '' },
+      interviewer: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+      dateOfOffer: { type: Date, default: null },
+      offerAcceptanceDate: { type: Date, default: null },
+      previousExperience: { type: Number, default: 0 },
+      previousCTC: { type: Number, default: 0 },
+      notes: { type: String, default: '' },
+      internalRemarks: { type: String, default: '' },
+    },
+
     manager: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     role: { type: String, enum: ['user', 'admin'], default: 'user' },
     isActive: { type: Boolean, default: true },
