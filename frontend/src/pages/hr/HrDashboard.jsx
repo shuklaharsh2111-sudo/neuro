@@ -2,14 +2,10 @@ import { useEffect, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import axios from 'axios'
 import {
-  Users,
-  UserCheck,
-  UserX,
-  Wifi,
-  Clock,
   ArrowRight,
   RefreshCw,
-  UserPlus
+  UserPlus,
+  Cake
 } from 'lucide-react'
 import { errMsg } from '../../components/admin/users/userHelpers'
 import { Empty, Legend, Donut, Bars, Rows } from '../../components/DashCharts'
@@ -32,6 +28,15 @@ const todayParts = [
 const Avatar = ({ name, src }) => (
   <div className="ad-avatar">{src ? <img src={src} alt={name} /> : initialsOf(name)}</div>
 )
+
+const fmtBirthday = (iso) =>
+  new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
+
+const birthdayWhen = (person) => {
+  if (person.daysUntil === 0) return 'Today'
+  if (person.daysUntil === 1) return 'Tomorrow'
+  return `In ${person.daysUntil} days`
+}
 
 export default function HrDashboard() {
   const { me, openAdd } = useOutletContext() || {}
@@ -90,6 +95,7 @@ export default function HrDashboard() {
   const present = data?.presentToday || []
   const notIn = data?.absentToday || []
   const joiners = data?.newJoiners || []
+  const birthdays = data?.birthdays || []
 
   const refresh = () => {
     setLoading(true)
@@ -129,49 +135,28 @@ export default function HrDashboard() {
       {/* KPI strip */}
       <div className="kpi-grid">
         <div className="kpi-card">
-          <div className="kpi-top">
-            <span className="kpi-label">Total employees</span>
-            <span className="kpi-icon"><Users size={17} /></span>
-          </div>
+          <span className="kpi-label">Total employees</span>
           <strong className="kpi-value">{val(s?.totalEmployees)}</strong>
-          <span className="kpi-sub">{val(s?.newThisMonth)} joined in the last 30 days</span>
         </div>
 
-        <div className="kpi-card green">
-          <div className="kpi-top">
-            <span className="kpi-label">Present today</span>
-            <span className="kpi-icon"><UserCheck size={17} /></span>
-          </div>
+        <div className="kpi-card">
+          <span className="kpi-label">Present today</span>
           <strong className="kpi-value">{val(s?.presentToday)}</strong>
-          <span className="kpi-sub">{val(s?.attendanceRate)}% attendance</span>
-          <div className="kpi-bar"><i style={{ width: `${s?.attendanceRate || 0}%` }} /></div>
         </div>
 
-        <div className="kpi-card red">
-          <div className="kpi-top">
-            <span className="kpi-label">Absent today</span>
-            <span className="kpi-icon"><UserX size={17} /></span>
-          </div>
+        <div className="kpi-card">
+          <span className="kpi-label">Absent today</span>
           <strong className="kpi-value">{val(s?.absentToday)}</strong>
-          <span className="kpi-sub">No login recorded yet</span>
         </div>
 
-        <div className="kpi-card green">
-          <div className="kpi-top">
-            <span className="kpi-label">Online now</span>
-            <span className="kpi-icon"><Wifi size={17} /></span>
-          </div>
+        <div className="kpi-card">
+          <span className="kpi-label">Online now</span>
           <strong className="kpi-value">{val(s?.onlineNow)}</strong>
-          <span className="kpi-sub">Logged in, not signed out</span>
         </div>
 
-        <div className="kpi-card amber">
-          <div className="kpi-top">
-            <span className="kpi-label">Late today</span>
-            <span className="kpi-icon"><Clock size={17} /></span>
-          </div>
+        <div className="kpi-card">
+          <span className="kpi-label">Late today</span>
           <strong className="kpi-value">{val(s?.lateToday)}</strong>
-          <span className="kpi-sub">First login after {data?.lateAfter || '10:30'}</span>
         </div>
       </div>
 
@@ -231,8 +216,8 @@ export default function HrDashboard() {
         </div>
       </div>
 
-      {/* work lists */}
-      <div className="ad-bottom three">
+      {/* in today / not in yet, side by side */}
+      <div className="ad-bottom two">
         <div className="glass-panel ad-panel">
           <div className="ad-attn-head">
             <h2>In today</h2>
@@ -299,6 +284,48 @@ export default function HrDashboard() {
             </div>
           )}
         </div>
+      </div>
+
+      {/* birthdays (above) and new joiners (bottom) */}
+      <div className="ad-bottom">
+        <div className="glass-panel ad-panel">
+          <div className="ad-attn-head">
+            <h2><Cake size={14} /> Upcoming birthdays</h2>
+            <span className={`ad-count ${birthdays.length ? '' : 'zero'}`}>
+              {data ? birthdays.length : '–'}
+            </span>
+            <span className="ad-head-note">Next 30 days</span>
+            <Link to="/hr/employees" className="ad-link">View all <ArrowRight size={13} /></Link>
+          </div>
+
+          {!data ? (
+            <p className="ad-empty">Loading…</p>
+          ) : birthdays.length === 0 ? (
+            <p className="ad-empty">No birthdays in the next 30 days.</p>
+          ) : (
+            <div className="ad-rows">
+              {birthdays.map((p) => (
+                <div className="ad-row" key={p.id}>
+                  <Avatar name={p.name} src={p.profileImage} />
+
+                  <div className="ad-row-main">
+                    <span className="ad-row-title">{p.name}</span>
+                    <span className="ad-row-co">
+                      {roleName(p.role)}{p.age ? ` · turns ${p.age}` : ''}
+                    </span>
+                  </div>
+
+                  <div className="ad-row-meta">
+                    <span className={`hr-pill ${p.daysUntil === 0 ? 'today' : 'soon'}`}>
+                      {birthdayWhen(p)}
+                    </span>
+                    <span>{fmtBirthday(p.birthday)}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
 
         <div className="glass-panel ad-panel">
           <div className="ad-attn-head">
@@ -315,7 +342,7 @@ export default function HrDashboard() {
             <p className="ad-empty">No one has joined in the last 30 days.</p>
           ) : (
             <div className="ad-rows">
-              {joiners.slice(0, 4).map((p) => (
+              {joiners.slice(0, 6).map((p) => (
                 <div className="ad-row" key={p.id}>
                   <Avatar name={p.name} src={p.profileImage} />
 

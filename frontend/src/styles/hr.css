@@ -184,6 +184,19 @@
 }
 
 /* ---------- directory ---------- */
+.hp-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 18px;
+}
+
+.hp-filter-bar .au-filters--pills {
+  margin: 0;
+}
+
 .hp-filters {
   display: flex;
   flex-wrap: wrap;
@@ -205,6 +218,11 @@
 .hp-filters select:focus {
   background: #fff;
   border-color: var(--ink);
+}
+
+.au-status-pill--late {
+  color: #92400e;
+  background: #fef3c7;
 }
 
 .hp-table-wrap {
