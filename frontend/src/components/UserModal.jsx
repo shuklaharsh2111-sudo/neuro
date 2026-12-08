@@ -523,13 +523,8 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
       return
     }
 
-    if (!form.name.trim() || !form.email.trim()) {
-      setError('Full Name and Official Email are required.')
-      return
-    }
-
-    if (!EMAIL_RE.test(form.email.trim())) {
-      setError('Enter a valid email address.')
+    if (!form.name.trim()) {
+      setError('Full Name is required.')
       return
     }
 
@@ -541,7 +536,7 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
     const payload = {
       ...form,
       name: form.name.trim(),
-      email: form.email.trim().toLowerCase(),
+      email: form.email.trim().toLowerCase() || `${form.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '')}@neuro.local`,
       manager: form.manager || null,
       personal: {
         ...form.personal,
@@ -648,12 +643,12 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
           <Section title="01 · Basic Information" icon={UserRound}>
             <Input label="Employee ID" value={form.employeeId} onChange={value => setForm(prev => ({ ...prev, employeeId: value }))} placeholder="Auto-generated if empty" />
             <Input label="Full Name" value={form.name} required onChange={value => setForm(prev => ({ ...prev, name: value }))} />
-            
+
             {!isEdit && (
               <Input label="Neuro Password" type="password" value={form.password} required onChange={value => setForm(prev => ({ ...prev, password: value }))} placeholder="Minimum 6 characters" />
             )}
             {/*<Input label="Official Email" type="email" value={form.email} required onChange={value => setForm(prev => ({ ...prev, email: value }))} />*/}
-            
+
             {isAdminMode && (
               <Field label="Role" required>
                 <select
