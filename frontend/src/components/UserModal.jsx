@@ -39,10 +39,10 @@ const assetTypes = [
 ]
 
 const documentTypes = [
-  'Updated Resume', 'Photograph', 'PAN Card', 'Address Proof',
-  'Educational Certificates', 'Previous Employment Docs',
+  'Updated Resume', 'Aadhar Card', 'PAN Card', 'Address Proof',
+  'Educational Certificates', 'Three Months Payslip',
   'Experience/Relieving Letter', 'Signed Offer Letter',
-  'Signed Employment Agreement', 'NDA', 'Other Docs',
+  'Signed Employment Agreement', 'NDA', 'Medical Certificate',
   'Signed HR Manual', 'Cancelled Cheque/Bank Proof',
 ]
 
@@ -616,9 +616,14 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
 
         <form onSubmit={handleSubmit} className="hr-modal-form">
           <Section title="01 · Basic Information" icon={UserRound}>
-            <Input label="Full Name" value={form.name} required onChange={value => setForm(prev => ({ ...prev, name: value }))} />
-            <Input label="Official Email" type="email" value={form.email} required onChange={value => setForm(prev => ({ ...prev, email: value }))} />
             <Input label="Employee ID" value={form.employeeId} onChange={value => setForm(prev => ({ ...prev, employeeId: value }))} placeholder="Auto-generated if empty" />
+            <Input label="Full Name" value={form.name} required onChange={value => setForm(prev => ({ ...prev, name: value }))} />
+            
+            {!isEdit && (
+              <Input label="Neuro Password" type="password" value={form.password} required onChange={value => setForm(prev => ({ ...prev, password: value }))} placeholder="Minimum 6 characters" />
+            )}
+            {/*<Input label="Official Email" type="email" value={form.email} required onChange={value => setForm(prev => ({ ...prev, email: value }))} />*/}
+            
             {isAdminMode && (
               <Field label="Role" required>
                 <select
@@ -631,9 +636,6 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                   ))}
                 </select>
               </Field>
-            )}
-            {!isEdit && (
-              <Input label="Login Password" type="password" value={form.password} required onChange={value => setForm(prev => ({ ...prev, password: value }))} placeholder="Minimum 6 characters" />
             )}
             <Field label="Profile Photograph">
               <div className="hr-upload-control">
@@ -657,7 +659,7 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
             <Select label="Department" required={!isAdminMode} value={form.employment.department} options={departments} onChange={value => updateEmployment('department', value)} />
             <Input label="Designation" required={!isAdminMode} value={form.employment.designation} onChange={value => updateEmployment('designation', value)} />
             <Input label="Joining Date" required={!isAdminMode} type="date" value={form.employment.joiningDate} onChange={handleJoiningDate} />
-            <Select label="Employment Status" value={form.employment.status} options={['Probation', 'Confirmed', 'Notice Period', 'Resigned', 'Terminated', 'Absconded']} onChange={value => updateEmployment('status', value)} />
+            {/*<Select label="Employment Status" value={form.employment.status} options={['Probation', 'Confirmed', 'Notice Period', 'Resigned', 'Terminated', 'Absconded']} onChange={value => updateEmployment('status', value)} />*/}
             <Input label="Probation Duration (Months)" type="number" value={form.employment.probationMonths} onChange={handleProbationMonths} />
             <Input label="Probation End Date" type="date" value={form.employment.probationEndDate} onChange={value => updateEmployment('probationEndDate', value)} />
             <Field label="Reporting Manager">
@@ -673,18 +675,18 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
               </select>
             </Field>
             <Input label="Work Location" value={form.employment.workLocation} onChange={value => updateEmployment('workLocation', value)} />
-            <Field label="Direct Manager (Legacy)">
+            {/*<Field label="Direct Manager (Legacy)">
               <select value={form.manager || ''} onChange={e => setForm(prev => ({ ...prev, manager: e.target.value }))}>
                 <option value="">No manager</option>
                 {managerOptions}
               </select>
-            </Field>
+            </Field>*/}
           </Section>
 
           <Section title="03 · Roles & Responsibilities" icon={ClipboardList}>
-            <Textarea label="Primary Role" rows={4} value={form.responsibilities.primaryRole} onChange={value => updateResponsibilities('primaryRole', value)} />
-            <Textarea label="Department Responsibilities" rows={4} value={form.responsibilities.departmentResponsibilities} onChange={value => updateResponsibilities('departmentResponsibilities', value)} />
-            <ArrayEditor label="Key Responsibilities" value={form.responsibilities.keyResponsibilities} onChange={value => updateArraySection('responsibilities', 'keyResponsibilities', value)} />
+            {/*<Textarea label="Primary Role" rows={4} value={form.responsibilities.primaryRole} onChange={value => updateResponsibilities('primaryRole', value)} />
+            <Textarea label="Department Responsibilities" rows={4} value={form.responsibilities.departmentResponsibilities} onChange={value => updateResponsibilities('departmentResponsibilities', value)} />*/}
+            <ArrayEditor label="KRS" value={form.responsibilities.keyResponsibilities} onChange={value => updateArraySection('responsibilities', 'keyResponsibilities', value)} />
             <ArrayEditor label="KPIs" value={form.responsibilities.kpis} onChange={value => updateArraySection('responsibilities', 'kpis', value)} />
             <MultiSelect label="Skills" options={skillsList} value={form.responsibilities.skills} onChange={value => updateResponsibilities('skills', value)} />
             <MultiSelect label="Software & Tools" options={toolsList} value={form.responsibilities.softwareTools} onChange={value => updateResponsibilities('softwareTools', value)} />
@@ -731,7 +733,7 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                 </Field>
               )
             })}
-            <Select label="Document Verification" value={form.verification.status} options={['Pending', 'In Progress', 'Verified', 'Rejected']} onChange={value => updateVerification('status', value)} />
+            <Select label="Background Verification" value={form.verification.status} options={['Pending', 'In Progress', 'Verified', 'Rejected']} onChange={value => updateVerification('status', value)} />
             <Field label="Verified By">
               <select value={form.verification.verifiedBy || ''} onChange={e => updateVerification('verifiedBy', e.target.value)}>
                 <option value="">Select verifier</option>
@@ -767,12 +769,12 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
               ))}
             </div>
             <Input label="Official Email Access" value={form.systemAccess.officialEmail} onChange={value => updateSystemAccess('officialEmail', value)} />
-            <Textarea label="Social Media / Brand Access" value={form.systemAccess.socialsAccess.join(', ')} onChange={value => updateSystemAccess('socialsAccess', value.split(',').map(item => item.trim()).filter(Boolean))} />
+            {/*<Textarea label="Social Media / Brand Access" value={form.systemAccess.socialsAccess.join(', ')} onChange={value => updateSystemAccess('socialsAccess', value.split(',').map(item => item.trim()).filter(Boolean))} /> */}
           </Section>
 
           <Section title="09 · HR Notes & Recruitment" icon={ClipboardList}>
             <Select label="Recruitment Source" value={form.hrNotes.recruitmentSource} options={['LinkedIn', 'Naukri', 'Referral', 'Instagram', 'Website', 'Consultant', 'Indeed', 'Other']} onChange={value => updateHrNotes('recruitmentSource', value)} />
-            <Field label="Interviewer / Hiring Manager">
+            <Field label="Interviewer">
               <select value={form.hrNotes.interviewer || ''} onChange={e => updateHrNotes('interviewer', e.target.value)}>
                 <option value="">Select interviewer</option>
                 {managerOptions}
