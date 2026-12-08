@@ -79,7 +79,7 @@ HR lives at **`/hr`**, with its own login redirect, sidebar and API. It is no lo
   in `backend/middleware/auth.js` and `frontend/src/utils/roles.js`.
 - An HR user who opens the normal dashboard sees an **HR Panel** button in the sidebar.
 
-**HR panel pages:** *Overview* (headcount, probation / documents / notice-period alerts, departments) and
+**HR panel pages:** *Dashboard* (headcount, attendance, roles and new joiners at a glance) and
 *Employees* (searchable directory). **Onboard Employee** and every employee record use the full HR form:
 personal details, employment, responsibilities, payroll, statutory, documents, verification, assets, HR notes.
 
@@ -93,4 +93,4 @@ activate/deactivate, delete) with a compact form. Payroll, documents and other e
 
 `npm run seed` also creates **hr@neuro.com / hr123456** (change it after first login).
 
-HR API (HR or admin): `GET|POST /api/hr/users`, `PATCH /api/hr/users/:id`, `POST /api/hr/upload`.
+HR API (HR or admin): `GET /api/hr/dashboard`, `GET|POST /api/hr/users`, `PATCH /api/hr/users/:id`, `POST /api/hr/upload`.
