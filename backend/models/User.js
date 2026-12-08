@@ -8,6 +8,8 @@ const userSchema = new mongoose.Schema(
     password: { type: String, required: true, minlength: 6, select: false },
     avatar: { type: String, default: '' },
     manager: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    role: { type: String, enum: ['user', 'admin'], default: 'user' },
+    isActive: { type: Boolean, default: true },
   },
   { timestamps: true }
 )

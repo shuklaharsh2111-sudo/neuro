@@ -1,5 +1,9 @@
 
-import { LogOut, Building2, Mail } from 'lucide-react'
+import { LogOut, Building2, Mail, ShieldCheck } from 'lucide-react'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import axios from 'axios'
+import ConfirmLogoutModal from './ConfirmLogoutModal'
 import '../styles/sidebar.css'
 
 function getInitials(name = 'Employee') {
@@ -21,9 +25,18 @@ export default function Sidebar({ user = {} }) {
   const managerName = manager.name || 'Not Assigned'
   const managerEmail = manager.email || 'yourmanager@gmail.com'
 
-  const handleLogout = () => {
+  const navigate = useNavigate()
+  const [confirmingLogout, setConfirmingLogout] = useState(false)
+  const isAdmin = user.role === 'admin'
+
+  const handleLogout = async () => {
+    try {
+      await axios.post('/api/auth/logout', {}, { withCredentials: true })
+    } catch {
+      // ignore - still send the user to the login page
+    }
     localStorage.removeItem('user')
-    window.location.href = '/login'
+    navigate('/login')
   }
 
   return (
@@ -95,6 +108,13 @@ export default function Sidebar({ user = {} }) {
 
       </div>
 
+      {isAdmin && (
+        <Link to="/admin" className="sidebar__admin-link">
+          <ShieldCheck size={16} />
+          <span>Admin Panel</span>
+        </Link>
+      )}
+
       <div className="sidebar__spacer" />
 
       <div className="sidebar__bottom">
@@ -102,7 +122,7 @@ export default function Sidebar({ user = {} }) {
         <button
           type="button"
           className="sidebar__logout"
-          onClick={handleLogout}
+          onClick={() => setConfirmingLogout(true)}
         >
           <LogOut size={17} />
           <span>Logout</span>
@@ -114,6 +134,13 @@ export default function Sidebar({ user = {} }) {
 
       </div>
 
+
+      {confirmingLogout && (
+        <ConfirmLogoutModal
+          onConfirm={handleLogout}
+          onCancel={() => setConfirmingLogout(false)}
+        />
+      )}
     </aside>
   )
 }

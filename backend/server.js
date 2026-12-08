@@ -8,6 +8,7 @@ import connectDB from './config/db.js'
 import authRoutes from './routes/auth.js'
 import taskRoutes from './routes/tasks.js'
 import dashboardRoutes from './routes/dashboard.js'
+import adminRoutes from './routes/admin.js'
 
 const app = express()
 
@@ -25,6 +26,7 @@ app.get('/api/health', (req, res) => {
 app.use('/api/auth', authRoutes)
 app.use('/api/tasks', taskRoutes)
 app.use('/api/dashboard', dashboardRoutes)
+app.use('/api/admin', adminRoutes)
 
 app.use(express.static(frontendPath))
 

@@ -1847,3 +1847,46 @@ a.attach-item__name:hover {
 .review__mark--revision {
   background: #eab308;
 }
+
+/* ---------- Toast summary row: compact tabs like the Total Task Overview (task boxes keep the old look) ---------- */
+.company-toast__summary .stats-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.company-toast__summary .stat-card {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 10px 14px;
+  min-width: 0;
+  border-radius: 9px;
+  white-space: nowrap;
+}
+
+.company-toast__summary .stat-card > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.company-toast__summary .stat-card__label {
+  margin: 0;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.company-toast__summary .stat-card__value {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.company-toast__summary .stat-card__hint,
+.company-toast__summary .stat-card__icon {
+  display: none;
+}

@@ -21,6 +21,7 @@ router.get('/', protectOrDemo, async (req, res) => {
     user: {
       name: req.user.name,
       avatar: req.user.avatar,
+      role: req.user.role,
       manager: { name: manager?.name || 'Not assigned', role: 'Reporting Manager' },
     },
     stats: { new: newCount, inProgress, completed, overdue },

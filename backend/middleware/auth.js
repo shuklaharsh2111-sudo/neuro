@@ -13,7 +13,8 @@ async function userFromToken(req) {
   if (!token) return null
   try {
     const { id } = jwt.verify(token, process.env.JWT_SECRET)
-    return await User.findById(id)
+    const user = await User.findById(id)
+    return user && user.isActive !== false ? user : null
   } catch {
     return null
   }
@@ -35,5 +36,13 @@ export async function protectOrDemo(req, res, next) {
   }
   if (!user) return res.status(401).json({ message: 'Not authenticated' })
   req.user = user
+  next()
+}
+
+// Must run after `protect`. Real login only - never the demo fallback.
+export function adminOnly(req, res, next) {
+  if (req.user?.role !== 'admin') {
+    return res.status(403).json({ message: 'Admin access required' })
+  }
   next()
 }

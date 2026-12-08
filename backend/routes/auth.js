@@ -5,6 +5,8 @@ import { protect } from '../middleware/auth.js'
 
 const router = Router()
 
+const publicUser = (u) => ({ id: u._id, name: u.name, email: u.email, role: u.role })
+
 const sign = (id) => jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '7d' })
 
 function sendToken(res, user, status = 200) {
@@ -15,7 +17,7 @@ function sendToken(res, user, status = 200) {
     secure: process.env.NODE_ENV === 'production',
     maxAge: 7 * 24 * 60 * 60 * 1000,
   })
-  res.status(status).json({ token, user: { id: user._id, name: user.name, email: user.email } })
+  res.status(status).json({ token, user: publicUser(user) })
 }
 
 router.post('/register', async (req, res) => {
@@ -32,9 +34,12 @@ router.post('/register', async (req, res) => {
 
 router.post('/login', async (req, res) => {
   const { email, password } = req.body || {}
-  const user = await User.findOne({ email }).select('+password')
+  const user = await User.findOne({ email: String(email || '').toLowerCase().trim() }).select('+password')
   if (!user || !(await user.matchPassword(password || ''))) {
     return res.status(401).json({ message: 'Invalid email or password' })
+  }
+  if (user.isActive === false) {
+    return res.status(403).json({ message: 'This account has been deactivated' })
   }
   sendToken(res, user)
 })
@@ -45,7 +50,7 @@ router.post('/logout', (req, res) => {
 })
 
 router.get('/me', protect, (req, res) => {
-  res.json({ id: req.user._id, name: req.user.name, email: req.user.email })
+  res.json(publicUser(req.user))
 })
 
 export default router
