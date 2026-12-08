@@ -2,7 +2,10 @@ import { Router } from 'express'
 import mongoose from 'mongoose'
 import User from '../models/User.js'
 import Task from '../models/Task.js'
+<<<<<<< HEAD
 import Attendance, { ATTENDANCE_STATUSES } from '../models/Attendance.js'
+=======
+>>>>>>> cd9585f42e04ae343b765107a7352ffb464df324
 import { protect, adminOnly } from '../middleware/auth.js'
 
 const router = Router()
@@ -154,12 +157,16 @@ router.delete('/users/:id', async (req, res) => {
 
   await Promise.all([
     Task.deleteMany({ assignedTo: id }),
+<<<<<<< HEAD
     Attendance.deleteMany({ user: id }),
+=======
+>>>>>>> cd9585f42e04ae343b765107a7352ffb464df324
     User.updateMany({ manager: id }, { $set: { manager: null } }),
   ])
   res.json({ message: 'User deleted' })
 })
 
+<<<<<<< HEAD
 // ---------------------------------------------------------------------------
 // Attendance
 // ---------------------------------------------------------------------------
@@ -320,4 +327,6 @@ router.get('/attendance/report', async (req, res) => {
   res.json({ month, rows })
 })
 
+=======
+>>>>>>> cd9585f42e04ae343b765107a7352ffb464df324
 export default router

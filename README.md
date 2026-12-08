@@ -42,6 +42,7 @@ db.users.updateOne({ email: "you@company.com" }, { $set: { role: "admin" } })
 
 Admin API (all require an admin login): `GET /api/admin/stats`, `GET|POST /api/admin/users`,
 `PATCH|DELETE /api/admin/users/:id`.
+<<<<<<< HEAD
 
 ### Admin sidebar & attendance
 
@@ -56,3 +57,5 @@ The admin area (`/admin`) has a sidebar with **Users** and **Attendance**.
 
 Attendance API (admin only): `GET /api/admin/attendance?date=YYYY-MM-DD`, `PUT /api/admin/attendance`,
 `POST /api/admin/attendance/bulk`, `GET /api/admin/attendance/report?month=YYYY-MM`.
+=======
+>>>>>>> cd9585f42e04ae343b765107a7352ffb464df324

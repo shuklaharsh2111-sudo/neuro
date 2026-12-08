@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+<<<<<<< HEAD
 import { useNavigate, useOutletContext } from 'react-router-dom'
 import axios from 'axios'
 import {
+=======
+import { Link, useNavigate } from 'react-router-dom'
+import axios from 'axios'
+import {
+  ArrowLeft,
+  LogOut,
+>>>>>>> cd9585f42e04ae343b765107a7352ffb464df324
   Pencil,
   Power,
   Search,
@@ -12,27 +20,48 @@ import {
 } from 'lucide-react'
 import StatCard from '../components/StatCard'
 import UserModal from '../components/UserModal'
+<<<<<<< HEAD
+=======
+import ConfirmLogoutModal from '../components/ConfirmLogoutModal'
+>>>>>>> cd9585f42e04ae343b765107a7352ffb464df324
 import '../styles/admin.css'
 
 const api = { withCredentials: true }
 
 export default function AdminPanel() {
   const navigate = useNavigate()
+<<<<<<< HEAD
   const { me } = useOutletContext()
+=======
+  const [me, setMe] = useState(null)
+>>>>>>> cd9585f42e04ae343b765107a7352ffb464df324
   const [users, setUsers] = useState([])
   const [stats, setStats] = useState(null)
   const [query, setQuery] = useState('')
   const [modal, setModal] = useState(null) // null | { user: null | User }
   const [confirmId, setConfirmId] = useState(null)
+<<<<<<< HEAD
+=======
+  const [confirmingLogout, setConfirmingLogout] = useState(false)
+>>>>>>> cd9585f42e04ae343b765107a7352ffb464df324
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
 
   const load = useCallback(async () => {
     try {
+<<<<<<< HEAD
       const [usersRes, statsRes] = await Promise.all([
         axios.get('/api/admin/users', api),
         axios.get('/api/admin/stats', api),
       ])
+=======
+      const [meRes, usersRes, statsRes] = await Promise.all([
+        axios.get('/api/auth/me', api),
+        axios.get('/api/admin/users', api),
+        axios.get('/api/admin/stats', api),
+      ])
+      setMe(meRes.data)
+>>>>>>> cd9585f42e04ae343b765107a7352ffb464df324
       setUsers(usersRes.data)
       setStats(statsRes.data)
     } catch (err) {
@@ -95,7 +124,19 @@ export default function AdminPanel() {
     }
   }
 
+<<<<<<< HEAD
   if (loading) return <div className="admin-loading">Loading users…</div>
+=======
+  const logout = async () => {
+    try {
+      await axios.post('/api/auth/logout', {}, api)
+    } finally {
+      navigate('/login', { replace: true })
+    }
+  }
+
+  if (loading) return <div className="loading">Loading admin panel…</div>
+>>>>>>> cd9585f42e04ae343b765107a7352ffb464df324
 
   const cards = stats && [
     { label: 'Total Users', value: stats.users, hint: 'Registered accounts', icon: Users },
@@ -116,12 +157,30 @@ export default function AdminPanel() {
   ]
 
   return (
+<<<<<<< HEAD
     <>
       <div className="admin-window">
         <header className="admin-header">
           <div>
             <h1>Users</h1>
             <p className="content__date">Add people, manage roles and control who can sign in</p>
+=======
+    <div className="app-bg admin-page">
+      <div className="admin-window">
+        <header className="admin-header">
+          <div>
+            <Link to="/" className="admin-back">
+              <ArrowLeft size={14} /> Back to dashboard
+            </Link>
+            <h1>Admin Panel</h1>
+            <p className="content__date">Manage users and access for NEURO</p>
+          </div>
+          <div className="admin-header__right">
+            {me && <span className="admin-me">{me.name}</span>}
+            <button type="button" className="btn" onClick={() => setConfirmingLogout(true)}>
+              <LogOut size={15} /> Logout
+            </button>
+>>>>>>> cd9585f42e04ae343b765107a7352ffb464df324
           </div>
         </header>
 
@@ -259,6 +318,13 @@ export default function AdminPanel() {
         </section>
       </div>
 
+<<<<<<< HEAD
+=======
+      {confirmingLogout && (
+        <ConfirmLogoutModal onConfirm={logout} onCancel={() => setConfirmingLogout(false)} />
+      )}
+
+>>>>>>> cd9585f42e04ae343b765107a7352ffb464df324
       {modal && (
         <UserModal
           user={modal.user}
@@ -267,6 +333,10 @@ export default function AdminPanel() {
           onSaved={onSaved}
         />
       )}
+<<<<<<< HEAD
     </>
+=======
+    </div>
+>>>>>>> cd9585f42e04ae343b765107a7352ffb464df324
   )
 }
