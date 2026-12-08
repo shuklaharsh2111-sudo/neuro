@@ -42,11 +42,16 @@ db.users.updateOne({ email: "you@company.com" }, { $set: { role: "admin" } })
 
 Admin API (all require an admin login): `GET /api/admin/stats`, `GET|POST /api/admin/users`,
 `PATCH|DELETE /api/admin/users/:id`.
+<<<<<<< HEAD
+=======
+<<<<<<< HEAD
+>>>>>>> 3bba7258cf81082e2faa8400d2c47513255c4d70
 
 ### Admin sidebar & attendance
 
 The admin area (`/admin`) has a sidebar with **Users** and **Attendance**.
 
+<<<<<<< HEAD
 Attendance is **automatic**: every login creates a session, logout closes it, and the dashboard pings
 the server every 2 minutes so "online" stays accurate (a closed tab counts as signed out at its last activity,
 shown as "No sign-out"). Nothing is marked by hand. The page has three tabs:
@@ -66,3 +71,16 @@ demo-user fallback have no session, so those people show as "Not in yet" until t
 
 Attendance API (admin only): `GET /api/admin/attendance/today`, `GET /api/admin/attendance/history?date=YYYY-MM-DD`,
 `GET /api/admin/attendance/monthly?month=YYYY-MM` (history and monthly accept `&role=user|admin`).
+=======
+- **Attendance → Daily:** pick a date (defaults to today), set each active user to Present / Late / Half day /
+  Absent / On leave, optionally add check-in/check-out times and a note. Changes save immediately.
+  "Mark unmarked as present" fills in only people with no record yet and never overwrites existing ones.
+- **Attendance → Monthly report:** per-user totals and an attendance % for any month
+  (present + late + half-day x 0.5, divided by present + late + half-day + absent; leave is excluded).
+- Deleting a user also deletes their attendance records. Deactivated users don't appear in attendance.
+
+Attendance API (admin only): `GET /api/admin/attendance?date=YYYY-MM-DD`, `PUT /api/admin/attendance`,
+`POST /api/admin/attendance/bulk`, `GET /api/admin/attendance/report?month=YYYY-MM`.
+=======
+>>>>>>> cd9585f42e04ae343b765107a7352ffb464df324
+>>>>>>> 3bba7258cf81082e2faa8400d2c47513255c4d70
