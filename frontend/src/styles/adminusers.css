@@ -307,1038 +307,252 @@
   .au-list { grid-template-columns: 1fr; }
 }
 
+/* ---------- directory search, pill filters & table (admin users) ---------- */
+.au-toolbar--wide {
+  margin: 0 0 14px;
+}
 
-/* ================= BRAND & ACCOUNT MANAGEMENT ================= */
-
-.brand-management-page {
-  --brand-blue: #3949ab;
-  --brand-blue-dark: #283593;
-  --brand-lavender: #b8a9ed;
-  --brand-lavender-soft: #f1edff;
-  --brand-white: #f8f7ff;
-  --brand-text: #242747;
-  --brand-muted: #777b98;
-  --brand-border: #e5e4f1;
-  --brand-danger: #d94c65;
-  color: var(--brand-text);
+.au-search--wide {
+  max-width: none;
   width: 100%;
-  min-width: 0;
 }
 
-.brand-management-page .au-page-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  margin-bottom: 25px;
-}
-
-.brand-management-page .au-page-head > div {
-  min-width: 0;
-}
-
-.brand-management-page .au-page-head h1 {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  margin: 0;
-  font-size: 25px;
-  font-weight: 750;
-  letter-spacing: -0.7px;
-  color: #272b58;
-}
-
-.brand-management-page .au-page-head h1 svg {
-  color: var(--brand-blue);
-}
-
-.brand-management-page .au-page-head p {
-  margin: 8px 0 0;
-  font-size: 13px;
-  color: var(--brand-muted);
-}
-
-.brand-management-page .au-primary-btn,
-.brand-add-account {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  min-height: 42px;
-  padding: 11px 19px;
-  border: 0;
-  border-radius: 11px;
-  background: linear-gradient(135deg, #3949ab, #5865d8);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 650;
-  cursor: pointer;
-  white-space: nowrap;
-  box-shadow: 0 5px 15px rgba(57, 73, 171, 0.16);
-  transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
-}
-
-.brand-management-page .au-primary-btn:hover,
-.brand-add-account:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 9px 22px rgba(57, 73, 171, 0.23);
-  filter: brightness(1.05);
-}
-
-.brand-management-page button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-  transform: none;
-}
-
-.brand-management-page .au-secondary-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 11px 19px;
-  border: 1px solid #deddf0;
-  border-radius: 10px;
-  background: #fff;
-  color: #565a7c;
-  font-size: 13px;
-  font-weight: 650;
-  cursor: pointer;
-  transition: 0.2s ease;
-}
-
-.brand-management-page .au-secondary-btn:hover {
-  background: #f4f2ff;
-  border-color: #b8a9ed;
-}
-
-.brand-management-page .au-danger-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 11px 18px;
-  border: 0;
-  border-radius: 10px;
-  background: #d94c65;
-  color: #fff;
-  font-size: 13px;
-  font-weight: 650;
-  cursor: pointer;
-}
-
-.brand-management-page .au-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 15px;
-  margin-bottom: 20px;
-}
-
-.brand-management-page .au-search {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex: 1;
-  min-width: 0;
-  max-width: 520px;
-  padding: 0 14px;
-  height: 45px;
-  border: 1px solid #e2e1ef;
+.au-search--wide input {
+  padding: 11px 36px 11px 38px;
+  font-size: 13.5px;
+  background: #f5f6f8;
+  border: 1px solid #e6e8ee;
   border-radius: 12px;
+}
+
+.au-search--wide input:focus {
   background: #fff;
-  color: #8589a4;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  border-color: #f97316;
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.12);
 }
 
-.brand-management-page .au-search:focus-within {
-  border-color: #8b83d8;
-  box-shadow: 0 0 0 3px rgba(184, 169, 237, 0.2);
+.au-search--wide .au-search-icon {
+  left: 13px;
 }
 
-.brand-management-page .au-search input {
-  width: 100%;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  font: inherit;
-  font-size: 13px;
-  color: #292d54;
+.au-filters--pills {
+  gap: 8px;
+  margin: 0 0 18px;
 }
 
-.brand-count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 8px 13px;
-  border-radius: 9px;
-  background: #efecff;
-  color: #5750a4;
+.au-filters--pills button {
+  padding: 7px 14px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #374151;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.au-filters--pills button:hover {
+  color: #111827;
+  background: #fff;
+  border-color: #d1d5db;
+}
+
+.au-filters--pills button.active {
+  color: #111827;
+  font-weight: 600;
+  background: #fff7ed;
+  border-color: #fb923c;
+}
+
+.au-filters--pills em {
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 500;
+  color: #6b7280;
+}
+
+.au-filters--pills button.active em {
+  color: #9a3412;
+}
+
+.au-table-card {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.au-table-scroll {
+  overflow-x: auto;
+}
+
+.au-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.au-table thead th {
+  padding: 13px 16px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-align: left;
+  text-transform: uppercase;
+  color: #6b7280;
+  background: #f9fafb;
+  border-bottom: 1px solid var(--border);
   white-space: nowrap;
 }
 
-.brand-management-page .au-empty {
+.au-table tbody td {
+  padding: 14px 16px;
+  color: var(--text-h);
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.au-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.au-table tbody tr:hover {
+  background: #fafafa;
+}
+
+.au-table tbody tr.is-inactive td {
+  opacity: 0.65;
+}
+
+.au-emp-cell {
   display: flex;
-  flex-direction: column;
   align-items: center;
   gap: 12px;
-  padding: 55px 20px;
-  border: 1px dashed #d8d5eb;
-  border-radius: 18px;
-  background: #fff;
-  color: #888ba6;
-  text-align: center;
+  min-width: 210px;
 }
 
-.brand-management-page .au-empty h3 {
-  margin: 0;
-  color: #34385e;
-}
-
-.brand-management-page .au-empty p {
-  margin: 0 0 8px;
-  font-size: 13px;
-}
-
-.brand-management-page .au-notice,
-.brand-management-page .au-error {
-  padding: 12px 15px;
-  margin-bottom: 16px;
-  border-radius: 10px;
-  font-size: 13px;
-}
-
-.brand-management-page .au-notice {
-  background: #e9f8ef;
-  color: #247a4a;
-  border: 1px solid #c9ecd6;
-}
-
-.brand-management-page .au-error {
-  background: #fff0f2;
-  color: #b73550;
-  border: 1px solid #ffd2da;
-}
-
-/* Brand Cards */
-
-.brand-management-page .brand-list {
+.au-emp-avatar {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 17px;
-}
-
-.brand-management-page .brand-card {
-  display: flex;
-  align-items: flex-start;
-  gap: 15px;
-  min-width: 0;
-  padding: 20px;
-  border: 1px solid #e8e6f3;
-  border-radius: 17px;
-  background: linear-gradient(145deg, #fff, #fbfaff);
-  box-shadow: 0 5px 18px rgba(51, 52, 101, 0.035);
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
-}
-
-.brand-management-page .brand-card:hover {
-  transform: translateY(-3px);
-  border-color: #c7bdf0;
-  box-shadow: 0 12px 28px rgba(57, 73, 171, 0.09);
-}
-
-.brand-card-logo {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 55px;
-  width: 55px;
-  height: 55px;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
   overflow: hidden;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #efecff, #e1e4ff);
-  color: #5354b0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #374151;
+  background: #f3e4da;
+  border-radius: 50%;
 }
 
-.brand-card-logo img {
+.au-emp-avatar img {
   width: 100%;
   height: 100%;
-  object-fit: contain;
+  object-fit: cover;
 }
 
-.brand-card-main {
-  flex: 1;
+.au-emp-info {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
 }
 
-.brand-card-main h3 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 750;
-  color: #2e3158;
-  overflow-wrap: anywhere;
-}
-
-.brand-card-main p {
-  margin: 6px 0 12px;
-  font-size: 12px;
-  color: #8588a1;
-  overflow-wrap: anywhere;
-}
-
-.brand-card-tags {
+.au-emp-name {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
-}
-
-.brand-card-tags span {
-  display: inline-flex;
-  padding: 5px 9px;
-  border: 1px solid #e8e4fa;
-  border-radius: 7px;
-  background: #f3f0ff;
-  color: #5a559d;
-  font-size: 10px;
-  font-weight: 650;
-}
-
-.brand-card-actions {
-  display: flex;
-  gap: 7px;
-}
-
-.brand-card-actions button,
-.brand-account-actions button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 35px;
-  height: 35px;
-  border: 1px solid #e7e5f2;
-  border-radius: 9px;
-  background: #fff;
-  color: #5c61a2;
-  cursor: pointer;
-  transition: 0.2s ease;
-}
-
-.brand-card-actions button:hover,
-.brand-account-actions button:hover {
-  background: #efedff;
-  border-color: #c6bdf0;
-  transform: translateY(-1px);
-}
-
-.brand-card-actions button.danger:hover,
-.brand-account-actions button:last-child:hover {
-  background: #fff0f2;
-  border-color: #ffc7d0;
-  color: #d94c65;
-}
-
-/* Large Form Modal */
-
-.brand-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 22px;
-  background: rgba(24, 27, 57, 0.56);
-  backdrop-filter: blur(9px);
-  -webkit-backdrop-filter: blur(9px);
-  animation: brandFadeIn 0.2s ease;
-}
-
-.brand-modal {
-  display: flex;
-  flex-direction: column;
-  width: min(1180px, 100%);
-  max-height: 94vh;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.75);
-  border-radius: 23px;
-  background: #f8f7ff;
-  box-shadow: 0 30px 100px rgba(17, 20, 52, 0.3);
-  animation: brandModalIn 0.25s ease;
-}
-
-.brand-modal-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  padding: 24px 30px;
-  border-bottom: 1px solid #e6e3f3;
-  background:
-    radial-gradient(circle at 85% 10%, rgba(184, 169, 237, 0.22), transparent 40%),
-    #fff;
-}
-
-.brand-modal-head h2 {
-  margin: 0;
-  font-size: 23px;
-  font-weight: 780;
-  letter-spacing: -0.5px;
-  color: #292d58;
-}
-
-.brand-modal-head p {
-  margin: 7px 0 0;
-  color: #8285a0;
-  font-size: 12px;
-}
-
-.brand-close {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 39px;
-  width: 39px;
-  height: 39px;
-  border: 1px solid #e4e1f0;
-  border-radius: 11px;
-  background: #fff;
-  color: #676b8d;
-  cursor: pointer;
-  transition: 0.2s ease;
-}
-
-.brand-close:hover {
-  background: #fff0f2;
-  color: #d94c65;
-  border-color: #ffc8d1;
-  transform: rotate(90deg);
-}
-
-.brand-modal > form {
-  overflow-y: auto;
-  padding: 25px 30px 30px;
-  scrollbar-width: thin;
-  scrollbar-color: #b8a9ed #f1effa;
-}
-
-.brand-modal > form::-webkit-scrollbar {
-  width: 8px;
-}
-
-.brand-modal > form::-webkit-scrollbar-track {
-  background: #f1effa;
-}
-
-.brand-modal > form::-webkit-scrollbar-thumb {
-  border-radius: 10px;
-  background: #b8a9ed;
-}
-
-/* Section Layout */
-
-.brand-section {
-  margin-bottom: 22px;
-  overflow: hidden;
-  border: 1px solid #e4e2f1;
-  border-radius: 17px;
-  background: #fff;
-  box-shadow: 0 5px 17px rgba(54, 54, 100, 0.025);
-}
-
-.brand-section-title {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 17px 21px;
-  border-bottom: 1px solid #eceaf6;
-  background: linear-gradient(100deg, #f7f5ff, #fff);
-}
-
-.brand-section-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 37px;
-  width: 37px;
-  height: 37px;
-  border: 1px solid #e2dafb;
-  border-radius: 11px;
-  background: linear-gradient(135deg, #eee9ff, #e5e7ff);
-  color: #424ca9;
-}
-
-.brand-section-title h3 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 750;
-  color: #34375f;
-}
-
-.brand-section-content {
-  padding: 22px;
-}
-
-.brand-fields-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 18px;
-}
-
-.brand-management-page .x-field {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-width: 0;
-  color: #555979;
-  font-size: 12px;
-  font-weight: 650;
-}
-
-.brand-management-page .x-field > span {
-  display: block;
-  color: #5d607f;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.brand-management-page .x-field input,
-.brand-management-page .x-field select,
-.brand-management-page .x-field textarea {
-  width: 100%;
-  min-width: 0;
-  min-height: 43px;
-  padding: 11px 13px;
-  border: 1px solid #e0deed;
-  border-radius: 10px;
-  outline: none;
-  background: #fcfbff;
-  color: #2f3258;
-  font-family: inherit;
-  font-size: 13px;
-  font-weight: 450;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
-}
-
-.brand-management-page .x-field textarea {
-  min-height: 88px;
-  resize: vertical;
-  line-height: 1.55;
-}
-
-.brand-management-page .x-field input::placeholder,
-.brand-management-page .x-field textarea::placeholder {
-  color: #a0a2b7;
-}
-
-.brand-management-page .x-field input:hover,
-.brand-management-page .x-field select:hover,
-.brand-management-page .x-field textarea:hover {
-  border-color: #c7c0e9;
-}
-
-.brand-management-page .x-field input:focus,
-.brand-management-page .x-field select:focus,
-.brand-management-page .x-field textarea:focus {
-  border-color: #7c78cf;
-  background: #fff;
-  box-shadow: 0 0 0 3px rgba(184, 169, 237, 0.2);
-}
-
-.brand-management-page .required-star {
-  color: #df4966;
-}
-
-/* Account Assignments */
-
-.brand-account-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 15px;
-  margin-bottom: 19px;
-}
-
-.brand-account-toolbar p {
-  margin: 0;
-  color: #7b7e98;
-  font-size: 12px;
-  line-height: 1.5;
-}
-
-.brand-add-account {
-  min-height: 37px;
-  padding: 9px 13px;
-  border-radius: 9px;
-  font-size: 12px;
-}
-
-.brand-account {
-  margin-bottom: 15px;
-  overflow: hidden;
-  border: 1px solid #e2def3;
-  border-radius: 14px;
-  background: #fcfbff;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.brand-account:focus-within {
-  border-color: #c2b5eb;
-  box-shadow: 0 5px 18px rgba(95, 83, 175, 0.07);
-}
-
-.brand-account-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 13px 16px;
-  background: linear-gradient(100deg, #f0edff, #f8f7ff);
-  border-bottom: 1px solid #e7e3f5;
-}
-
-.brand-account-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex: 1;
-  gap: 12px;
-  border: 0;
-  background: transparent;
-  color: #42468c;
-  text-align: left;
-  cursor: pointer;
-}
-
-.brand-account-toggle span {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.brand-account-toggle b {
-  font-size: 13px;
-  font-weight: 750;
-}
-
-.brand-account-toggle small {
-  font-size: 11px;
-  color: #8584aa;
-}
-
-.brand-account-actions {
-  display: flex;
-  gap: 7px;
-}
-
-.brand-account-body {
-  padding: 20px;
-}
-
-.brand-subtitle {
-  margin: 22px 0 12px;
-  color: #484c8d;
-  font-size: 13px;
-  font-weight: 750;
-}
-
-.brand-service-options {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 9px;
-  margin-bottom: 20px;
-}
-
-.brand-check {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  min-width: 0;
-  padding: 11px 12px;
-  border: 1px solid #e5e2f2;
-  border-radius: 10px;
-  background: #fff;
-  color: #5c6080;
-  font-size: 12px;
-  font-weight: 550;
-  line-height: 1.45;
-  cursor: pointer;
-  transition: 0.2s ease;
-}
-
-.brand-check:hover {
-  border-color: #c2b6eb;
-  background: #f8f5ff;
-}
-
-.brand-check input {
-  flex: 0 0 15px;
-  width: 15px;
-  height: 15px;
-  margin: 1px 0 0;
-  accent-color: #514bb5;
-  cursor: pointer;
-}
-
-.brand-service-config {
-  margin-top: 15px;
-  padding: 17px;
-  border: 1px solid #e5e0f6;
-  border-radius: 13px;
-  background: linear-gradient(145deg, #faf9ff, #fff);
-  animation: brandFadeIn 0.2s ease;
-}
-
-.brand-service-config h4 {
-  margin: 0 0 16px;
-  padding-bottom: 11px;
-  border-bottom: 1px solid #e9e5f6;
-  color: #484b92;
-  font-size: 13px;
-  font-weight: 750;
-}
-
-.brand-service-config .brand-fields-grid {
-  gap: 15px;
-}
-
-/* Commercial and POC sections */
-
-.brand-commercial-account {
-  padding: 19px;
-  margin-bottom: 17px;
-  border: 1px solid #e4e1f2;
-  border-radius: 13px;
-  background: #fcfbff;
-}
-
-.brand-commercial-account > h4,
-.brand-poc > h4 {
-  margin: 0 0 17px;
-  color: #494c8f;
-  font-size: 13px;
-  font-weight: 750;
-}
-
-.brand-commercial-account .brand-subtitle {
-  padding-top: 4px;
-}
-
-.brand-poc {
-  padding: 18px;
-  margin-bottom: 16px;
-  border: 1px solid #e8e4f4;
-  border-radius: 13px;
-  background: #fcfbff;
-}
-
-.brand-poc:last-child {
-  margin-bottom: 0;
-}
-
-/* Logo Upload */
-
-.brand-logo-upload {
-  display: flex;
-  align-items: center;
   flex-wrap: wrap;
-  gap: 15px;
-  padding: 18px 20px;
-  margin-bottom: 22px;
-  border: 1px dashed #c9c1e9;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #f7f4ff, #fff);
 }
 
-.brand-logo-upload > label {
+.au-emp-name strong {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.au-emp-email {
+  font-size: 12px;
+  color: #6b7280;
+  overflow-wrap: anywhere;
+}
+
+.au-role-cell {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  padding: 11px 15px;
-  border: 1px solid #d8d0f2;
-  border-radius: 10px;
-  background: #fff;
-  color: #4d51a1;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: 0.2s ease;
+  gap: 6px;
+  flex-wrap: wrap;
+  color: #374151;
 }
 
-.brand-logo-upload > label:hover {
-  border-color: #9589d5;
-  background: #f4f1ff;
+.au-td-muted {
+  color: #374151;
 }
 
-.brand-logo-upload input[type="file"] {
-  display: none;
+.au-nowrap {
+  white-space: nowrap;
 }
 
-.brand-logo-upload > small {
-  color: #8587a1;
-  font-size: 11px;
-}
-
-.brand-logo-preview {
+.au-progress-cell {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 135px;
 }
 
-.brand-logo-preview img {
-  width: 48px;
-  height: 48px;
-  object-fit: contain;
-  padding: 4px;
-  border: 1px solid #e5e1f2;
-  border-radius: 10px;
-  background: #fff;
+.au-progress-track {
+  width: 72px;
+  height: 6px;
+  flex-shrink: 0;
+  overflow: hidden;
+  background: #e5e7eb;
+  border-radius: 999px;
 }
 
-.brand-logo-preview button {
+.au-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #f97316, #fb923c);
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+
+.au-progress-text {
+  font-size: 12px;
+  color: #4b5563;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.au-status-pill {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 7px 10px;
-  border: 1px solid #f2cbd3;
-  border-radius: 8px;
-  background: #fff6f7;
-  color: #c3445b;
-  font-size: 11px;
-  font-weight: 650;
-  cursor: pointer;
+  justify-content: center;
+  padding: 4px 10px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  border-radius: 999px;
+  white-space: nowrap;
 }
 
-.brand-security-note {
-  margin: 18px 0 0;
-  padding: 12px 14px;
-  border: 1px solid #e1def4;
-  border-radius: 10px;
-  background: #f5f2ff;
-  color: #6b659f;
-  font-size: 11px;
-  line-height: 1.6;
+.au-status-pill--online {
+  color: #166534;
+  background: #dcfce7;
 }
 
-/* Form Footer */
+.au-status-pill--left {
+  color: #475569;
+  background: #eef2f6;
+}
 
-.brand-form-actions {
+.au-status-pill--absent {
+  color: #b91c1c;
+  background: #fee2e2;
+}
+
+.au-row-actions {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 12px;
-  padding-top: 21px;
-  border-top: 1px solid #e7e4f2;
-}
-
-.brand-delete-modal {
-  width: min(440px, 100%);
-  padding: 27px;
-  border: 1px solid #fff;
-  border-radius: 19px;
-  background: #fff;
-  box-shadow: 0 25px 80px rgba(20, 20, 50, 0.25);
-  animation: brandModalIn 0.22s ease;
-}
-
-.brand-delete-modal h3 {
-  margin: 0;
-  color: #30335b;
-  font-size: 19px;
-}
-
-.brand-delete-modal p {
-  margin: 13px 0 23px;
-  color: #767993;
-  font-size: 13px;
-  line-height: 1.7;
-}
-
-.brand-delete-modal .brand-form-actions {
-  padding-top: 17px;
-}
-
-/* Animations */
-
-@keyframes brandFadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes brandModalIn {
-  from {
-    opacity: 0;
-    transform: translateY(12px) scale(0.99);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-/* Responsive */
-
-@media (max-width: 1000px) {
-  .brand-management-page .brand-list {
-    grid-template-columns: 1fr;
-  }
-
-  .brand-modal {
-    width: 100%;
-    max-height: 96vh;
-  }
-
-  .brand-modal-head {
-    padding: 20px 22px;
-  }
-
-  .brand-modal > form {
-    padding: 20px 22px 25px;
-  }
-}
-
-@media (max-width: 700px) {
-  .brand-management-page .au-page-head {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .brand-management-page .au-page-head h1 {
-    font-size: 21px;
-  }
-
-  .brand-management-page .au-toolbar {
-    align-items: stretch;
-  }
-
-  .brand-management-page .au-search {
-    max-width: none;
-  }
-
-  .brand-modal-backdrop {
-    padding: 8px;
-  }
-
-  .brand-modal {
-    max-height: 98vh;
-    border-radius: 16px;
-  }
-
-  .brand-modal-head {
-    padding: 17px;
-  }
-
-  .brand-modal-head h2 {
-    font-size: 19px;
-  }
-
-  .brand-modal > form {
-    padding: 14px;
-  }
-
-  .brand-section {
-    margin-bottom: 15px;
-    border-radius: 13px;
-  }
-
-  .brand-section-title {
-    padding: 13px 14px;
-  }
-
-  .brand-section-title h3 {
-    font-size: 13px;
-  }
-
-  .brand-section-content {
-    padding: 15px;
-  }
-
-  .brand-fields-grid {
-    grid-template-columns: 1fr;
-    gap: 14px;
-  }
-
-  .brand-service-options {
-    grid-template-columns: 1fr;
-  }
-
-  .brand-service-config {
-    padding: 13px;
-  }
-
-  .brand-commercial-account,
-  .brand-poc {
-    padding: 14px;
-  }
-
-  .brand-account-toolbar {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .brand-account-head {
-    padding: 11px;
-  }
-
-  .brand-account-body {
-    padding: 13px;
-  }
-
-  .brand-card {
-    padding: 14px;
-  }
-
-  .brand-card-logo {
-    flex-basis: 43px;
-    width: 43px;
-    height: 43px;
-  }
-
-  .brand-card-actions {
-    flex-direction: column;
-  }
-
-  .brand-form-actions {
-    flex-wrap: wrap;
-  }
-
-  .brand-form-actions button {
-    flex: 1;
-  }
-}
-
-@media (max-width: 420px) {
-  .brand-management-page .au-page-head h1 {
-    font-size: 18px;
-  }
-
-  .brand-card {
-    flex-wrap: wrap;
-  }
-
-  .brand-card-main {
-    width: calc(100% - 60px);
-  }
-
-  .brand-card-actions {
-    flex-direction: row;
-    width: 100%;
-    justify-content: flex-end;
-  }
-
-  .brand-management-page .au-toolbar {
-    flex-direction: column;
-  }
-
-  .brand-count {
-    align-self: flex-start;
-  }
-
-  .brand-logo-upload {
-    align-items: flex-start;
-    flex-direction: column;
-  }
+  gap: 2px;
+  white-space: nowrap;
 }

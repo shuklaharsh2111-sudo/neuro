@@ -17,8 +17,9 @@ export default function AdminPanel() {
   const me = outletContext.me || JSON.parse(localStorage.getItem('user') || 'null')
 
   const {
-    users, stats, loading, error, notice, setError, setNotice, clearNotes,
-    query, setQuery, filter, setFilter, searched, shown, counts, clearFilters,
+    users, stats, todayAttendance, monthlyAttendance,
+    loading, error, notice, setError, setNotice, clearNotes,
+    query, setQuery, filter, setFilter, filterOptions, searched, shown, counts, clearFilters,
     onSaved, toggleActive, onDeleted
   } = useAdminUsers()
 
@@ -49,8 +50,6 @@ export default function AdminPanel() {
           <UsersToolbar
             query={query}
             onQueryChange={setQuery}
-            shownCount={shown.length}
-            totalCount={users.length}
           />
 
           {users.length > 0 && (
@@ -58,16 +57,18 @@ export default function AdminPanel() {
               filter={filter}
               onFilterChange={setFilter}
               totalCount={searched.length}
-              counts={counts}
+              filterOptions={filterOptions}
+              inactiveCount={counts.INACTIVE}
             />
           )}
 
           <UsersList
             users={users}
             shown={shown}
-            grouped={filter === 'ALL'}
             query={query}
             me={me}
+            todayAttendance={todayAttendance}
+            monthlyAttendance={monthlyAttendance}
             onClearFilters={clearFilters}
             onEdit={setEditUser}
             onChangePassword={u => {

@@ -1,9 +1,9 @@
 import { Search, X } from 'lucide-react'
 
-export default function UsersToolbar({ query, onQueryChange, shownCount, totalCount }) {
+export default function UsersToolbar({ query, onQueryChange }) {
   return (
-    <div className="au-toolbar">
-      <div className="au-search">
+    <div className="au-toolbar au-toolbar--wide">
+      <div className="au-search au-search--wide">
         <Search size={16} className="au-search-icon" aria-hidden="true" />
 
         <input
@@ -13,7 +13,7 @@ export default function UsersToolbar({ query, onQueryChange, shownCount, totalCo
           onKeyDown={e => {
             if (e.key === 'Escape') onQueryChange('')
           }}
-          placeholder="Search name, email, employee ID, department..."
+          placeholder="Search by name or email"
           aria-label="Search users"
           autoComplete="off"
         />
@@ -29,12 +29,6 @@ export default function UsersToolbar({ query, onQueryChange, shownCount, totalCo
           </button>
         )}
       </div>
-
-      <span className="au-search-count" aria-live="polite">
-        {query.trim() ? `${shownCount} of ${totalCount}` : totalCount}
-        {' '}
-        {totalCount === 1 ? 'user' : 'users'}
-      </span>
     </div>
   )
 }
