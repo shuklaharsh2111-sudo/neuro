@@ -3,6 +3,8 @@ import { Router } from 'express'
 import mongoose from 'mongoose'
 import User from '../models/User.js'
 import Task from '../models/Task.js'
+import Session from '../models/Session.js'
+import attendanceRoutes from './adminAttendance.js'
 import { protect, adminOnly } from '../middleware/auth.js'
 import upload from '../middleware/upload.js'
 import uploadToCloudinary from '../utils/uploadToCloudinary.js'
@@ -400,6 +402,15 @@ router.delete('/users/:id', async (req, res, next) => {
   } catch (error) {
     next(error)
   }
+  await Promise.all([
+    Task.deleteMany({ assignedTo: id }),
+    Session.deleteMany({ user: id }),
+    User.updateMany({ manager: id }, { $set: { manager: null } }),
+  ])
+  res.json({ message: 'User deleted' })
 })
+
+// Login-based attendance (today / history / monthly)
+router.use('/attendance', attendanceRoutes)
 
 export default router

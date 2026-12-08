@@ -1,81 +1,130 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate, useOutletContext } from 'react-router-dom'
 import axios from 'axios'
 import {
-  Search,
-  UserPlus,
+  Ban,
+  CalendarDays,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Mail,
   Pencil,
   Power,
+  Search,
+  ShieldCheck,
   Trash2,
+  UserCheck,
+  UserPlus,
   Users,
-  ShieldCheck
+  X
 } from 'lucide-react'
 import Sidebar from '../components/Sidebar'
 import StatCard from '../components/StatCard'
 import CompanyLogos from '../components/CompanyLogos'
 import UserModal from '../components/UserModal'
-import ConfirmLogoutModal from '../components/ConfirmLogoutModal'
 import '../styles/admin.css'
+import '../styles/adminusers.css'
 
 const api = { withCredentials: true }
+const ROLES = ['admin', 'user']
 
-function getStoredUser() {
-  try {
-    return JSON.parse(localStorage.getItem('user') || 'null')
-  } catch {
-    return null
-  }
+const emptyForm = {
+  name: '',
+  email: '',
+  password: '',
+  role: 'user',
+  manager: ''
 }
 
-function getId(value) {
+const getId = value => {
   if (!value) return ''
   if (typeof value === 'object') return value.id || value._id || ''
   return value
 }
 
+const roleLabel = role =>
+  role ? role.charAt(0).toUpperCase() + role.slice(1) : '—'
+
+const initialsOf = (name = '') =>
+  name.trim().split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() || '').join('') || 'U'
+
+const fmtJoined = dateValue => {
+  const date = dateValue ? new Date(dateValue) : null
+
+  return date && !Number.isNaN(date.getTime())
+    ? date.toLocaleDateString('en-IN', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric'
+      })
+    : '—'
+}
+
+const errMsg = (err, fallback = 'Something went wrong. Is the server running?') =>
+  err.response?.data?.message || fallback
+
 export default function AdminPanel() {
-  const [me, setMe] = useState(getStoredUser)
+  const navigate = useNavigate()
+  const outletContext = useOutletContext() || {}
+  const me = outletContext.me || JSON.parse(localStorage.getItem('user') || 'null')
+
   const [users, setUsers] = useState([])
   const [stats, setStats] = useState(null)
-  const [query, setQuery] = useState('')
-  const [modal, setModal] = useState(null)
-  const [confirmId, setConfirmId] = useState(null)
-  const [confirmingLogout, setConfirmingLogout] = useState(false)
-  const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [created, setCreated] = useState('')
+
+  const [query, setQuery] = useState('')
+  const [filter, setFilter] = useState('ALL')
   const [activeSection, setActiveSection] = useState('users')
+
+  const [adding, setAdding] = useState(false)
+  const [form, setForm] = useState(emptyForm)
+  const [showPassword, setShowPassword] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  const [editUser, setEditUser] = useState(null)
+
+  const [pwTarget, setPwTarget] = useState(null)
+  const [pw, setPw] = useState({ next: '', confirm: '' })
+  const [pwShow, setPwShow] = useState(false)
+  const [pwBusy, setPwBusy] = useState(false)
+  const [pwError, setPwError] = useState('')
+
+  const [delTarget, setDelTarget] = useState(null)
+  const [delBusy, setDelBusy] = useState(false)
 
   const load = useCallback(async () => {
     setError('')
 
     try {
-      const [meRes, usersRes, statsRes] = await Promise.all([
-        axios.get('/api/auth/me', api),
+      const [usersRes, statsRes] = await Promise.all([
         axios.get('/api/admin/users', api),
         axios.get('/api/admin/stats', api)
       ])
 
-      const currentUser = meRes.data
       const userList = Array.isArray(usersRes.data) ? usersRes.data : []
 
-      setMe(currentUser)
       setUsers(userList)
       setStats(statsRes.data)
-      localStorage.setItem('user', JSON.stringify(currentUser))
     } catch (err) {
       const status = err.response?.status
 
       if (status === 401) {
-        window.location.href = '/login'
+        navigate('/login', {
+          replace: true,
+          state: { from: '/admin' }
+        })
       } else if (status === 403) {
-        window.location.href = '/'
+        navigate('/', { replace: true })
       } else {
-        setError('Could not load admin data. Is the server running?')
+        setError(errMsg(err, 'Could not load admin data. Is the server running?'))
       }
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [navigate])
 
   useEffect(() => {
     const timer = setTimeout(load, 0)
@@ -91,29 +140,52 @@ export default function AdminPanel() {
     }
   }, [])
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
+  const clearNotes = () => {
+    setError('')
+    setCreated('')
+  }
 
-    if (!q) return users
+  const handleChange = e => {
+    setForm(current => ({
+      ...current,
+      [e.target.name]: e.target.value
+    }))
+  }
 
-    return users.filter(u => {
-      const searchable = [
-        u.name,
-        u.email,
-        u.employeeId,
-        u.employment?.department,
-        u.employment?.designation,
-        u.role,
-        u.manager?.name,
-        u.personal?.mobile,
-        u.personal?.personalEmail
-      ]
+  const closeForm = () => {
+    setAdding(false)
+    setForm(emptyForm)
+    setShowPassword(false)
+  }
 
-      return searchable.some(value =>
-        String(value || '').toLowerCase().includes(q)
+  const addUser = async e => {
+    e.preventDefault()
+    setBusy(true)
+    clearNotes()
+
+    try {
+      const { data } = await axios.post(
+        '/api/admin/users',
+        {
+          name: form.name.trim(),
+          email: form.email.trim(),
+          password: form.password,
+          role: form.role,
+          manager: form.manager || null
+        },
+        api
       )
-    })
-  }, [users, query])
+
+      setUsers(list => [data, ...list])
+      setCreated(`${data.name} was added. They can log in with ${data.email}.`)
+      closeForm()
+      await refreshStats()
+    } catch (err) {
+      setError(errMsg(err))
+    } finally {
+      setBusy(false)
+    }
+  }
 
   const onSaved = async (saved, wasEdit) => {
     const savedId = getId(saved)
@@ -126,12 +198,13 @@ export default function AdminPanel() {
       )
     }
 
-    setModal(null)
+    setEditUser(null)
+    setCreated(wasEdit ? 'User profile updated successfully.' : 'User created successfully.')
     await load()
   }
 
   const toggleActive = async u => {
-    setError('')
+    clearNotes()
 
     try {
       const { data } = await axios.patch(
@@ -144,42 +217,141 @@ export default function AdminPanel() {
         list.map(x => getId(x) === getId(data) ? { ...x, ...data } : x)
       )
 
-      refreshStats()
+      setCreated(
+        data.isActive
+          ? `${data.name} was reactivated.`
+          : `${data.name} was deactivated.`
+      )
+
+      await refreshStats()
     } catch (err) {
-      setError(err.response?.data?.message || 'Could not update user')
+      setError(errMsg(err, 'Could not update user'))
     }
   }
 
-  const remove = async u => {
-    setError('')
+  const openPw = u => {
+    setPwTarget(u)
+    setPw({ next: '', confirm: '' })
+    setPwShow(false)
+    setPwError('')
+    clearNotes()
+  }
+
+  const closePw = () => {
+    setPwTarget(null)
+    setPw({ next: '', confirm: '' })
+    setPwShow(false)
+    setPwError('')
+  }
+
+  const confirmPw = async e => {
+    e.preventDefault()
+
+    if (pw.next.length < 6) {
+      setPwError('Password must be at least 6 characters.')
+      return
+    }
+
+    if (pw.next !== pw.confirm) {
+      setPwError('The two passwords do not match.')
+      return
+    }
+
+    setPwBusy(true)
+    setPwError('')
 
     try {
-      await axios.delete(`/api/admin/users/${getId(u)}`, api)
+      await axios.patch(
+        `/api/admin/users/${getId(pwTarget)}`,
+        { password: pw.next },
+        api
+      )
+
+      setCreated(`Password changed for ${pwTarget.name}.`)
+      closePw()
+    } catch (err) {
+      setPwError(errMsg(err, 'Could not change password'))
+    } finally {
+      setPwBusy(false)
+    }
+  }
+
+  const confirmDelete = async () => {
+    const user = delTarget
+
+    if (!user) return
+
+    setDelBusy(true)
+    clearNotes()
+
+    try {
+      await axios.delete(`/api/admin/users/${getId(user)}`, api)
 
       setUsers(list =>
         list
-          .filter(x => getId(x) !== getId(u))
+          .filter(x => getId(x) !== getId(user))
           .map(x => ({
             ...x,
-            manager: getId(x.manager) === getId(u) ? null : x.manager
+            manager: getId(x.manager) === getId(user) ? null : x.manager
           }))
       )
 
-      setConfirmId(null)
-      refreshStats()
+      setDelTarget(null)
+      setCreated(`${user.name} was deleted.`)
+
+      await refreshStats()
     } catch (err) {
-      setError(err.response?.data?.message || 'Could not delete user')
+      setError(errMsg(err, 'Could not delete user'))
+    } finally {
+      setDelBusy(false)
     }
   }
 
-  const logout = async () => {
-    try {
-      await axios.post('/api/auth/logout', {}, api)
-    } finally {
-      localStorage.removeItem('user')
-      window.location.href = '/login'
-    }
+  const searched = useMemo(() => {
+    const q = query.trim().toLowerCase()
+
+    return users.filter(u => {
+      if (!q) return true
+
+      const text = [
+        u.name,
+        u.email,
+        u.employeeId,
+        u.role,
+        u.manager?.name,
+        u.employment?.department,
+        u.employment?.designation,
+        u.personal?.mobile,
+        u.personal?.personalEmail
+      ]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase()
+
+      return text.includes(q)
+    })
+  }, [users, query])
+
+  const counts = {
+    admin: searched.filter(u => u.role === 'admin').length,
+    user: searched.filter(u => u.role === 'user').length,
+    INACTIVE: searched.filter(u => !u.isActive).length
   }
+
+  const shown = searched.filter(u => {
+    if (filter === 'ALL') return true
+    if (filter === 'INACTIVE') return !u.isActive
+    return u.role === filter
+  })
+
+  const grouped = filter === 'ALL'
+
+  const departments = ROLES
+    .map(role => ({
+      role,
+      members: shown.filter(u => u.role === role)
+    }))
+    .filter(group => group.members.length)
 
   const cards = stats && [
     {
@@ -213,6 +385,132 @@ export default function AdminPanel() {
     }
   ]
 
+  const renderCard = u => {
+    const isMe = getId(u) === getId(me)
+    const reports = users.filter(x => getId(x.manager) === getId(u))
+
+    return (
+      <div
+        key={getId(u)}
+        className={`au-card${u.isActive ? '' : ' banned'}`}
+      >
+        <div className="au-card-top">
+          <div className="au-avatar">
+            {u.avatar ? (
+              <img src={u.avatar} alt={u.name} />
+            ) : (
+              <span>{initialsOf(u.name)}</span>
+            )}
+          </div>
+
+          <div className="au-id">
+            <h3>
+              {u.name}
+              {isMe && <span className="au-you">You</span>}
+              {!u.isActive && <span className="au-banned-tag">Deactivated</span>}
+            </h3>
+
+            <span className={`au-role ${u.role}`}>
+              {roleLabel(u.role)}
+            </span>
+
+            {u.employeeId && (
+              <small className="au-employee-id">
+                {u.employeeId}
+              </small>
+            )}
+          </div>
+        </div>
+
+        <div className="au-card-actions">
+          <button
+            type="button"
+            className="icon-btn"
+            title="Edit profile"
+            aria-label={`Edit ${u.name}`}
+            onClick={() => setEditUser(u)}
+          >
+            <Pencil size={15} />
+          </button>
+
+          <button
+            type="button"
+            className="icon-btn"
+            title="Change password"
+            aria-label={`Change password for ${u.name}`}
+            onClick={() => openPw(u)}
+          >
+            <KeyRound size={15} />
+          </button>
+
+          {!isMe && (
+            <button
+              type="button"
+              className={`icon-btn${u.isActive ? ' icon-btn--danger' : ''}`}
+              title={u.isActive ? 'Deactivate' : 'Reactivate'}
+              aria-label={`${u.isActive ? 'Deactivate' : 'Reactivate'} ${u.name}`}
+              onClick={() => toggleActive(u)}
+            >
+              {u.isActive ? <Ban size={15} /> : <ShieldCheck size={15} />}
+            </button>
+          )}
+
+          {!isMe && (
+            <button
+              type="button"
+              className="icon-btn icon-btn--danger"
+              title="Delete"
+              aria-label={`Delete ${u.name}`}
+              onClick={() => setDelTarget(u)}
+            >
+              <Trash2 size={15} />
+            </button>
+          )}
+        </div>
+
+        <dl className="au-meta">
+          <div>
+            <dt><Mail size={14} /> Email</dt>
+            <dd>{u.email}</dd>
+          </div>
+
+          <div>
+            <dt><UserCheck size={14} /> Reporting Manager</dt>
+            <dd>{u.manager?.name || '—'}</dd>
+          </div>
+
+          <div>
+            <dt><CalendarDays size={14} /> Joined</dt>
+            <dd>{fmtJoined(u.employment?.joiningDate || u.createdAt)}</dd>
+          </div>
+
+          <div>
+            <dt><Users size={14} /> Department</dt>
+            <dd>{u.employment?.department || '—'}</dd>
+          </div>
+        </dl>
+
+        {reports.length > 0 && (
+          <div className="au-companies">
+            <span>Team ({reports.length})</span>
+
+            <div>
+              {reports.map(r => (
+                <span
+                  key={getId(r)}
+                  className="au-chip"
+                  title={`${r.name} (${r.email})`}
+                >
+                  {r.name}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    )
+  }
+
   return (
     <div className="app-bg admin-page">
       <div className="admin-layout">
@@ -220,10 +518,13 @@ export default function AdminPanel() {
           user={me || { name: 'Administrator', role: 'admin' }}
           isAdmin
           activeSection={activeSection}
-          onSectionChange={setActiveSection}
+          onSectionChange={section => {
+            setActiveSection(section)
+            clearNotes()
+          }}
         />
 
-        <main className="admin-window">
+        <main className="admin-window au-page">
           <header className="admin-header">
             <div>
               <h1>
@@ -234,10 +535,25 @@ export default function AdminPanel() {
 
               <p className="content__date">
                 {activeSection === 'users'
-                  ? 'Manage users, employee profiles and access for NEURO'
+                  ? 'Add people, manage employee profiles, roles and access.'
                   : 'Manage and view your brands'}
               </p>
             </div>
+
+            {activeSection === 'users' && (
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() => {
+                  adding ? closeForm() : setAdding(true)
+                  clearNotes()
+                }}
+              >
+                {adding
+                  ? <><X size={16} /> Close</>
+                  : <><UserPlus size={16} /> Add User</>}
+              </button>
+            )}
 
             <div className="admin-header__right">
               {me && <span className="admin-me">{me.name}</span>}
@@ -250,221 +566,269 @@ export default function AdminPanel() {
             </p>
           )}
 
+          {created && (
+            <p className="success-message" role="status">
+              {created}
+            </p>
+          )}
+
           {loading ? (
-            <div className="loading">Loading admin panel…</div>
+            <p className="muted">Loading…</p>
           ) : (
             <>
               {activeSection === 'users' && (
                 <>
                   {cards && (
-                    <section>
+                    <section className="au-overview">
                       <h2 className="section-title">Overview</h2>
 
                       <div className="stats-grid">
-                        {cards.map(c => (
-                          <StatCard key={c.label} {...c} />
+                        {cards.map(card => (
+                          <StatCard key={card.label} {...card} />
                         ))}
                       </div>
                     </section>
                   )}
 
-                  <section>
-                    <div className="admin-toolbar">
-                      <h2 className="section-title">
-                        Employees & Users ({filtered.length})
-                      </h2>
+                  {adding && (
+                    <form className="au-form" onSubmit={addUser}>
+                      <div className="au-form-head">
+                        <h3><UserPlus size={17} /> New User</h3>
+                        <p>Fields marked * are required.</p>
+                      </div>
 
-                      <div className="admin-toolbar__actions">
-                        <div className="search">
-                          <Search size={14} />
-
-                          <input
-                            value={query}
-                            onChange={e => setQuery(e.target.value)}
-                            placeholder="Search name, email, employee ID, department..."
-                          />
+                      <div className="au-form-body">
+                        <div className="au-avatar-pick">
+                          <div className="au-avatar-preview">
+                            <span>{initialsOf(form.name)}</span>
+                          </div>
+                          <small>Initials are used as the profile picture</small>
                         </div>
 
+                        <div className="au-fields">
+                          <label className="x-field">
+                            <span>Full Name *</span>
+                            <input
+                              name="name"
+                              value={form.name}
+                              onChange={handleChange}
+                              required
+                              maxLength={80}
+                              placeholder="e.g. Priya Sharma"
+                            />
+                          </label>
+
+                          <label className="x-field">
+                            <span>Email *</span>
+                            <input
+                              name="email"
+                              type="email"
+                              value={form.email}
+                              onChange={handleChange}
+                              required
+                              placeholder="name@company.com"
+                            />
+                          </label>
+
+                          <label className="x-field">
+                            <span>Password *</span>
+
+                            <div className="au-password">
+                              <input
+                                name="password"
+                                type={showPassword ? 'text' : 'password'}
+                                value={form.password}
+                                onChange={handleChange}
+                                required
+                                minLength={6}
+                                autoComplete="new-password"
+                                placeholder="At least 6 characters"
+                              />
+
+                              <button
+                                type="button"
+                                onClick={() => setShowPassword(v => !v)}
+                                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                              >
+                                {showPassword
+                                  ? <EyeOff size={16} />
+                                  : <Eye size={16} />}
+                              </button>
+                            </div>
+                          </label>
+
+                          <label className="x-field">
+                            <span>Reporting Manager</span>
+
+                            <select
+                              name="manager"
+                              value={form.manager}
+                              onChange={handleChange}
+                            >
+                              <option value="">Not assigned</option>
+
+                              {users
+                                .filter(u => u.isActive && getId(u) !== getId(me))
+                                .map(m => (
+                                  <option key={getId(m)} value={getId(m)}>
+                                    {m.name} ({m.email})
+                                  </option>
+                                ))}
+                            </select>
+                          </label>
+                        </div>
+                      </div>
+
+                      <div className="au-roles">
+                        <span>Assign Role *</span>
+
+                        <div className="au-role-pills">
+                          {ROLES.map(role => (
+                            <label
+                              key={role}
+                              className={form.role === role ? 'active' : ''}
+                            >
+                              <input
+                                type="radio"
+                                name="role"
+                                value={role}
+                                checked={form.role === role}
+                                onChange={handleChange}
+                              />
+                              {roleLabel(role)}
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="au-form-actions">
                         <button
                           type="button"
-                          className="btn btn--primary"
-                          onClick={() => setModal({ user: null })}
+                          className="btn"
+                          onClick={closeForm}
+                          disabled={busy}
                         >
-                          <UserPlus size={15} />
-                          Add user
+                          Cancel
+                        </button>
+
+                        <button
+                          type="submit"
+                          className="btn btn--primary"
+                          disabled={busy}
+                        >
+                          {busy ? 'Adding…' : 'Add User'}
                         </button>
                       </div>
+                    </form>
+                  )}
+
+                  <div className="au-toolbar">
+                    <div className="au-search">
+                      <Search
+                        size={16}
+                        className="au-search-icon"
+                        aria-hidden="true"
+                      />
+
+                      <input
+                        type="search"
+                        value={query}
+                        onChange={e => setQuery(e.target.value)}
+                        onKeyDown={e => {
+                          if (e.key === 'Escape') setQuery('')
+                        }}
+                        placeholder="Search name, email, employee ID, department..."
+                        aria-label="Search users"
+                        autoComplete="off"
+                      />
+
+                      {query && (
+                        <button
+                          type="button"
+                          className="au-search-clear"
+                          aria-label="Clear search"
+                          onClick={() => setQuery('')}
+                        >
+                          <X size={14} />
+                        </button>
+                      )}
                     </div>
 
-                    <div className="table-wrap">
-                      <table className="user-table">
-                        <thead>
-                          <tr>
-                            <th>Employee</th>
-                            <th>Employee ID</th>
-                            <th>Role</th>
-                            <th>Department</th>
-                            <th>Manager</th>
-                            <th>Status</th>
-                            <th>Joined</th>
-                            <th aria-label="Actions" />
-                          </tr>
-                        </thead>
+                    <span className="au-search-count" aria-live="polite">
+                      {query.trim() ? `${shown.length} of ${users.length}` : users.length}
+                      {' '}
+                      {users.length === 1 ? 'user' : 'users'}
+                    </span>
+                  </div>
 
-                        <tbody>
-                          {filtered.length === 0 && (
-                            <tr>
-                              <td colSpan={8} className="table-empty">
-                                {query
-                                  ? 'No users match your search.'
-                                  : 'No users yet.'}
-                              </td>
-                            </tr>
-                          )}
-
-                          {filtered.map(u => {
-                            const isSelf = getId(u) === getId(me)
-
-                            return (
-                              <tr key={getId(u)}>
-                                <td>
-                                  <div className="user-cell">
-                                    <div className="user-cell__avatar">
-                                      {u.avatar ? (
-                                        <img
-                                          src={u.avatar}
-                                          alt={u.name}
-                                        />
-                                      ) : (
-                                        u.name
-                                          ?.split(/\s+/)
-                                          .map(n => n[0])
-                                          .slice(0, 2)
-                                          .join('')
-                                          .toUpperCase()
-                                      )}
-                                    </div>
-
-                                    <div>
-                                      <p className="user-cell__name">
-                                        {u.name} {isSelf && <em>(you)</em>}
-                                      </p>
-
-                                      <p className="user-cell__email">
-                                        {u.email}
-                                      </p>
-                                    </div>
-                                  </div>
-                                </td>
-
-                                <td>{u.employeeId || '—'}</td>
-
-                                <td>
-                                  <span className={`badge badge--${u.role}`}>
-                                    {u.role}
-                                  </span>
-                                </td>
-
-                                <td>
-                                  {u.employment?.department || '—'}
-                                </td>
-
-                                <td>
-                                  {u.manager?.name || '—'}
-                                </td>
-
-                                <td>
-                                  <span
-                                    className={`badge ${
-                                      u.isActive
-                                        ? 'badge--active'
-                                        : 'badge--inactive'
-                                    }`}
-                                  >
-                                    {u.isActive ? 'Active' : 'Deactivated'}
-                                  </span>
-                                </td>
-
-                                <td>
-                                  {u.employment?.joiningDate
-                                    ? new Date(
-                                        u.employment.joiningDate
-                                      ).toLocaleDateString('en-IN')
-                                    : u.createdAt
-                                      ? new Date(
-                                          u.createdAt
-                                        ).toLocaleDateString('en-IN')
-                                      : '—'}
-                                </td>
-
-                                <td>
-                                  <div className="row-actions">
-                                    {confirmId === getId(u) ? (
-                                      <>
-                                        <span className="row-actions__confirm">
-                                          Delete user and their tasks?
-                                        </span>
-
-                                        <button
-                                          type="button"
-                                          className="btn btn--danger btn--sm"
-                                          onClick={() => remove(u)}
-                                        >
-                                          Delete
-                                        </button>
-
-                                        <button
-                                          type="button"
-                                          className="btn btn--sm"
-                                          onClick={() => setConfirmId(null)}
-                                        >
-                                          Cancel
-                                        </button>
-                                      </>
-                                    ) : (
-                                      <>
-                                        <button
-                                          type="button"
-                                          className="icon-btn"
-                                          title="Edit"
-                                          aria-label={`Edit ${u.name}`}
-                                          onClick={() => setModal({ user: u })}
-                                        >
-                                          <Pencil size={15} />
-                                        </button>
-
-                                        <button
-                                          type="button"
-                                          className="icon-btn"
-                                          title={u.isActive ? 'Deactivate' : 'Activate'}
-                                          aria-label={`${u.isActive ? 'Deactivate' : 'Activate'} ${u.name}`}
-                                          onClick={() => toggleActive(u)}
-                                          disabled={isSelf}
-                                        >
-                                          <Power size={15} />
-                                        </button>
-
-                                        <button
-                                          type="button"
-                                          className="icon-btn icon-btn--danger"
-                                          title="Delete"
-                                          aria-label={`Delete ${u.name}`}
-                                          onClick={() => setConfirmId(getId(u))}
-                                          disabled={isSelf}
-                                        >
-                                          <Trash2 size={15} />
-                                        </button>
-                                      </>
-                                    )}
-                                  </div>
-                                </td>
-                              </tr>
-                            )
-                          })}
-                        </tbody>
-                      </table>
+                  {users.length > 0 && (
+                    <div className="au-filters">
+                      {[
+                        ['ALL', 'All', searched.length],
+                        ['admin', 'Admin', counts.admin],
+                        ['user', 'User', counts.user],
+                        ['INACTIVE', 'Deactivated', counts.INACTIVE]
+                      ].map(([key, label, count]) => (
+                        <button
+                          key={key}
+                          type="button"
+                          className={filter === key ? 'active' : ''}
+                          onClick={() => setFilter(key)}
+                        >
+                          {label} <em>{count}</em>
+                        </button>
+                      ))}
                     </div>
-                  </section>
+                  )}
+
+                  {users.length === 0 ? (
+                    <div className="au-empty">
+                      <Users size={30} />
+                      <p>No users yet. Press “Add User” to create the first one.</p>
+                    </div>
+                  ) : shown.length === 0 ? (
+                    <div className="au-empty">
+                      <Search size={30} />
+                      <p>
+                        {query.trim()
+                          ? `No users match "${query.trim()}".`
+                          : 'No users in this view.'}
+                      </p>
+
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={() => {
+                          setQuery('')
+                          setFilter('ALL')
+                        }}
+                      >
+                        Clear filters
+                      </button>
+                    </div>
+                  ) : grouped ? (
+                    <div className="au-depts">
+                      {departments.map(group => (
+                        <section key={group.role} className="au-dept">
+                          <div className="au-dept-head">
+                            <h2>{roleLabel(group.role)}</h2>
+                            <em>
+                              {group.members.length}{' '}
+                              {group.members.length === 1 ? 'user' : 'users'}
+                            </em>
+                          </div>
+
+                          <div className="au-list">
+                            {group.members.map(renderCard)}
+                          </div>
+                        </section>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="au-list">
+                      {shown.map(renderCard)}
+                    </div>
+                  )}
                 </>
               )}
 
@@ -487,20 +851,148 @@ export default function AdminPanel() {
         </main>
       </div>
 
-      {confirmingLogout && (
-        <ConfirmLogoutModal
-          onConfirm={logout}
-          onCancel={() => setConfirmingLogout(false)}
+      {editUser && (
+        <UserModal
+          user={editUser}
+          users={users}
+          onClose={() => setEditUser(null)}
+          onSaved={onSaved}
         />
       )}
 
-      {modal && (
-        <UserModal
-          user={modal.user}
-          users={users}
-          onClose={() => setModal(null)}
-          onSaved={onSaved}
-        />
+      {pwTarget && (
+        <div className="modal-overlay" onClick={closePw}>
+          <form
+            className="modal modal--narrow"
+            onClick={e => e.stopPropagation()}
+            onSubmit={confirmPw}
+          >
+            <div className="au-ban-head">
+              <span><KeyRound size={20} /></span>
+
+              <div>
+                <h3>Change password</h3>
+                <p>
+                  Set a new password for {pwTarget.name} ({pwTarget.email}).
+                </p>
+              </div>
+            </div>
+
+            <div className="form-grid">
+              {pwError && (
+                <p className="form-error" role="alert">
+                  {pwError}
+                </p>
+              )}
+
+              <label className="x-field">
+                <span>New password *</span>
+
+                <div className="au-password">
+                  <input
+                    type={pwShow ? 'text' : 'password'}
+                    value={pw.next}
+                    onChange={e => setPw(p => ({ ...p, next: e.target.value }))}
+                    minLength={6}
+                    maxLength={72}
+                    required
+                    autoFocus
+                    autoComplete="new-password"
+                    placeholder="At least 6 characters"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={() => setPwShow(v => !v)}
+                    aria-label={pwShow ? 'Hide password' : 'Show password'}
+                  >
+                    {pwShow
+                      ? <EyeOff size={16} />
+                      : <Eye size={16} />}
+                  </button>
+                </div>
+              </label>
+
+              <label className="x-field">
+                <span>Confirm new password *</span>
+
+                <input
+                  type={pwShow ? 'text' : 'password'}
+                  value={pw.confirm}
+                  onChange={e => setPw(p => ({ ...p, confirm: e.target.value }))}
+                  minLength={6}
+                  maxLength={72}
+                  required
+                  autoComplete="new-password"
+                  placeholder="Type it again"
+                />
+              </label>
+            </div>
+
+            <div className="modal__footer">
+              <button
+                type="button"
+                className="btn"
+                onClick={closePw}
+                disabled={pwBusy}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="submit"
+                className="btn btn--primary"
+                disabled={pwBusy || !pw.next || !pw.confirm}
+              >
+                {pwBusy ? 'Saving…' : 'Change password'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {delTarget && (
+        <div
+          className="modal-overlay"
+          onClick={() => !delBusy && setDelTarget(null)}
+        >
+          <div
+            className="modal modal--narrow"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="au-ban-head">
+              <span><Trash2 size={20} /></span>
+
+              <div>
+                <h3>Delete {delTarget.name}?</h3>
+                <p>
+                  Their tasks and attendance sessions will be deleted too.
+                  This cannot be undone.
+                </p>
+              </div>
+            </div>
+
+            <div className="modal__footer">
+              <button
+                type="button"
+                className="btn"
+                onClick={() => setDelTarget(null)}
+                disabled={delBusy}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                className="btn btn--danger"
+                onClick={confirmDelete}
+                disabled={delBusy}
+              >
+                {delBusy ? 'Deleting…' : 'Yes, delete'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   )
