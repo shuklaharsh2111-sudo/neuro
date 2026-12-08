@@ -1,13 +1,34 @@
-import { Search, Users } from 'lucide-react'
-import UserCard from './UserCard'
-import { ROLES, getId, roleLabel } from './userHelpers'
+import {
+  Ban,
+  KeyRound,
+  Pencil,
+  Search,
+  ShieldCheck,
+  Trash2,
+  Users
+} from 'lucide-react'
+import { fmtJoined, getId, initialsOf, roleLabel } from './userHelpers'
+
+function StatusBadge({ user, todayState }) {
+  if (!user.isActive) {
+    return <span className="au-status-pill au-status-pill--absent">DEACTIVATED</span>
+  }
+  if (todayState === 'online') {
+    return <span className="au-status-pill au-status-pill--online">ONLINE</span>
+  }
+  if (todayState === 'left') {
+    return <span className="au-status-pill au-status-pill--left">LEFT</span>
+  }
+  return <span className="au-status-pill au-status-pill--absent">ABSENT</span>
+}
 
 export default function UsersList({
   users,
   shown,
-  grouped,
   query,
   me,
+  todayAttendance = {},
+  monthlyAttendance = {},
   onClearFilters,
   onEdit,
   onChangePassword,
@@ -38,41 +59,142 @@ export default function UsersList({
     )
   }
 
-  const renderCard = u => (
-    <UserCard
-      key={getId(u)}
-      user={u}
-      isMe={getId(u) === getId(me)}
-      reports={users.filter(x => getId(x.manager) === getId(u))}
-      onEdit={onEdit}
-      onChangePassword={onChangePassword}
-      onToggleActive={onToggleActive}
-      onDelete={onDelete}
-    />
-  )
-
-  if (!grouped) {
-    return <div className="au-list">{shown.map(renderCard)}</div>
-  }
-
-  const groups = ROLES
-    .map(role => ({ role, members: shown.filter(u => u.role === role) }))
-    .filter(group => group.members.length)
-
   return (
-    <div className="au-depts">
-      {groups.map(group => (
-        <section key={group.role} className="au-dept">
-          <div className="au-dept-head">
-            <h2>{roleLabel(group.role)}</h2>
-            <em>
-              {group.members.length} {group.members.length === 1 ? 'user' : 'users'}
-            </em>
-          </div>
+    <div className="au-table-card">
+      <div className="au-table-scroll">
+        <table className="au-table">
+          <thead>
+            <tr>
+              <th>EMPLOYEE</th>
+              <th>ROLE</th>
+              <th>CONTACT</th>
+              <th>REPORTING MANAGER</th>
+              <th>JOINED</th>
+              <th>PRESENT THIS MONTH</th>
+              <th>TODAY</th>
+              <th aria-label="Actions" />
+            </tr>
+          </thead>
 
-          <div className="au-list">{group.members.map(renderCard)}</div>
-        </section>
-      ))}
+          <tbody>
+            {shown.map(u => {
+              const id = getId(u)
+              const isMe = id === getId(me)
+              const designation = u.employment?.designation?.trim()
+              const displayRole = designation || roleLabel(u.role)
+              const showRoleTag = Boolean(designation && u.role && u.role !== 'user')
+              const contact = u.personal?.mobile || u.personal?.personalMobile || '—'
+              const reportingManager = u.employment?.reportingManager?.name || u.manager?.name || '—'
+              const joined = fmtJoined(u.employment?.joiningDate || u.createdAt)
+              const monthly = monthlyAttendance[id]
+              const present = monthly?.present ?? 0
+              const total = monthly?.total ?? 0
+              const pct = total > 0 ? Math.min(100, Math.round((present / total) * 100)) : 0
+              const todayState = todayAttendance[id]
+
+              return (
+                <tr key={id} className={u.isActive ? '' : 'is-inactive'}>
+                  <td>
+                    <div className="au-emp-cell">
+                      <div className="au-emp-avatar">
+                        {u.avatar ? <img src={u.avatar} alt={u.name} /> : <span>{initialsOf(u.name)}</span>}
+                      </div>
+
+                      <div className="au-emp-info">
+                        <div className="au-emp-name">
+                          <strong>{u.name}</strong>
+                          {isMe && <span className="au-you">You</span>}
+                        </div>
+                        <span className="au-emp-email">{u.email}</span>
+                      </div>
+                    </div>
+                  </td>
+
+                  <td>
+                    <div className="au-role-cell">
+                      <span>{displayRole}</span>
+                      {showRoleTag && (
+                        <span className={`au-role ${u.role}`}>{roleLabel(u.role)}</span>
+                      )}
+                    </div>
+                  </td>
+
+                  <td className="au-td-muted">{contact}</td>
+
+                  <td className="au-td-muted">{reportingManager}</td>
+
+                  <td className="au-td-muted au-nowrap">{joined}</td>
+
+                  <td>
+                    {u.isActive ? (
+                      <div className="au-progress-cell">
+                        <div className="au-progress-track" aria-hidden="true">
+                          <div className="au-progress-fill" style={{ width: `${pct}%` }} />
+                        </div>
+                        <span className="au-progress-text">{present}/{total} days</span>
+                      </div>
+                    ) : (
+                      <span className="au-td-muted">—</span>
+                    )}
+                  </td>
+
+                  <td>
+                    <StatusBadge user={u} todayState={todayState} />
+                  </td>
+
+                  <td>
+                    <div className="au-row-actions">
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        title="Edit profile"
+                        aria-label={`Edit ${u.name}`}
+                        onClick={() => onEdit(u)}
+                      >
+                        <Pencil size={15} />
+                      </button>
+
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        title="Change password"
+                        aria-label={`Change password for ${u.name}`}
+                        onClick={() => onChangePassword(u)}
+                      >
+                        <KeyRound size={15} />
+                      </button>
+
+                      {!isMe && (
+                        <button
+                          type="button"
+                          className={`icon-btn${u.isActive ? ' icon-btn--danger' : ''}`}
+                          title={u.isActive ? 'Deactivate' : 'Reactivate'}
+                          aria-label={`${u.isActive ? 'Deactivate' : 'Reactivate'} ${u.name}`}
+                          onClick={() => onToggleActive(u)}
+                        >
+                          {u.isActive ? <Ban size={15} /> : <ShieldCheck size={15} />}
+                        </button>
+                      )}
+
+                      {!isMe && (
+                        <button
+                          type="button"
+                          className="icon-btn icon-btn--danger"
+                          title="Delete"
+                          aria-label={`Delete ${u.name}`}
+                          onClick={() => onDelete(u)}
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }

@@ -269,6 +269,7 @@ function buildForm(user) {
     personal: {
       ...clone(emptyForm.personal),
       ...(user.personal || {}),
+      personalMobile: user.personal?.personalMobile || user.personal?.mobile || '',
       dob: toDateInput(user.personal?.dob),
       emergencyContact: {
         ...clone(emptyForm.personal.emergencyContact),
@@ -282,16 +283,21 @@ function buildForm(user) {
     payroll: {
       ...clone(emptyForm.payroll),
       ...(user.payroll || {}),
+      monthlyGrossSalary: user.payroll?.monthlyGrossSalary ?? user.payroll?.grossSalary ?? '',
       salaryRevisionDate: toDateInput(user.payroll?.salaryRevisionDate),
       nextAppraisalDate: toDateInput(user.payroll?.nextAppraisalDate),
     },
     statutory: {
       ...clone(emptyForm.statutory),
       ...(user.statutory || {}),
+      aadhaar: user.statutory?.aadhaar || user.statutory?.aadhaarReference || '',
+      bankAccountHolder: user.statutory?.bankAccountHolder || user.statutory?.bankAccountHolderName || '',
+      accountNumber: user.statutory?.accountNumber || user.statutory?.bankAccountNumber || '',
     },
     systemAccess: {
       ...clone(emptyForm.systemAccess),
       ...(user.systemAccess || {}),
+      socialsAccess: user.systemAccess?.socialsAccess || user.systemAccess?.socialAccounts || [],
     },
     documents: user.documents || [],
     assets: (user.assets || []).map(asset => ({
@@ -303,6 +309,7 @@ function buildForm(user) {
     employment: {
       ...clone(emptyForm.employment),
       ...(user.employment || {}),
+      probationMonths: user.employment?.probationMonths ?? user.employment?.probationPeriod ?? 6,
       joiningDate: toDateInput(user.employment?.joiningDate),
       probationEndDate: toDateInput(user.employment?.probationEndDate),
       reportingManager: getId(user.employment?.reportingManager),
@@ -317,8 +324,9 @@ function buildForm(user) {
     hrNotes: {
       ...clone(emptyForm.hrNotes),
       ...(user.hrNotes || {}),
-      offerDate: toDateInput(user.hrNotes?.offerDate),
-      acceptanceDate: toDateInput(user.hrNotes?.acceptanceDate),
+      offerDate: toDateInput(user.hrNotes?.offerDate || user.hrNotes?.dateOfOffer),
+      acceptanceDate: toDateInput(user.hrNotes?.acceptanceDate || user.hrNotes?.offerAcceptanceDate),
+      previousExperienceYears: user.hrNotes?.previousExperienceYears ?? user.hrNotes?.previousExperience ?? '',
       interviewer: getId(user.hrNotes?.interviewer),
     },
   }
@@ -535,10 +543,29 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
       name: form.name.trim(),
       email: form.email.trim().toLowerCase(),
       manager: form.manager || null,
+      personal: {
+        ...form.personal,
+        mobile: form.personal.personalMobile || '',
+      },
       employment: {
         ...form.employment,
+        probationPeriod: Number(form.employment.probationMonths || 6),
         reportingManager: form.employment.reportingManager || null,
         functionalManager: form.employment.functionalManager || null,
+      },
+      payroll: {
+        ...form.payroll,
+        grossSalary: form.payroll.monthlyGrossSalary || 0,
+      },
+      statutory: {
+        ...form.statutory,
+        aadhaarReference: form.statutory.aadhaar || '',
+        bankAccountHolderName: form.statutory.bankAccountHolder || '',
+        bankAccountNumber: form.statutory.accountNumber || '',
+      },
+      systemAccess: {
+        ...form.systemAccess,
+        socialAccounts: form.systemAccess.socialsAccess || [],
       },
       verification: {
         ...form.verification,
@@ -550,6 +577,9 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
       },
       hrNotes: {
         ...form.hrNotes,
+        dateOfOffer: form.hrNotes.offerDate || null,
+        offerAcceptanceDate: form.hrNotes.acceptanceDate || null,
+        previousExperience: form.hrNotes.previousExperienceYears || 0,
         interviewer: form.hrNotes.interviewer || null,
       },
     }

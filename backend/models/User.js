@@ -99,6 +99,7 @@ const userSchema = new mongoose.Schema(
       bankName: { type: String, default: '' },
       bankAccountNumber: { type: String, default: '' },
       ifsc: { type: String, default: '' },
+      bankProof: { type: mongoose.Schema.Types.Mixed, default: null },
     },
 
     documents: { type: [documentSchema], default: [] },
