@@ -1,22 +1,23 @@
-export default function UsersFilters({ filter, onFilterChange, totalCount, counts }) {
+export default function UsersFilters({ filter, onFilterChange, totalCount, filterOptions = [], inactiveCount = 0 }) {
   const items = [
-    ['ALL', 'All', totalCount],
-    ['admin', 'Admin', counts.admin],
-    ['hr', 'HR', counts.hr],
-    ['user', 'User', counts.user],
-    ['INACTIVE', 'Deactivated', counts.INACTIVE]
+    { key: 'ALL', label: 'All', count: totalCount },
+    ...filterOptions,
+    ...(inactiveCount > 0 || filter === 'INACTIVE'
+      ? [{ key: 'INACTIVE', label: 'Deactivated', count: inactiveCount }]
+      : [])
   ]
 
   return (
-    <div className="au-filters">
-      {items.map(([key, label, count]) => (
+    <div className="au-filters au-filters--pills">
+      {items.map(item => (
         <button
-          key={key}
+          key={item.key}
           type="button"
-          className={filter === key ? 'active' : ''}
-          onClick={() => onFilterChange(key)}
+          className={filter === item.key ? 'active' : ''}
+          onClick={() => onFilterChange(item.key)}
         >
-          {label} <em>{count}</em>
+          <span>{item.label}</span>
+          <em>{item.count}</em>
         </button>
       ))}
     </div>
