@@ -54,10 +54,10 @@ const fmtJoined = dateValue => {
 
   return date && !Number.isNaN(date.getTime())
     ? date.toLocaleDateString('en-IN', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric'
-      })
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric'
+    })
     : '—'
 }
 
@@ -590,137 +590,7 @@ export default function AdminPanel() {
                     </section>
                   )}
 
-                  {adding && (
-                    <form className="au-form" onSubmit={addUser}>
-                      <div className="au-form-head">
-                        <h3><UserPlus size={17} /> New User</h3>
-                        <p>Fields marked * are required.</p>
-                      </div>
 
-                      <div className="au-form-body">
-                        <div className="au-avatar-pick">
-                          <div className="au-avatar-preview">
-                            <span>{initialsOf(form.name)}</span>
-                          </div>
-                          <small>Initials are used as the profile picture</small>
-                        </div>
-
-                        <div className="au-fields">
-                          <label className="x-field">
-                            <span>Full Name *</span>
-                            <input
-                              name="name"
-                              value={form.name}
-                              onChange={handleChange}
-                              required
-                              maxLength={80}
-                              placeholder="e.g. Priya Sharma"
-                            />
-                          </label>
-
-                          <label className="x-field">
-                            <span>Email *</span>
-                            <input
-                              name="email"
-                              type="email"
-                              value={form.email}
-                              onChange={handleChange}
-                              required
-                              placeholder="name@company.com"
-                            />
-                          </label>
-
-                          <label className="x-field">
-                            <span>Password *</span>
-
-                            <div className="au-password">
-                              <input
-                                name="password"
-                                type={showPassword ? 'text' : 'password'}
-                                value={form.password}
-                                onChange={handleChange}
-                                required
-                                minLength={6}
-                                autoComplete="new-password"
-                                placeholder="At least 6 characters"
-                              />
-
-                              <button
-                                type="button"
-                                onClick={() => setShowPassword(v => !v)}
-                                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                              >
-                                {showPassword
-                                  ? <EyeOff size={16} />
-                                  : <Eye size={16} />}
-                              </button>
-                            </div>
-                          </label>
-
-                          <label className="x-field">
-                            <span>Reporting Manager</span>
-
-                            <select
-                              name="manager"
-                              value={form.manager}
-                              onChange={handleChange}
-                            >
-                              <option value="">Not assigned</option>
-
-                              {users
-                                .filter(u => u.isActive && getId(u) !== getId(me))
-                                .map(m => (
-                                  <option key={getId(m)} value={getId(m)}>
-                                    {m.name} ({m.email})
-                                  </option>
-                                ))}
-                            </select>
-                          </label>
-                        </div>
-                      </div>
-
-                      <div className="au-roles">
-                        <span>Assign Role *</span>
-
-                        <div className="au-role-pills">
-                          {ROLES.map(role => (
-                            <label
-                              key={role}
-                              className={form.role === role ? 'active' : ''}
-                            >
-                              <input
-                                type="radio"
-                                name="role"
-                                value={role}
-                                checked={form.role === role}
-                                onChange={handleChange}
-                              />
-                              {roleLabel(role)}
-                            </label>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="au-form-actions">
-                        <button
-                          type="button"
-                          className="btn"
-                          onClick={closeForm}
-                          disabled={busy}
-                        >
-                          Cancel
-                        </button>
-
-                        <button
-                          type="submit"
-                          className="btn btn--primary"
-                          disabled={busy}
-                        >
-                          {busy ? 'Adding…' : 'Add User'}
-                        </button>
-                      </div>
-                    </form>
-                  )}
 
                   <div className="au-toolbar">
                     <div className="au-search">
@@ -834,18 +704,18 @@ export default function AdminPanel() {
 
               {(activeSection === 'brands' ||
                 activeSection === 'active-brands') && (
-                <section className="admin-brands-section">
-                  <div className="admin-toolbar">
-                    <h2 className="section-title">
-                      {activeSection === 'brands'
-                        ? 'All Brands'
-                        : 'Active Brands'}
-                    </h2>
-                  </div>
+                  <section className="admin-brands-section">
+                    <div className="admin-toolbar">
+                      <h2 className="section-title">
+                        {activeSection === 'brands'
+                          ? 'All Brands'
+                          : 'Active Brands'}
+                      </h2>
+                    </div>
 
-                  <CompanyLogos user={me || {}} />
-                </section>
-              )}
+                    <CompanyLogos user={me || {}} />
+                  </section>
+                )}
             </>
           )}
         </main>
@@ -993,6 +863,17 @@ export default function AdminPanel() {
             </div>
           </div>
         </div>
+      )}
+      {adding && (
+        <UserModal
+          user={null}
+          users={users}
+          onClose={closeForm}
+          onSaved={async saved => {
+            setAdding(false)
+            await onSaved(saved, false)
+          }}
+        />
       )}
     </div>
   )
