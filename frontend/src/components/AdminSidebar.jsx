@@ -1,5 +1,5 @@
 import { NavLink, Link } from 'react-router-dom'
-import { Users, CalendarCheck, ArrowLeft, LogOut } from 'lucide-react'
+import { Users, CalendarCheck, Building2, Megaphone, Wifi, ArrowLeft, LogOut } from 'lucide-react'
 
 function initials(name = '') {
   return name.trim().split(/\s+/).map((n) => n[0]).slice(0, 2).join('').toUpperCase() || 'A'
@@ -8,6 +8,9 @@ function initials(name = '') {
 const NAV = [
   { to: '/admin', label: 'Users', icon: Users, end: true },
   { to: '/admin/attendance', label: 'Attendance', icon: CalendarCheck },
+  { to: '/admin/online', label: 'Online', icon: Wifi },
+  { to: '/admin/companies', label: 'Companies', icon: Building2 },
+  { to: '/admin/announcements', label: 'Announcements', icon: Megaphone },
 ]
 
 export default function AdminSidebar({ me, onLogout }) {

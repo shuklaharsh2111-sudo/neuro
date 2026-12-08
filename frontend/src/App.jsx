@@ -3,6 +3,7 @@ import axios from 'axios'
 import Sidebar from './components/Sidebar'
 import StatCard from './components/StatCard'
 import CompanyLogos from './components/CompanyLogos'
+import AnnouncementFeed from './components/AnnouncementFeed'
 import { currentUser, tasks, companies, getTaskStats } from './data/dashboardData'
 import './App.css'
 
@@ -99,6 +100,8 @@ function App() {
             </h1>
             <p className="content__date">{today}</p>
           </header>
+
+          <AnnouncementFeed />
 
           <div className="dashboard-divider" />
 
