@@ -1,49 +1,111 @@
 import { useMemo, useState } from 'react'
-import { Pencil, Search, X } from 'lucide-react'
-import { getId, initialsOf } from '../admin/users/userHelpers'
-import { fmtDate, statusTone } from './hrHelpers'
+import { Pencil, Search, Users, X } from 'lucide-react'
+import { fmtJoined, getId, initialsOf, roleLabel } from '../admin/users/userHelpers'
+import { isActiveEmployee } from './hrHelpers'
 
 const STATUSES = ['Probation', 'Confirmed', 'Notice Period', 'Resigned', 'Terminated', 'Absconded']
 
-export default function HrDirectory({ users, onEdit }) {
+// Mirrors the admin Users table: account deactivation wins, then today's state.
+function StatusBadge({ user, todayState }) {
+  if (!user.isActive) {
+    return <span className="au-status-pill au-status-pill--absent">DEACTIVATED</span>
+  }
+  if (todayState === 'online') {
+    return <span className="au-status-pill au-status-pill--online">ONLINE</span>
+  }
+  if (todayState === 'left') {
+    return <span className="au-status-pill au-status-pill--left">LEFT</span>
+  }
+  return <span className="au-status-pill au-status-pill--absent">ABSENT</span>
+}
+
+export default function HrDirectory({
+  users,
+  me,
+  todayAttendance = {},
+  monthlyAttendance = {},
+  onEdit
+}) {
   const [query, setQuery] = useState('')
   const [dept, setDept] = useState('')
   const [status, setStatus] = useState('')
 
-  const departments = useMemo(
-    () => [...new Set(users.map(u => u.employment?.department).filter(Boolean))].sort(),
-    [users]
-  )
-
-  const rows = useMemo(() => {
+  const searched = useMemo(() => {
     const q = query.trim().toLowerCase()
+    if (!q) return users
 
-    return users.filter(u => {
-      if (dept && u.employment?.department !== dept) return false
-      if (status && u.employment?.status !== status) return false
-      if (!q) return true
-
-      return [u.name, u.email, u.employeeId, u.employment?.designation, u.employment?.department]
+    return users.filter(u =>
+      [
+        u.name,
+        u.email,
+        u.employeeId,
+        u.role,
+        u.employment?.designation,
+        u.employment?.department,
+        u.manager?.name,
+        u.employment?.reportingManager?.name,
+        u.personal?.mobile,
+        u.personal?.personalMobile
+      ]
         .filter(Boolean)
         .join(' ')
         .toLowerCase()
         .includes(q)
-    })
-  }, [users, query, dept, status])
+    )
+  }, [users, query])
+
+  const departments = useMemo(() => {
+    const map = new Map()
+    for (const u of searched) {
+      const label = u.employment?.department?.trim()
+      if (label) map.set(label, (map.get(label) || 0) + 1)
+    }
+    return [...map.entries()]
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([label, count]) => ({ label, count }))
+  }, [searched])
+
+  const rows = useMemo(
+    () =>
+      searched.filter(u => {
+        if (dept && u.employment?.department?.trim() !== dept) return false
+        if (status && u.employment?.status !== status) return false
+        return true
+      }),
+    [searched, dept, status]
+  )
+
+  const clearFilters = () => {
+    setQuery('')
+    setDept('')
+    setStatus('')
+  }
+
+  const filtered = Boolean(query.trim() || dept || status)
+
+  if (users.length === 0) {
+    return (
+      <div className="au-empty">
+        <Users size={30} />
+        <p>No employees yet. Press “Onboard Employee” to create the first record.</p>
+      </div>
+    )
+  }
 
   return (
-    <section>
-      <h2 className="section-title">Employee directory</h2>
-
-      <div className="au-toolbar">
-        <div className="au-search">
+    <>
+      <div className="au-toolbar au-toolbar--wide">
+        <div className="au-search au-search--wide">
           <Search size={16} className="au-search-icon" aria-hidden="true" />
 
           <input
             type="search"
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder="Search name, email, ID, designation..."
+            onKeyDown={e => {
+              if (e.key === 'Escape') setQuery('')
+            }}
+            placeholder="Search by name, email, ID, role or department"
             aria-label="Search employees"
             autoComplete="off"
           />
@@ -59,102 +121,177 @@ export default function HrDirectory({ users, onEdit }) {
             </button>
           )}
         </div>
+      </div>
+
+      <div className="hp-filter-bar">
+        <div className="au-filters au-filters--pills">
+          <button
+            type="button"
+            className={dept ? '' : 'active'}
+            onClick={() => setDept('')}
+          >
+            <span>All</span>
+            <em>{searched.length}</em>
+          </button>
+
+          {departments.map(item => (
+            <button
+              key={item.label}
+              type="button"
+              className={dept === item.label ? 'active' : ''}
+              onClick={() => setDept(dept === item.label ? '' : item.label)}
+            >
+              <span>{item.label}</span>
+              <em>{item.count}</em>
+            </button>
+          ))}
+        </div>
 
         <div className="hp-filters">
-          <select value={dept} onChange={e => setDept(e.target.value)} aria-label="Department">
-            <option value="">All departments</option>
-            {departments.map(d => <option key={d} value={d}>{d}</option>)}
-          </select>
-
-          <select value={status} onChange={e => setStatus(e.target.value)} aria-label="Status">
+          <select
+            value={status}
+            onChange={e => setStatus(e.target.value)}
+            aria-label="Employment status"
+          >
             <option value="">All statuses</option>
-            {STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
+            {STATUSES.map(s => (
+              <option key={s} value={s}>{s}</option>
+            ))}
           </select>
 
           <span className="au-search-count" aria-live="polite">
-            {rows.length} of {users.length}
+            {rows.length} of {searched.length}
           </span>
         </div>
       </div>
 
-      <div className="hp-table-wrap">
-        <table className="hp-table">
-          <thead>
-            <tr>
-              <th>Employee</th>
-              <th>Department</th>
-              <th>Type</th>
-              <th>Status</th>
-              <th>Joined</th>
-              <th>Documents</th>
-              <th aria-label="Actions" />
-            </tr>
-          </thead>
+      {rows.length === 0 ? (
+        <div className="au-empty">
+          <Search size={30} />
+          <p>
+            {query.trim()
+              ? `No employees match "${query.trim()}".`
+              : 'No employees in this view.'}
+          </p>
 
-          <tbody>
-            {rows.length === 0 && (
-              <tr>
-                <td colSpan={7} className="hp-table__empty">
-                  No employees match these filters.
-                </td>
-              </tr>
-            )}
-
-            {rows.map(u => {
-              const emp = u.employment || {}
-              const docStatus = u.verification?.status || 'Pending'
-
-              return (
-                <tr key={getId(u)} className={u.isActive ? '' : 'is-inactive'}>
-                  <td>
-                    <div className="hp-person">
-                      <div className="au-avatar">
-                        {u.avatar ? <img src={u.avatar} alt={u.name} /> : <span>{initialsOf(u.name)}</span>}
-                      </div>
-
-                      <div>
-                        <strong>{u.name}</strong>
-                        <small>{u.employeeId || u.email}</small>
-                      </div>
-                    </div>
-                  </td>
-
-                  <td>
-                    <strong>{emp.department || '—'}</strong>
-                    <small>{emp.designation || ''}</small>
-                  </td>
-
-                  <td>{emp.type || '—'}</td>
-
-                  <td>
-                    <span className={`hp-tag hp-tag--${statusTone(emp.status)}`}>
-                      {emp.status || '—'}
-                    </span>
-                  </td>
-
-                  <td>{fmtDate(emp.joiningDate || u.createdAt)}</td>
-
-                  <td>
-                    <span className={`hp-tag hp-tag--${statusTone(docStatus)}`}>{docStatus}</span>
-                  </td>
-
-                  <td className="hp-table__actions">
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      title="Edit profile"
-                      aria-label={`Edit ${u.name}`}
-                      onClick={() => onEdit(u)}
-                    >
-                      <Pencil size={15} />
-                    </button>
-                  </td>
+          {filtered && (
+            <button type="button" className="btn" onClick={clearFilters}>
+              Clear filters
+            </button>
+          )}
+        </div>
+      ) : (
+        <div className="au-table-card">
+          <div className="au-table-scroll">
+            <table className="au-table">
+              <thead>
+                <tr>
+                  <th>EMPLOYEE</th>
+                  <th>ROLE</th>
+                  <th>CONTACT</th>
+                  <th>REPORTING MANAGER</th>
+                  <th>JOINED</th>
+                  <th>PRESENT THIS MONTH</th>
+                  <th>TODAY</th>
+                  <th aria-label="Actions" />
                 </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
-    </section>
+              </thead>
+
+              <tbody>
+                {rows.map(u => {
+                  const id = getId(u)
+                  const isMe = id === getId(me)
+                  const emp = u.employment || {}
+                  const designation = emp.designation?.trim()
+                  const displayRole = designation || roleLabel(u.role)
+                  const department = emp.department?.trim()
+                  const contact = u.personal?.mobile || u.personal?.personalMobile || '—'
+                  const manager = emp.reportingManager?.name || u.manager?.name || '—'
+                  const joined = fmtJoined(emp.joiningDate || u.createdAt)
+                  const monthly = monthlyAttendance[id]
+                  const present = monthly?.present ?? 0
+                  const total = monthly?.total ?? 0
+                  const pct = total > 0 ? Math.min(100, Math.round((present / total) * 100)) : 0
+
+                  return (
+                    <tr
+                      key={id}
+                      className={isActiveEmployee(u) ? '' : 'is-inactive'}
+                    >
+                      <td>
+                        <div className="au-emp-cell">
+                          <div className="au-emp-avatar">
+                            {u.avatar
+                              ? <img src={u.avatar} alt={u.name} />
+                              : <span>{initialsOf(u.name)}</span>}
+                          </div>
+
+                          <div className="au-emp-info">
+                            <div className="au-emp-name">
+                              <strong>{u.name}</strong>
+                              {isMe && <span className="au-you">You</span>}
+                              {u.isActive === false && (
+                                <span className="au-banned-tag">Deactivated</span>
+                              )}
+                            </div>
+                            <span className="au-emp-email">{u.email}</span>
+                          </div>
+                        </div>
+                      </td>
+
+                      <td>
+                        <div className="au-role-cell">
+                          <span>{displayRole}</span>
+                          {department && (
+                            <span className="au-role">{department}</span>
+                          )}
+                        </div>
+                      </td>
+
+                      <td className="au-td-muted">{contact}</td>
+
+                      <td className="au-td-muted">{manager}</td>
+
+                      <td className="au-td-muted au-nowrap">{joined}</td>
+
+                      <td>
+                        {u.isActive ? (
+                          <div className="au-progress-cell">
+                            <div className="au-progress-track" aria-hidden="true">
+                              <div className="au-progress-fill" style={{ width: `${pct}%` }} />
+                            </div>
+                            <span className="au-progress-text">{present}/{total} days</span>
+                          </div>
+                        ) : (
+                          <span className="au-td-muted">—</span>
+                        )}
+                      </td>
+
+                      <td>
+                        <StatusBadge user={u} todayState={todayAttendance[id]} />
+                      </td>
+
+                      <td>
+                        <div className="au-row-actions">
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            title="Edit profile"
+                            aria-label={`Edit ${u.name}`}
+                            onClick={() => onEdit(u)}
+                          >
+                            <Pencil size={15} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </>
   )
 }

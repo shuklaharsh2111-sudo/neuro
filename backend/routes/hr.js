@@ -4,7 +4,7 @@ import Session from '../models/Session.js'
 import { protect, hrAccess } from '../middleware/auth.js'
 import upload from '../middleware/upload.js'
 import uploadToCloudinary from '../utils/uploadToCloudinary.js'
-import { lateAfter, localParts, windowFor } from '../utils/attendanceTime.js'
+import { lateAfter, localParts, monthDays, weekday, windowFor } from '../utils/attendanceTime.js'
 import {
   EMAIL_RE,
   PROFILE_SECTIONS,
@@ -34,11 +34,43 @@ const isDuplicateKey = (error) => error?.code === 11000
 const ONLINE_WINDOW_MS = 5 * 60 * 1000 // no activity for 5 min => not online
 const DAY_MS = 24 * 60 * 60 * 1000
 const ACTIVE_EMPLOYEES = { isActive: { $ne: false } }
+const BIRTHDAY_WINDOW_DAYS = 30 // "close" = the next 30 days
 
 // Shift a YYYY-MM-DD key by whole days (calendar math, no timezone drift).
 const shiftDay = (dayKey, offset) => {
   const [y, m, d] = dayKey.split('-').map(Number)
   return new Date(Date.UTC(y, m - 1, d) + offset * DAY_MS).toISOString().slice(0, 10)
+}
+
+const isLeapYear = (year) => year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
+
+// Next calendar occurrence of a birthday from `today` (YYYY-MM-DD).
+// Feb 29 is observed on Feb 28 in non-leap years.
+function nextBirthday(dob, today) {
+  if (!dob) return null
+
+  const date = new Date(dob)
+  if (Number.isNaN(date.getTime())) return null
+
+  const month = date.getUTCMonth()
+  const day = date.getUTCDate()
+  const birthYear = date.getUTCFullYear()
+  const [todayYear, todayMonth, todayDate] = today.split('-').map(Number)
+  const todayUtc = Date.UTC(todayYear, todayMonth - 1, todayDate)
+
+  const occurrenceOf = (year) => {
+    const dd = month === 1 && day === 29 && !isLeapYear(year) ? 28 : day
+    return Date.UTC(year, month, dd)
+  }
+
+  let occurrence = occurrenceOf(todayYear)
+  if (occurrence < todayUtc) occurrence = occurrenceOf(todayYear + 1)
+
+  const birthday = new Date(occurrence).toISOString().slice(0, 10)
+  const daysUntil = Math.round((occurrence - todayUtc) / DAY_MS)
+  const age = birthYear > 1900 ? Number(birthday.slice(0, 4)) - birthYear : null
+
+  return { birthday, daysUntil, age }
 }
 
 async function checkManager(manager, selfId = null) {
@@ -60,14 +92,22 @@ router.get('/dashboard', async (req, res, next) => {
     const today = localParts(now).dayKey
     const late = lateAfter()
     const trendDays = Array.from({ length: 7 }, (_, i) => shiftDay(today, i - 6))
+    const month = today.slice(0, 7)
+    const monthDayKeys = monthDays(month)
     const joinedSince = new Date(nowMs - 30 * DAY_MS)
 
-    const [users, sessions] = await Promise.all([
+    // One session query covers both the 7-day trend and this month's attendance.
+    const sessionsFrom = [monthDayKeys[0], trendDays[0]].sort()[0]
+    const [users, sessions, firstEver] = await Promise.all([
       User.find(ACTIVE_EMPLOYEES)
-        .select('name role avatar createdAt employment.joiningDate')
+        .select('name role avatar createdAt employment.joiningDate personal.dob')
         .sort({ name: 1 }),
-      Session.find({ loginAt: windowFor(trendDays[0], today) }).sort({ loginAt: 1 }),
+      Session.find({ loginAt: windowFor(sessionsFrom, today) }).sort({ loginAt: 1 }),
+      Session.findOne().sort({ loginAt: 1 }).select('loginAt'),
     ])
+
+    // Days before tracking existed cannot be judged, so never count them as absent.
+    const trackingStart = firstEver ? localParts(firstEver.loginAt).dayKey : today
 
     const byUser = new Map()
     for (const session of sessions) {
@@ -81,6 +121,8 @@ router.get('/dashboard', async (req, res, next) => {
     const presentToday = []
     const absentToday = []
     const newJoiners = []
+    const birthdays = []
+    const monthlyAttendance = {}
     let onlineNow = 0
     let lateToday = 0
 
@@ -88,6 +130,7 @@ router.get('/dashboard', async (req, res, next) => {
       roleCounts[user.role] = (roleCounts[user.role] || 0) + 1
 
       const list = byUser.get(String(user._id)) || []
+      const presentDays = new Set()
       let firstLogin = null
       let online = false
       let loggedInToday = false
@@ -95,6 +138,7 @@ router.get('/dashboard', async (req, res, next) => {
       for (const session of list) {
         const dayKey = localParts(session.loginAt).dayKey
         if (trendCounts.has(dayKey)) trendCounts.get(dayKey).add(String(user._id))
+        if (dayKey.startsWith(`${month}-`)) presentDays.add(dayKey)
         if (dayKey !== today) continue
 
         loggedInToday = true
@@ -105,6 +149,21 @@ router.get('/dashboard', async (req, res, next) => {
           nowMs - new Date(session.lastSeenAt).getTime() <= ONLINE_WINDOW_MS
         if (active) online = true
       }
+
+      // Same rule as the admin Users table: Sundays and days before the account
+      // (or attendance tracking) existed are not counted as working days.
+      const joinedKey = user.createdAt ? localParts(user.createdAt).dayKey : today
+      const startDay = [joinedKey, trackingStart].sort().pop()
+      let presentMonth = 0
+      let totalMonth = 0
+
+      for (const dayKey of monthDayKeys) {
+        if (dayKey > today || weekday(dayKey) === 0 || dayKey < startDay) continue
+        totalMonth += 1
+        if (presentDays.has(dayKey)) presentMonth += 1
+      }
+
+      monthlyAttendance[String(user._id)] = { present: presentMonth, total: totalMonth }
 
       const person = {
         id: user._id,
@@ -128,10 +187,17 @@ router.get('/dashboard', async (req, res, next) => {
       if (joinedAt && joinedAt >= joinedSince && joinedAt <= now) {
         newJoiners.push({ ...person, joinedAt })
       }
+
+      // Birthdays coming up in the next few weeks (today included).
+      const upcoming = nextBirthday(user.personal?.dob, today)
+      if (upcoming && upcoming.daysUntil <= BIRTHDAY_WINDOW_DAYS) {
+        birthdays.push({ ...person, ...upcoming })
+      }
     }
 
     presentToday.sort((a, b) => new Date(a.firstLogin) - new Date(b.firstLogin))
     newJoiners.sort((a, b) => new Date(b.joinedAt) - new Date(a.joinedAt))
+    birthdays.sort((a, b) => a.daysUntil - b.daysUntil || a.name.localeCompare(b.name))
 
     const totalEmployees = users.length
     const presentCount = presentToday.length
@@ -153,6 +219,8 @@ router.get('/dashboard', async (req, res, next) => {
       presentToday,
       absentToday,
       newJoiners,
+      birthdays,
+      monthlyAttendance,
       lateAfter: late.label,
     })
   } catch (error) {

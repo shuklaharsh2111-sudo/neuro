@@ -79,7 +79,7 @@ HR lives at **`/hr`**, with its own login redirect, sidebar and API. It is no lo
   in `backend/middleware/auth.js` and `frontend/src/utils/roles.js`.
 - An HR user who opens the normal dashboard sees an **HR Panel** button in the sidebar.
 
-**HR panel pages:** *Dashboard* (headcount, attendance, roles and new joiners at a glance) and
+**HR panel pages:** *Dashboard* (headcount, attendance, birthdays, roles and new joiners at a glance) and
 *Employees* (searchable directory). **Onboard Employee** and every employee record use the full HR form:
 personal details, employment, responsibilities, payroll, statutory, documents, verification, assets, HR notes.
 
