@@ -847,3 +847,73 @@
     width: 140px;
   }
 }
+
+/* Admin sidebar + content layout */
+.admin-page {
+  display: block;
+  justify-content: initial;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.admin-layout {
+  display: grid;
+  grid-template-columns: 245px minmax(0, 1fr);
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.admin-layout > .sidebar {
+  grid-column: 1;
+  grid-row: 1;
+  position: relative;
+  top: auto;
+  height: 100%;
+}
+
+.admin-window {
+  grid-column: 2;
+  grid-row: 1;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 28px 36px 40px;
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(20px) saturate(1.15);
+  -webkit-backdrop-filter: blur(20px) saturate(1.15);
+}
+
+.admin-window::-webkit-scrollbar {
+  width: 7px;
+}
+
+.admin-window::-webkit-scrollbar-thumb {
+  background: #c9c4e5;
+  border-radius: 10px;
+}
+
+.admin-brands-section {
+  margin-top: 20px;
+}
+
+@media (max-width: 900px) {
+  .admin-layout {
+    grid-template-columns: 215px minmax(0, 1fr);
+  }
+
+  .admin-layout > .sidebar {
+    width: 215px;
+    min-width: 215px;
+    max-width: 215px;
+    padding: 22px 14px;
+  }
+
+  .admin-window {
+    padding: 22px 18px 32px;
+  }
+}

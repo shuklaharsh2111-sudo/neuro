@@ -440,3 +440,55 @@ body {
 .sidebar__admin-link:hover {
   background: #e0e7ff;
 }
+
+/* Admin navigation */
+.sidebar__nav {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 16px 0;
+}
+
+.sidebar__nav-label {
+  margin: 0 0 8px;
+  padding: 0 8px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.1px;
+  color: #9293aa;
+}
+
+.sidebar__nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 13px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: transparent;
+  color: #64658c;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.sidebar__nav-item:hover {
+  background: #eeebff;
+  color: #3949ab;
+}
+
+.sidebar__nav-item--active {
+  color: #ffffff;
+  background: linear-gradient(135deg, #3949ab, #7164d4);
+  border-color: #6259c5;
+  box-shadow: 0 5px 14px rgba(57, 73, 171, 0.2);
+}
+
+.sidebar__nav-item--active:hover {
+  color: #ffffff;
+  background: linear-gradient(135deg, #303f9f, #6254c5);
+}
