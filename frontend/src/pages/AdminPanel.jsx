@@ -82,8 +82,11 @@ export default function AdminPanel() {
 
       {editUser && (
         <UserModal
+          key={editUser.id}
           user={editUser}
           users={users}
+          me={me}
+          mode="admin"
           onClose={() => setEditUser(null)}
           onSaved={async saved => {
             setEditUser(null)
@@ -94,8 +97,11 @@ export default function AdminPanel() {
 
       {adding && (
         <UserModal
+          key="new"
           user={null}
           users={users}
+          me={me}
+          mode="admin"
           onClose={() => setAdding(false)}
           onSaved={async saved => {
             setAdding(false)

@@ -45,7 +45,8 @@ Admin API (all require an admin login): `GET /api/admin/stats`, `GET|POST /api/a
 
 ### Admin sidebar & attendance
 
-The admin area (`/admin`) has a sidebar with **Users** and **Attendance**.
+The admin area (`/admin`) has a sidebar with **Users**, **Attendance**, **Online**, **Companies** and **Announcements**.
+HR has its own separate panel (see below).
 
 Attendance is **automatic**: every login creates a session, logout closes it, and the dashboard pings
 the server every 2 minutes so "online" stays accurate (a closed tab counts as signed out at its last activity,
@@ -65,4 +66,31 @@ Only logins made through `/login` are tracked. Logins from before this update (o
 demo-user fallback have no session, so those people show as "Not in yet" until they sign in again.
 
 Attendance API (admin only): `GET /api/admin/attendance/today`, `GET /api/admin/attendance/history?date=YYYY-MM-DD`,
-`GET /api/admin/attendance/monthly?month=YYYY-MM` (history and monthly accept `&role=user|admin`).
+`GET /api/admin/attendance/monthly?month=YYYY-MM` (history and monthly accept `&role=user|hr|admin`).
+
+## HR panel (separate from the admin panel)
+
+HR lives at **`/hr`**, with its own login redirect, sidebar and API. It is no longer part of the admin panel.
+
+**Roles:** `user` (employee), `hr`, `admin`.
+- HR staff sign in at `/login` and land on `/hr`. Admins create HR accounts from **Admin -> Users -> Add user**
+  (pick the *HR* role) or promote an existing user with *Edit*.
+- Admins can open `/hr` too (there is no link to it in the admin sidebar). To make it HR-only, change `HR_PANEL_ROLES`
+  in `backend/middleware/auth.js` and `frontend/src/utils/roles.js`.
+- An HR user who opens the normal dashboard sees an **HR Panel** button in the sidebar.
+
+**HR panel pages:** *Overview* (headcount, probation / documents / notice-period alerts, departments) and
+*Employees* (searchable directory). **Onboard Employee** and every employee record use the full HR form:
+personal details, employment, responsibilities, payroll, statutory, documents, verification, assets, HR notes.
+
+**What HR can and cannot do** (enforced on the server, `backend/routes/hr.js`):
+- Can: onboard employees, edit employee records, upload photos/documents.
+- Cannot: choose or change roles (onboarded accounts are always plain employees), change an existing password,
+  activate/deactivate or delete accounts, edit admin accounts, or call any `/api/admin/*` route.
+
+**What admins do now:** the Users page manages *accounts* (name, email, role, reporting manager, password reset,
+activate/deactivate, delete) with a compact form. Payroll, documents and other employee details are edited in the HR panel.
+
+`npm run seed` also creates **hr@neuro.com / hr123456** (change it after first login).
+
+HR API (HR or admin): `GET|POST /api/hr/users`, `PATCH /api/hr/users/:id`, `POST /api/hr/upload`.

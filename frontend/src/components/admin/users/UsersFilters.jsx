@@ -2,6 +2,7 @@ export default function UsersFilters({ filter, onFilterChange, totalCount, count
   const items = [
     ['ALL', 'All', totalCount],
     ['admin', 'Admin', counts.admin],
+    ['hr', 'HR', counts.hr],
     ['user', 'User', counts.user],
     ['INACTIVE', 'Deactivated', counts.INACTIVE]
   ]

@@ -22,7 +22,9 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = ''
   const handleLogout = async () => {
     try {
       await axios.post('/api/auth/logout', {}, { withCredentials: true })
-    } catch {}
+    } catch {
+      // Still send the user to the login page.
+    }
     localStorage.removeItem('user')
     navigate('/login', { replace: true })
   }
@@ -99,6 +101,17 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = ''
             >
               <ShieldCheck size={16} />
               <span>Admin Panel</span>
+            </button>
+          )}
+
+          {user.role === 'hr' && (
+            <button
+              type="button"
+              className="sidebar__admin-link"
+              onClick={() => navigate('/hr')}
+            >
+              <BriefcaseBusiness size={16} />
+              <span>HR Panel</span>
             </button>
           )}
         </>

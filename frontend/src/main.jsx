@@ -10,6 +10,9 @@ import AttendancePage from './pages/AttendancePage.jsx'
 import AdminCompanies from './pages/AdminCompanies.jsx'
 import AdminAnnouncements from './pages/AdminAnnouncements.jsx'
 import AdminOnline from './pages/AdminOnline.jsx'
+import HrLayout from './pages/hr/HrLayout.jsx'
+import HrDashboard from './pages/hr/HrDashboard.jsx'
+import HrEmployees from './pages/hr/HrEmployees.jsx'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
@@ -23,6 +26,10 @@ createRoot(document.getElementById('root')).render(
           <Route path="online" element={<AdminOnline />} />
           <Route path="companies" element={<AdminCompanies />} />
           <Route path="announcements" element={<AdminAnnouncements />} />
+        </Route>
+        <Route path="/hr" element={<HrLayout />}>
+          <Route index element={<HrDashboard />} />
+          <Route path="employees" element={<HrEmployees />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

@@ -1,6 +1,6 @@
 export const api = { withCredentials: true }
 
-export const ROLES = ['admin', 'user']
+export const ROLES = ['admin', 'hr', 'user']
 
 export const getId = value => {
   if (!value) return ''
@@ -9,7 +9,7 @@ export const getId = value => {
 }
 
 export const roleLabel = role =>
-  role ? role.charAt(0).toUpperCase() + role.slice(1) : '—'
+  role === 'hr' ? 'HR' : role ? role.charAt(0).toUpperCase() + role.slice(1) : '—'
 
 export const initialsOf = (name = '') =>
   name.trim().split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() || '').join('') || 'U'

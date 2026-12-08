@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import axios from 'axios'
 import { Lock, Mail } from 'lucide-react'
+import { homeFor } from '../utils/roles'
 import '../styles/admin.css'
 
 export default function Login() {
@@ -23,7 +24,7 @@ export default function Login() {
         { withCredentials: true }
       )
       const from = location.state?.from
-      navigate(from || (data.user.role === 'admin' ? '/admin' : '/'), { replace: true })
+      navigate(from || homeFor(data.user.role), { replace: true })
     } catch (err) {
       setError(err.response?.data?.message || 'Could not sign in. Is the server running?')
     } finally {

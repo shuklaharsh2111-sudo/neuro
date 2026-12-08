@@ -16,11 +16,11 @@ import {
 import '../styles/admin.css'
 import '../styles/adminusers.css'
 import '../styles/adminextra.css'
+import { roleLabel } from '../utils/roles'
 
 const api = { withCredentials: true }
-const ROLES = ['user', 'admin']
+const ROLES = ['user', 'hr', 'admin']
 const PRIORITIES = ['normal', 'important', 'urgent']
-const roleLabel = (r) => (r ? r.charAt(0).toUpperCase() + r.slice(1) : '—')
 const errMsg = (err, fallback = 'Something went wrong. Is the server running?') =>
   err.response?.data?.message || fallback
 

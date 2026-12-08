@@ -4,6 +4,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import AdminSidebar from '../components/AdminSidebar'
 import ConfirmLogoutModal from '../components/ConfirmLogoutModal'
+import { homeFor } from '../utils/roles'
 import '../styles/admin.css'
 import '../styles/adminshell.css'
 
@@ -24,7 +25,7 @@ export default function AdminLayout() {
         if (cancelled) return
 
         if (data.role !== 'admin') {
-          navigate('/', { replace: true })
+          navigate(homeFor(data.role), { replace: true })
         } else {
           setMe(data)
         }

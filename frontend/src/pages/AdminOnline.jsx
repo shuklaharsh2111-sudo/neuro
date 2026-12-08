@@ -4,10 +4,10 @@ import { RefreshCw, Search, X } from 'lucide-react'
 import '../styles/admin.css'
 import '../styles/adminusers.css'
 import '../styles/adminextra.css'
+import { roleLabel } from '../utils/roles'
 
 const api = { withCredentials: true }
 const REFRESH_MS = 30000
-const roleLabel = (r) => (r ? r.charAt(0).toUpperCase() + r.slice(1) : '—')
 const errMsg = (err) => err.response?.data?.message || 'Something went wrong. Is the server running?'
 const initialsOf = (name = '') =>
   name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() || '').join('') || 'U'

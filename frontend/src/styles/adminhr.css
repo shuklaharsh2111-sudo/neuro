@@ -1,0 +1,292 @@
+/* HR panel (pages/AdminHR.jsx). Prefix: hp- */
+
+.hp-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hp-stack .section-title {
+  margin-top: 14px;
+}
+
+/* ---------- cards ---------- */
+.hp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.hp-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 16px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.hp-card__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hp-card__head h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.hp-card__head em {
+  margin-left: auto;
+  padding: 1px 8px;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+  background: #f3f4f6;
+  border-radius: 999px;
+}
+
+.hp-card__icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  color: #4338ca;
+  background: #eef2ff;
+  border-radius: 9px;
+}
+
+.hp-empty {
+  padding: 8px 0 2px;
+  font-size: 12px;
+  color: #9ca3af;
+}
+
+.hp-more {
+  font-size: 11px;
+  color: #9ca3af;
+}
+
+/* ---------- attention lists ---------- */
+.hp-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hp-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+.hp-list li:first-child {
+  border-top: 0;
+}
+
+.hp-list button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.hp-list__name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.hp-list button:hover .hp-list__name {
+  color: #4338ca;
+}
+
+.hp-list__sub {
+  font-size: 11px;
+  color: #9ca3af;
+}
+
+/* ---------- tags ---------- */
+.hp-tag {
+  display: inline-block;
+  flex-shrink: 0;
+  padding: 2px 9px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  border-radius: 999px;
+}
+
+.hp-tag--good   { color: #166534; background: #e6f6ec; }
+.hp-tag--warn   { color: #92400e; background: #fef3c7; }
+.hp-tag--orange { color: #9a3412; background: #ffedd5; }
+.hp-tag--bad    { color: #b42318; background: #fdecec; }
+.hp-tag--muted  { color: #6b7280; background: #f3f4f6; }
+
+/* ---------- department bars ---------- */
+.hp-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hp-bars li {
+  display: grid;
+  grid-template-columns: minmax(110px, 200px) 1fr 28px;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.hp-bars__label {
+  overflow: hidden;
+  color: var(--text-h);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hp-bars__track {
+  height: 8px;
+  background: #f1f2f6;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.hp-bars__fill {
+  height: 100%;
+  background: linear-gradient(90deg, #3949ab, #7164d4);
+  border-radius: 999px;
+}
+
+.hp-bars strong {
+  text-align: right;
+  color: var(--text-h);
+}
+
+/* ---------- directory ---------- */
+.hp-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.hp-filters select {
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--text-h);
+  background: #f5f6f8;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  outline: none;
+}
+
+.hp-filters select:focus {
+  background: #fff;
+  border-color: var(--ink);
+}
+
+.hp-table-wrap {
+  overflow-x: auto;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.hp-table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  font-size: 13px;
+  text-align: left;
+}
+
+.hp-table th {
+  padding: 11px 14px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8b93a1;
+  background: #fafafc;
+  border-bottom: 1px solid var(--border);
+}
+
+.hp-table td {
+  padding: 11px 14px;
+  color: var(--text-h);
+  vertical-align: middle;
+  border-bottom: 1px solid var(--border);
+}
+
+.hp-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.hp-table tbody tr:hover {
+  background: #fafafc;
+}
+
+.hp-table tr.is-inactive td {
+  opacity: 0.55;
+}
+
+.hp-table td strong {
+  display: block;
+  font-weight: 600;
+}
+
+.hp-table td small {
+  display: block;
+  margin-top: 1px;
+  font-size: 11px;
+  color: #9ca3af;
+}
+
+.hp-table__actions {
+  width: 1%;
+  text-align: right;
+}
+
+.hp-table__empty {
+  padding: 32px 14px !important;
+  text-align: center;
+  color: #9ca3af !important;
+}
+
+.hp-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+@media (max-width: 720px) {
+  .hp-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hp-bars li {
+    grid-template-columns: 90px 1fr 24px;
+  }
+}
