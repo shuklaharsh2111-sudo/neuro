@@ -1,150 +1,763 @@
-import { useState } from 'react'
+
+import { useEffect, useState } from 'react'
 import axios from 'axios'
-import { X, UserPlus, Pencil } from 'lucide-react'
+import { X, Upload, Plus, Trash2, UserRound, BriefcaseBusiness, Wallet, FileText, Laptop, ClipboardList } from 'lucide-react'
 
-// Add a user (user == null) or edit an existing one.
-export default function UserModal({ user = null, users = [], onClose, onSaved }) {
-  const editing = Boolean(user)
-  const [form, setForm] = useState({
-    name: user?.name || '',
-    email: user?.email || '',
-    password: '',
-    role: user?.role || 'user',
-    manager: user?.manager?.id || '',
-  })
-  const [error, setError] = useState('')
+const departments = [
+  'Strategy', 'Creative', 'Social Media', 'Performance Marketing',
+  'Content & Copywriting', 'Video Production', 'Client Servicing',
+  'Business Development', 'Operations', 'HR', 'Finance', 'Technology', 'Other',
+]
+
+const skillsList = [
+  'Strategy', 'Graphic Design', 'Video Editing', 'Motion Graphics',
+  'Copywriting', 'Content Creation', 'Social Media Management',
+  'Performance Marketing', 'SEO', 'Client Servicing',
+  'Sales & Business Development', 'Project Management',
+  'Operations', 'Finance', 'Technology', 'Other',
+]
+
+const toolsList = [
+  'Adobe Creative Suite', 'Figma', 'Canva', 'Meta Business Suite',
+  'Google Ads', 'Google Analytics', 'Google Workspace',
+  'Project Management Software', 'Socials', 'AI Tools', 'Other',
+]
+
+const assetTypes = [
+  'Laptop/Desktop', 'Mobile Phone', 'SIM Card', 'Headphones',
+  'Camera Equipment', 'Other Equipment',
+]
+
+const documentTypes = [
+  'Updated Resume', 'Photograph', 'PAN Card', 'Address Proof',
+  'Educational Certificates', 'Previous Employment Docs',
+  'Experience/Relieving Letter', 'Signed Offer Letter',
+  'Signed Employment Agreement', 'NDA', 'Other Docs',
+  'Signed HR Manual', 'Cancelled Cheque/Bank Proof',
+]
+
+const emptyForm = {
+  name: '',
+  email: '',
+  password: '',
+  role: 'user',
+  manager: '',
+  avatar: '',
+  employeeId: '',
+  personal: {
+    dob: '',
+    gender: '',
+    personalMobile: '',
+    personalEmail: '',
+    currentAddress: '',
+    permanentAddress: '',
+    emergencyContact: {
+      name: '',
+      relationship: '',
+      mobile: '',
+    },
+  },
+  employment: {
+    type: 'Full-time',
+    department: '',
+    designation: '',
+    joiningDate: '',
+    status: 'Probation',
+    probationMonths: 6,
+    probationEndDate: '',
+    reportingManager: '',
+    functionalManager: '',
+    workLocation: 'Mumbai Office',
+  },
+  responsibilities: {
+    primaryRole: '',
+    keyResponsibilities: [],
+    kpis: [],
+    departmentResponsibilities: '',
+    skills: [],
+    softwareTools: [],
+    assignedBrands: [],
+  },
+  payroll: {
+    salaryType: 'Monthly Fixed Salary',
+    monthlyGrossSalary: '',
+    basicSalary: '',
+    hra: '',
+    otherAllowances: '',
+    salaryRevisionDate: '',
+    nextAppraisalDate: '',
+    incentiveStructure: '',
+  },
+  statutory: {
+    pan: '',
+    aadhaar: '',
+    bankAccountHolder: '',
+    bankName: '',
+    accountNumber: '',
+    ifsc: '',
+    bankProof: null,
+  },
+  documents: [],
+  verification: {
+    status: 'Pending',
+    verifiedBy: '',
+    verificationDate: '',
+  },
+  assets: [],
+  systemAccess: {
+    officialEmail: '',
+    socialsAccess: [],
+  },
+  hrNotes: {
+    recruitmentSource: '',
+    interviewer: '',
+    offerDate: '',
+    acceptanceDate: '',
+    previousExperienceYears: '',
+    previousCTC: '',
+    notes: '',
+    internalRemarks: '',
+  },
+}
+
+const clone = (value) => JSON.parse(JSON.stringify(value))
+
+function Field({ label, children, required }) {
+  return (
+    <label className="hr-field">
+      <span>{label}{required && <b className="hr-required"> *</b>}</span>
+      {children}
+    </label>
+  )
+}
+
+function Input({ label, value, onChange, type = 'text', required, placeholder }) {
+  return (
+    <Field label={label} required={required}>
+      <input
+        type={type}
+        value={value ?? ''}
+        onChange={e => onChange(e.target.value)}
+        required={required}
+        placeholder={placeholder || ''}
+      />
+    </Field>
+  )
+}
+
+function Select({ label, value, onChange, options, required }) {
+  return (
+    <Field label={label} required={required}>
+      <select value={value ?? ''} onChange={e => onChange(e.target.value)} required={required}>
+        <option value="">Select {label}</option>
+        {options.map(option => (
+          <option key={option} value={option}>{option}</option>
+        ))}
+      </select>
+    </Field>
+  )
+}
+
+function Textarea({ label, value, onChange, rows = 3 }) {
+  return (
+    <Field label={label}>
+      <textarea rows={rows} value={value ?? ''} onChange={e => onChange(e.target.value)} />
+    </Field>
+  )
+}
+
+function MultiSelect({ label, options, value = [], onChange }) {
+  return (
+    <Field label={label}>
+      <div className="hr-checkbox-list">
+        {options.map(option => (
+          <label className="hr-checkbox" key={option}>
+            <input
+              type="checkbox"
+              checked={value.includes(option)}
+              onChange={e => {
+                onChange(
+                  e.target.checked
+                    ? [...value, option]
+                    : value.filter(item => item !== option)
+                )
+              }}
+            />
+            {option}
+          </label>
+        ))}
+      </div>
+    </Field>
+  )
+}
+
+function ArrayEditor({ label, value = [], onChange, placeholder }) {
+  const [text, setText] = useState('')
+
+  const add = () => {
+    const item = text.trim()
+    if (!item) return
+    onChange([...value, item])
+    setText('')
+  }
+
+  return (
+    <Field label={label}>
+      <div className="hr-array-editor">
+        <div className="hr-array-input">
+          <input
+            value={text}
+            onChange={e => setText(e.target.value)}
+            placeholder={placeholder || `Add ${label.toLowerCase()}`}
+            onKeyDown={e => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                add()
+              }
+            }}
+          />
+          <button type="button" onClick={add}><Plus size={16} /> Add</button>
+        </div>
+        <div className="hr-array-items">
+          {value.map((item, index) => (
+            <div className="hr-array-item" key={`${item}-${index}`}>
+              <span>{item}</span>
+              <button
+                type="button"
+                onClick={() => onChange(value.filter((_, i) => i !== index))}
+                aria-label="Remove item"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          ))}
+        </div>
+      </div>
+    </Field>
+  )
+}
+
+function Section({ title, icon: Icon, children }) {
+  return (
+    <section className="hr-form-section">
+      <div className="hr-section-heading">
+        <div className="hr-section-icon"><Icon size={18} /></div>
+        <h3>{title}</h3>
+      </div>
+      <div className="hr-form-grid">{children}</div>
+    </section>
+  )
+}
+
+export default function UserModal({ user, users = [], onClose, onSaved }) {
+  const [form, setForm] = useState(() => clone(emptyForm))
   const [saving, setSaving] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const [error, setError] = useState('')
 
-  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
+  const isEdit = Boolean(user?.id)
 
-  const submit = async (e) => {
+  useEffect(() => {
+    if (!user) {
+      setForm(clone(emptyForm))
+      return
+    }
+
+    const merged = {
+      ...clone(emptyForm),
+      ...user,
+      personal: {
+        ...clone(emptyForm.personal),
+        ...(user.personal || {}),
+        emergencyContact: {
+          ...clone(emptyForm.personal.emergencyContact),
+          ...(user.personal?.emergencyContact || {}),
+        },
+      },
+      employment: {
+        ...clone(emptyForm.employment),
+        ...(user.employment || {}),
+      },
+      responsibilities: {
+        ...clone(emptyForm.responsibilities),
+        ...(user.responsibilities || {}),
+      },
+      payroll: {
+        ...clone(emptyForm.payroll),
+        ...(user.payroll || {}),
+      },
+      statutory: {
+        ...clone(emptyForm.statutory),
+        ...(user.statutory || {}),
+      },
+      verification: {
+        ...clone(emptyForm.verification),
+        ...(user.verification || {}),
+      },
+      systemAccess: {
+        ...clone(emptyForm.systemAccess),
+        ...(user.systemAccess || {}),
+      },
+      hrNotes: {
+        ...clone(emptyForm.hrNotes),
+        ...(user.hrNotes || {}),
+      },
+      documents: user.documents || [],
+      assets: user.assets || [],
+      manager: user.manager?.id || user.manager || '',
+      employment: {
+        ...clone(emptyForm.employment),
+        ...(user.employment || {}),
+        reportingManager:
+          user.employment?.reportingManager?.id ||
+          user.employment?.reportingManager ||
+          '',
+        functionalManager:
+          user.employment?.functionalManager?.id ||
+          user.employment?.functionalManager ||
+          '',
+      },
+      verification: {
+        ...clone(emptyForm.verification),
+        ...(user.verification || {}),
+        verifiedBy: user.verification?.verifiedBy?.id ||
+          user.verification?.verifiedBy || '',
+      },
+      hrNotes: {
+        ...clone(emptyForm.hrNotes),
+        ...(user.hrNotes || {}),
+        interviewer: user.hrNotes?.interviewer?.id ||
+          user.hrNotes?.interviewer || '',
+      },
+    }
+
+    setForm(merged)
+  }, [user])
+
+  const update = (section, field, value) => {
+    setForm(prev => ({
+      ...prev,
+      [section]: {
+        ...prev[section],
+        [field]: value,
+      },
+    }))
+  }
+
+  const updatePersonal = (field, value) => update('personal', field, value)
+  const updateEmployment = (field, value) => update('employment', field, value)
+  const updateResponsibilities = (field, value) => update('responsibilities', field, value)
+  const updatePayroll = (field, value) => update('payroll', field, value)
+  const updateStatutory = (field, value) => update('statutory', field, value)
+  const updateVerification = (field, value) => update('verification', field, value)
+  const updateSystemAccess = (field, value) => update('systemAccess', field, value)
+  const updateHrNotes = (field, value) => update('hrNotes', field, value)
+
+  const updateEmergency = (field, value) => {
+    setForm(prev => ({
+      ...prev,
+      personal: {
+        ...prev.personal,
+        emergencyContact: {
+          ...prev.personal.emergencyContact,
+          [field]: value,
+        },
+      },
+    }))
+  }
+
+  const updateArraySection = (section, field, value) => update(section, field, value)
+
+  const calculateProbation = (joiningDate, months) => {
+    if (!joiningDate) return ''
+    const date = new Date(`${joiningDate}T00:00:00`)
+    date.setMonth(date.getMonth() + Number(months || 6))
+    return date.toISOString().slice(0, 10)
+  }
+
+  const handleJoiningDate = (value) => {
+    setForm(prev => ({
+      ...prev,
+      employment: {
+        ...prev.employment,
+        joiningDate: value,
+        probationEndDate: calculateProbation(value, prev.employment.probationMonths),
+      },
+    }))
+  }
+
+  const handleProbationMonths = (value) => {
+    setForm(prev => ({
+      ...prev,
+      employment: {
+        ...prev.employment,
+        probationMonths: value,
+        probationEndDate: calculateProbation(prev.employment.joiningDate, value),
+      },
+    }))
+  }
+
+  const uploadFile = async (file, folder = 'neuro/employees') => {
+    if (!file) return null
+
+    const data = new FormData()
+    data.append('file', file)
+    data.append('folder', folder)
+
+    setUploading(true)
+    setError('')
+
+    try {
+      const response = await axios.post('/api/admin/upload', data, {
+        withCredentials: true,
+      })
+      return response.data
+    } catch (err) {
+      setError(err.response?.data?.message || 'File upload failed')
+      return null
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  const handlePhotoUpload = async (file) => {
+    const uploaded = await uploadFile(file, 'neuro/employees/photos')
+    if (!uploaded) return
+
+    setForm(prev => ({
+      ...prev,
+      avatar: uploaded.secure_url || uploaded.url || '',
+    }))
+  }
+
+  const handleDocumentUpload = async (category, file) => {
+    const uploaded = await uploadFile(file, 'neuro/employees/documents')
+    if (!uploaded) return
+
+    setForm(prev => ({
+      ...prev,
+      documents: [
+        ...prev.documents.filter(doc => doc.category !== category),
+        {
+          category,
+          name: file.name,
+          url: uploaded.secure_url || uploaded.url || '',
+          publicId: uploaded.public_id || uploaded.publicId || '',
+          resourceType: uploaded.resource_type || uploaded.resourceType || '',
+          originalName: file.name,
+          uploadedAt: new Date().toISOString(),
+        },
+      ],
+    }))
+  }
+
+  const handleBankProofUpload = async (file) => {
+    const uploaded = await uploadFile(file, 'neuro/employees/private')
+    if (!uploaded) return
+
+    updateStatutory('bankProof', {
+      name: file.name,
+      url: uploaded.secure_url || uploaded.url || '',
+      publicId: uploaded.public_id || uploaded.publicId || '',
+      resourceType: uploaded.resource_type || uploaded.resourceType || '',
+      originalName: file.name,
+      uploadedAt: new Date().toISOString(),
+    })
+  }
+
+  const addAsset = () => {
+    setForm(prev => ({
+      ...prev,
+      assets: [
+        ...prev.assets,
+        {
+          asset: '',
+          assetType: '',
+          brand: '',
+          model: '',
+          serialNumber: '',
+          assetId: '',
+          issueDate: '',
+          returnDate: '',
+          condition: 'Good',
+          conditionImage: '',
+        },
+      ],
+    }))
+  }
+
+  const updateAsset = (index, field, value) => {
+    setForm(prev => ({
+      ...prev,
+      assets: prev.assets.map((asset, i) =>
+        i === index ? { ...asset, [field]: value } : asset
+      ),
+    }))
+  }
+
+  const removeAsset = (index) => {
+    setForm(prev => ({
+      ...prev,
+      assets: prev.assets.filter((_, i) => i !== index),
+    }))
+  }
+
+  const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
 
-    if (!form.name.trim()) return setError('Name is required')
-    if (!editing && !form.email.trim()) return setError('Email is required')
-    if (!editing && form.password.length < 6) {
-      return setError('Password must be at least 6 characters')
+    if (uploading) {
+      setError('Please wait for file upload to finish.')
+      return
     }
-    if (editing && form.password && form.password.length < 6) {
-      return setError('New password must be at least 6 characters')
+
+    if (!form.name.trim() || !form.email.trim()) {
+      setError('Full Name and Official Email are required.')
+      return
     }
+
+    if (!isEdit && form.password.length < 6) {
+      setError('Password must be at least 6 characters.')
+      return
+    }
+
+    const payload = {
+      ...form,
+      name: form.name.trim(),
+      email: form.email.trim().toLowerCase(),
+      manager: form.manager || null,
+      employment: {
+        ...form.employment,
+        reportingManager: form.employment.reportingManager || null,
+        functionalManager: form.employment.functionalManager || null,
+      },
+      verification: {
+        ...form.verification,
+        verifiedBy: form.verification.verifiedBy || null,
+        verificationDate:
+          form.verification.status === 'Verified'
+            ? form.verification.verificationDate || new Date().toISOString().slice(0, 10)
+            : form.verification.verificationDate || '',
+      },
+      hrNotes: {
+        ...form.hrNotes,
+        interviewer: form.hrNotes.interviewer || null,
+      },
+    }
+
+    if (isEdit && !payload.password) delete payload.password
 
     setSaving(true)
-    try {
-      const payload = {
-        name: form.name.trim(),
-        role: form.role,
-        manager: form.manager || null,
-      }
-      if (form.password) payload.password = form.password
 
-      const res = editing
+    try {
+      const response = isEdit
         ? await axios.patch(`/api/admin/users/${user.id}`, payload, { withCredentials: true })
-        : await axios.post(
-            '/api/admin/users',
-            { ...payload, email: form.email.trim() },
-            { withCredentials: true }
-          )
-      onSaved(res.data, editing)
+        : await axios.post('/api/admin/users', payload, { withCredentials: true })
+
+      onSaved?.(response.data)
+      onClose?.()
     } catch (err) {
-      setError(err.response?.data?.message || 'Something went wrong')
+      setError(err.response?.data?.message || 'Unable to save employee.')
     } finally {
       setSaving(false)
     }
   }
 
-  const managers = users.filter((u) => u.id !== user?.id && u.isActive)
+  const employeeOptions = users.filter(item => item.id !== user?.id)
+  const employeeNames = employeeOptions.map(item => ({
+    id: item.id,
+    label: `${item.name}${item.employeeId ? ` (${item.employeeId})` : ''}`,
+  }))
+
+  const managerOptions = employeeNames.map(item => (
+    <option key={item.id} value={item.id}>{item.label}</option>
+  ))
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <form
-        className="modal modal--narrow"
-        onClick={(e) => e.stopPropagation()}
-        onSubmit={submit}
-      >
-        <div className="modal__header">
-          <h2 className="modal__title-row">
-            {editing ? <Pencil size={17} /> : <UserPlus size={17} />}
-            {editing ? 'Edit user' : 'Add user'}
-          </h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
-            <X size={18} />
-          </button>
-        </div>
-
-        <div className="form-grid">
-          {error && <p className="form-error" role="alert">{error}</p>}
-
-          <label className="field">
-            <span>Full name</span>
-            <div className="field__input">
-              <input value={form.name} onChange={set('name')} placeholder="Aarav Sharma" autoFocus />
-            </div>
-          </label>
-
-          <label className="field">
-            <span>Email</span>
-            <div className="field__input">
-              <input
-                type="email"
-                value={form.email}
-                onChange={set('email')}
-                placeholder="aarav@company.com"
-                disabled={editing}
-              />
-            </div>
-          </label>
-
-          <label className="field">
-            <span>{editing ? 'New password (leave blank to keep)' : 'Password'}</span>
-            <div className="field__input">
-              <input
-                type="password"
-                value={form.password}
-                onChange={set('password')}
-                placeholder="At least 6 characters"
-                autoComplete="new-password"
-              />
-            </div>
-          </label>
-
-          <div className="form-row">
-            <label className="field">
-              <span>Role</span>
-              <div className="field__input">
-                <select value={form.role} onChange={set('role')}>
-                  <option value="user">User</option>
-                  <option value="admin">Admin</option>
-                </select>
-              </div>
-            </label>
-
-            <label className="field">
-              <span>Reporting manager</span>
-              <div className="field__input">
-                <select value={form.manager} onChange={set('manager')}>
-                  <option value="">Not assigned</option>
-                  {managers.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </label>
+    <div className="modal hr-modal-backdrop" onClick={onClose}>
+      <div className="modal__content hr-modal" onClick={e => e.stopPropagation()}>
+        <div className="modal__header hr-modal-header">
+          <div>
+            <span className="hr-modal-eyebrow">NEURO · HUMAN RESOURCES</span>
+            <h2>{isEdit ? 'Edit Employee Profile' : 'Employee Onboarding'}</h2>
+            <p>Manage employee information, employment, documents and assets.</p>
           </div>
+          <button type="button" className="hr-close-btn" onClick={onClose}>
+            <X size={20} />
+          </button>
         </div>
 
-        <div className="modal__footer">
-          <button type="button" className="btn" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="submit" className="btn btn--primary" disabled={saving}>
-            {saving ? 'Saving…' : editing ? 'Save changes' : 'Add user'}
-          </button>
-        </div>
-      </form>
+        <form onSubmit={handleSubmit} className="hr-modal-form">
+          <Section title="01 · Basic Information" icon={UserRound}>
+            <Input label="Full Name" value={form.name} required onChange={value => setForm(prev => ({ ...prev, name: value }))} />
+            <Input label="Official Email" type="email" value={form.email} required onChange={value => setForm(prev => ({ ...prev, email: value }))} />
+            <Input label="Employee ID" value={form.employeeId} onChange={value => setForm(prev => ({ ...prev, employeeId: value }))} placeholder="Auto-generated if empty" />
+            <Input label="Login Password" type="password" value={form.password} required={!isEdit} onChange={value => setForm(prev => ({ ...prev, password: value }))} placeholder={isEdit ? 'Leave blank to keep current password' : 'Minimum 6 characters'} />
+            <Field label="Profile Photograph">
+              <div className="hr-upload-control">
+                <input type="file" accept="image/png,image/jpeg,image/webp" onChange={e => handlePhotoUpload(e.target.files?.[0])} />
+                {form.avatar && <img src={form.avatar} alt="Employee" className="hr-avatar-preview" />}
+              </div>
+            </Field>
+            <Select label="Login Role" value={form.role} options={['user', 'admin']} onChange={value => setForm(prev => ({ ...prev, role: value }))} />
+            <Input label="Date of Birth" type="date" value={form.personal.dob} onChange={value => updatePersonal('dob', value)} />
+            <Select label="Gender" value={form.personal.gender} options={['Female', 'Male', 'Other']} onChange={value => updatePersonal('gender', value)} />
+            <Input label="Personal Mobile" value={form.personal.personalMobile} onChange={value => updatePersonal('personalMobile', value)} />
+            <Input label="Personal Email" type="email" value={form.personal.personalEmail} onChange={value => updatePersonal('personalEmail', value)} />
+            <Textarea label="Current Address" value={form.personal.currentAddress} onChange={value => updatePersonal('currentAddress', value)} />
+            <Textarea label="Permanent Address" value={form.personal.permanentAddress} onChange={value => updatePersonal('permanentAddress', value)} />
+            <Input label="Emergency Contact Name" value={form.personal.emergencyContact.name} onChange={value => updateEmergency('name', value)} />
+            <Input label="Emergency Relationship" value={form.personal.emergencyContact.relationship} onChange={value => updateEmergency('relationship', value)} />
+            <Input label="Emergency Mobile" value={form.personal.emergencyContact.mobile} onChange={value => updateEmergency('mobile', value)} />
+          </Section>
+
+          <Section title="02 · Employment Details" icon={BriefcaseBusiness}>
+            <Select label="Employment Type" required value={form.employment.type} options={['Full-time', 'Internship']} onChange={value => updateEmployment('type', value)} />
+            <Select label="Department" required value={form.employment.department} options={departments} onChange={value => updateEmployment('department', value)} />
+            <Input label="Designation" required value={form.employment.designation} onChange={value => updateEmployment('designation', value)} />
+            <Input label="Joining Date" required type="date" value={form.employment.joiningDate} onChange={handleJoiningDate} />
+            <Select label="Employment Status" value={form.employment.status} options={['Probation', 'Confirmed', 'Notice Period', 'Resigned', 'Terminated', 'Absconded']} onChange={value => updateEmployment('status', value)} />
+            <Input label="Probation Duration (Months)" type="number" value={form.employment.probationMonths} onChange={handleProbationMonths} />
+            <Input label="Probation End Date" type="date" value={form.employment.probationEndDate} onChange={value => updateEmployment('probationEndDate', value)} />
+            <Field label="Reporting Manager">
+              <select value={form.employment.reportingManager} onChange={e => updateEmployment('reportingManager', e.target.value)}>
+                <option value="">Select manager</option>
+                {managerOptions}
+              </select>
+            </Field>
+            <Field label="Functional Manager">
+              <select value={form.employment.functionalManager} onChange={e => updateEmployment('functionalManager', e.target.value)}>
+                <option value="">Select manager</option>
+                {managerOptions}
+              </select>
+            </Field>
+            <Input label="Work Location" value={form.employment.workLocation} onChange={value => updateEmployment('workLocation', value)} />
+            <Field label="Direct Manager (Legacy)">
+              <select value={form.manager || ''} onChange={e => setForm(prev => ({ ...prev, manager: e.target.value }))}>
+                <option value="">No manager</option>
+                {managerOptions}
+              </select>
+            </Field>
+          </Section>
+
+          <Section title="03 · Roles & Responsibilities" icon={ClipboardList}>
+            <Textarea label="Primary Role" rows={4} value={form.responsibilities.primaryRole} onChange={value => updateResponsibilities('primaryRole', value)} />
+            <Textarea label="Department Responsibilities" rows={4} value={form.responsibilities.departmentResponsibilities} onChange={value => updateResponsibilities('departmentResponsibilities', value)} />
+            <ArrayEditor label="Key Responsibilities" value={form.responsibilities.keyResponsibilities} onChange={value => updateArraySection('responsibilities', 'keyResponsibilities', value)} />
+            <ArrayEditor label="KPIs" value={form.responsibilities.kpis} onChange={value => updateArraySection('responsibilities', 'kpis', value)} />
+            <MultiSelect label="Skills" options={skillsList} value={form.responsibilities.skills} onChange={value => updateResponsibilities('skills', value)} />
+            <MultiSelect label="Software & Tools" options={toolsList} value={form.responsibilities.softwareTools} onChange={value => updateResponsibilities('softwareTools', value)} />
+            <ArrayEditor label="Assigned Brands / Accounts" value={form.responsibilities.assignedBrands} onChange={value => updateResponsibilities('assignedBrands', value)} placeholder="Enter brand or account name" />
+          </Section>
+
+          <Section title="04 · Payroll & Compensation" icon={Wallet}>
+            <Select label="Salary Type" value={form.payroll.salaryType} options={['Monthly Fixed Salary', 'Stipend']} onChange={value => updatePayroll('salaryType', value)} />
+            <Input label="Monthly Gross Salary (₹)" type="number" value={form.payroll.monthlyGrossSalary} onChange={value => updatePayroll('monthlyGrossSalary', value)} />
+            <Input label="Basic Salary (₹)" type="number" value={form.payroll.basicSalary} onChange={value => updatePayroll('basicSalary', value)} />
+            <Input label="HRA (₹)" type="number" value={form.payroll.hra} onChange={value => updatePayroll('hra', value)} />
+            <Input label="Other Allowances (₹)" type="number" value={form.payroll.otherAllowances} onChange={value => updatePayroll('otherAllowances', value)} />
+            <Input label="Salary Revision Date" type="date" value={form.payroll.salaryRevisionDate} onChange={value => updatePayroll('salaryRevisionDate', value)} />
+            <Input label="Next Appraisal Date" type="date" value={form.payroll.nextAppraisalDate} onChange={value => updatePayroll('nextAppraisalDate', value)} />
+            <Textarea label="Incentive Structure" value={form.payroll.incentiveStructure} onChange={value => updatePayroll('incentiveStructure', value)} />
+          </Section>
+
+          <Section title="05 · Statutory & Banking Details" icon={Wallet}>
+            <Input label="PAN Number" value={form.statutory.pan} onChange={value => updateStatutory('pan', value.toUpperCase())} />
+            <Input label="Aadhaar Details / Reference" value={form.statutory.aadhaar} onChange={value => updateStatutory('aadhaar', value)} />
+            <Input label="Bank Account Holder" value={form.statutory.bankAccountHolder} onChange={value => updateStatutory('bankAccountHolder', value)} />
+            <Input label="Bank Name" value={form.statutory.bankName} onChange={value => updateStatutory('bankName', value)} />
+            <Input label="Bank Account Number" value={form.statutory.accountNumber} onChange={value => updateStatutory('accountNumber', value)} />
+            <Input label="IFSC Code" value={form.statutory.ifsc} onChange={value => updateStatutory('ifsc', value.toUpperCase())} />
+            <Field label="Cancelled Cheque / Bank Proof">
+              <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={e => handleBankProofUpload(e.target.files?.[0])} />
+              {form.statutory.bankProof?.name && <small>{form.statutory.bankProof.name}</small>}
+            </Field>
+          </Section>
+
+          <Section title="06 · Employee Documents" icon={FileText}>
+            {documentTypes.map(category => {
+              const doc = form.documents.find(item => item.category === category)
+              return (
+                <Field label={category} key={category}>
+                  <div className="hr-document-upload">
+                    <input
+                      type="file"
+                      accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp"
+                      onChange={e => handleDocumentUpload(category, e.target.files?.[0])}
+                    />
+                    {doc && <small className="hr-uploaded-file">Uploaded: {doc.name}</small>}
+                  </div>
+                </Field>
+              )
+            })}
+            <Select label="Document Verification" value={form.verification.status} options={['Pending', 'In Progress', 'Verified', 'Rejected']} onChange={value => updateVerification('status', value)} />
+            <Field label="Verified By">
+              <select value={form.verification.verifiedBy || ''} onChange={e => updateVerification('verifiedBy', e.target.value)}>
+                <option value="">Select verifier</option>
+                {managerOptions}
+              </select>
+            </Field>
+            <Input label="Verification Date" type="date" value={form.verification.verificationDate} onChange={value => updateVerification('verificationDate', value)} />
+          </Section>
+
+          <Section title="07 · Assets & Equipment" icon={Laptop}>
+            <div className="hr-assets-area">
+              <button type="button" className="hr-add-asset" onClick={addAsset}>
+                <Plus size={16} /> Add Asset
+              </button>
+              {form.assets.map((asset, index) => (
+                <div className="hr-asset-card" key={index}>
+                  <div className="hr-asset-card-header">
+                    <strong>Asset #{index + 1}</strong>
+                    <button type="button" onClick={() => removeAsset(index)}><Trash2 size={16} /></button>
+                  </div>
+                  <div className="hr-form-grid">
+                    <Select label="Asset Type" value={asset.assetType} options={assetTypes} onChange={value => updateAsset(index, 'assetType', value)} />
+                    <Input label="Asset Name" value={asset.asset} onChange={value => updateAsset(index, 'asset', value)} />
+                    <Input label="Brand" value={asset.brand} onChange={value => updateAsset(index, 'brand', value)} />
+                    <Input label="Model" value={asset.model} onChange={value => updateAsset(index, 'model', value)} />
+                    <Input label="Serial Number" value={asset.serialNumber} onChange={value => updateAsset(index, 'serialNumber', value)} />
+                    <Input label="Asset ID" value={asset.assetId} onChange={value => updateAsset(index, 'assetId', value)} />
+                    <Input label="Issue Date" type="date" value={asset.issueDate} onChange={value => updateAsset(index, 'issueDate', value)} />
+                    <Input label="Return Date" type="date" value={asset.returnDate} onChange={value => updateAsset(index, 'returnDate', value)} />
+                    <Select label="Condition" value={asset.condition} options={['New', 'Good', 'Fair', 'Damaged']} onChange={value => updateAsset(index, 'condition', value)} />
+                  </div>
+                </div>
+              ))}
+            </div>
+            <Input label="Official Email Access" value={form.systemAccess.officialEmail} onChange={value => updateSystemAccess('officialEmail', value)} />
+            <Textarea label="Social Media / Brand Access" value={form.systemAccess.socialsAccess.join(', ')} onChange={value => updateSystemAccess('socialsAccess', value.split(',').map(item => item.trim()).filter(Boolean))} />
+          </Section>
+
+          <Section title="09 · HR Notes & Recruitment" icon={ClipboardList}>
+            <Select label="Recruitment Source" value={form.hrNotes.recruitmentSource} options={['LinkedIn', 'Naukri', 'Referral', 'Instagram', 'Website', 'Consultant', 'Indeed', 'Other']} onChange={value => updateHrNotes('recruitmentSource', value)} />
+            <Field label="Interviewer / Hiring Manager">
+              <select value={form.hrNotes.interviewer || ''} onChange={e => updateHrNotes('interviewer', e.target.value)}>
+                <option value="">Select interviewer</option>
+                {managerOptions}
+              </select>
+            </Field>
+            <Input label="Offer Date" type="date" value={form.hrNotes.offerDate} onChange={value => updateHrNotes('offerDate', value)} />
+            <Input label="Acceptance Date" type="date" value={form.hrNotes.acceptanceDate} onChange={value => updateHrNotes('acceptanceDate', value)} />
+            <Input label="Previous Experience (Years)" type="number" value={form.hrNotes.previousExperienceYears} onChange={value => updateHrNotes('previousExperienceYears', value)} />
+            <Input label="Previous CTC (₹)" type="number" value={form.hrNotes.previousCTC} onChange={value => updateHrNotes('previousCTC', value)} />
+            <Textarea label="HR Notes" value={form.hrNotes.notes} onChange={value => updateHrNotes('notes', value)} />
+            <Textarea label="Internal Remarks" value={form.hrNotes.internalRemarks} onChange={value => updateHrNotes('internalRemarks', value)} />
+          </Section>
+
+          {error && <div className="hr-form-error">{error}</div>}
+
+          <div className="hr-modal-footer">
+            <span>{uploading ? 'Uploading file...' : 'Fields marked * are required'}</span>
+            <div>
+              <button type="button" className="hr-cancel-btn" onClick={onClose}>Cancel</button>
+              <button type="submit" className="hr-save-btn" disabled={saving || uploading}>
+                {saving ? 'Saving...' : isEdit ? 'Update Employee' : 'Create Employee'}
+              </button>
+            </div>
+          </div>
+        </form>
+      </div>
     </div>
   )
 }
