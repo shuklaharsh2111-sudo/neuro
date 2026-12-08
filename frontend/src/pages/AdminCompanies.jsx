@@ -1,90 +1,334 @@
+
 import { useEffect, useMemo, useRef, useState } from 'react'
 import axios from 'axios'
-import { Building2, ImagePlus, Mail, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
+import { Building2, ImagePlus, Mail, Pencil, Plus, Search, Trash2, X, ChevronDown, ChevronUp, BriefcaseBusiness, FileText, Receipt, Users, ShieldCheck, FolderOpen, Globe, Save } from 'lucide-react'
 import '../styles/admin.css'
 import '../styles/adminusers.css'
 import '../styles/adminextra.css'
 
 const api = { withCredentials: true }
 const MAX_LOGO = 1024 * 1024
-const errMsg = (err, fallback = 'Something went wrong. Is the server running?') =>
-  err.response?.data?.message || fallback
-const initialsOf = (name = '') =>
-  name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]?.toUpperCase() || '').join('') || 'C'
+const errMsg = (err, fallback = 'Something went wrong. Is the server running?') => err.response?.data?.message || fallback
+const initialsOf = (name = '') => name.trim().split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() || '').join('') || 'C'
 
-const empty = { name: '', email: '' }
+const industries = ['Advertising & Marketing', 'Automotive', 'Banking & Finance', 'Beauty & Cosmetics', 'Education', 'Entertainment & Media', 'Fashion & Lifestyle', 'FMCG', 'Food & Beverage', 'Healthcare & Pharma', 'Hospitality & Travel', 'IT & Technology', 'Real Estate & Construction', 'Retail & E-commerce', 'Telecommunications', 'Other']
+
+const sectors = {
+  'Advertising & Marketing': ['Agency', 'Digital Marketing', 'Brand Consulting', 'Media'],
+  Automotive: ['Cars', 'Two Wheeler', 'EV', 'Auto Components'],
+  'Banking & Finance': ['Banking', 'Insurance', 'Fintech', 'Investment'],
+  'Beauty & Cosmetics': ['Skincare', 'Haircare', 'Cosmetics', 'Personal Care'],
+  Education: ['School', 'College', 'EdTech', 'Coaching'],
+  'Entertainment & Media': ['Film', 'OTT', 'Music', 'Publishing'],
+  'Fashion & Lifestyle': ['Apparel', 'Footwear', 'Accessories', 'Lifestyle'],
+  FMCG: ['Food', 'Beverages', 'Home Care', 'Personal Care'],
+  'Food & Beverage': ['Restaurant', 'Cafe', 'Packaged Food', 'Beverages'],
+  Healthcare: ['Hospital', 'Clinic', 'Medical'],
+  'Healthcare & Pharma': ['Hospital', 'Clinic', 'Pharma', 'Medical Devices'],
+  'Hospitality & Travel': ['Hotel', 'Travel', 'Tourism', 'Resort'],
+  'IT & Technology': ['Software', 'SaaS', 'Hardware', 'AI & Tech'],
+  'Real Estate & Construction': ['Residential', 'Commercial', 'Infrastructure'],
+  'Retail & E-commerce': ['Retail', 'Marketplace', 'D2C'],
+  Telecommunications: ['Telecom', 'Internet', 'Networking'],
+  Other: ['Other']
+}
+
+const retainerServices = [
+  'Social Media Management',
+  'Creative Production & Design',
+  'Performance Marketing',
+  'SEO & AEO',
+  'Email Marketing',
+  'WhatsApp Marketing',
+  'Content Strategy & Copywriting',
+  'Online Reputation Management (ORM)',
+  'Website Management',
+  'Community Management',
+  'Digital Analytics & Reporting'
+]
+
+const projectServices = [
+  'Short Films',
+  'Videos / AV',
+  'Outdoor',
+  'Print',
+  'Influencer Marketing',
+  'Innovations',
+  'Releasing',
+  'PR',
+  'Site Branding',
+  'Renders & Walkthrough',
+  'Brand Identity & Stationery',
+  'Logo Design',
+  'Brand Strategy & Positioning',
+  'Exhibition & Events',
+  'Website Development',
+  'Campaign Concept & Execution',
+  'Photography & Videography',
+  'On-ground Activations',
+  'Other Custom Projects'
+]
+
+const platforms = ['Instagram', 'Facebook', 'LinkedIn', 'YouTube', 'X', 'Pinterest', 'Threads', 'Google', 'Website', 'Other']
+const deliverables = ['Static Posts', 'Reels', 'Carousels', 'Stories', 'Blogs', 'Long-form Videos', 'Shorts', 'Banners', 'Thumbnails']
+
+const serviceFields = {
+  'Social Media Management': ['Platforms', 'Monthly Static Posts', 'Monthly Reels', 'Monthly Carousels', 'Monthly Stories', 'Monthly Blogs', 'Monthly Long-form Videos', 'Monthly Shorts', 'Monthly Banners', 'Monthly Thumbnails', 'Community Management Included', 'Remarks'],
+  'Creative Production & Design': ['Platforms', 'Monthly Static Posts', 'Monthly Reels', 'Monthly Carousels', 'Monthly Stories', 'Monthly Banners', 'Monthly Thumbnails', 'Video Editing', 'Photography Included', 'Remarks'],
+  'Performance Marketing': ['Platforms', 'Monthly Ad Creatives', 'Media Spend', 'Media Spend Responsibility', 'Objectives', 'Target Geography', 'Performance Target', 'Target CPL', 'Remarks'],
+  'SEO & AEO': ['SEO Audit', 'Keyword Research', 'On-page SEO', 'Off-page SEO', 'Technical SEO', 'Local SEO', 'AEO', 'Monthly Blogs', 'Monthly Keywords', 'Remarks'],
+  'Email Marketing': ['Monthly Campaigns', 'Monthly Templates', 'Automation', 'Platform', 'Remarks'],
+  'WhatsApp Marketing': ['Monthly Campaigns', 'Monthly Creatives', 'Automation', 'Platform', 'Remarks'],
+  'Content Strategy & Copywriting': ['Monthly Content Plans', 'Monthly Captions', 'Monthly Blogs', 'Languages', 'Remarks'],
+  'Online Reputation Management (ORM)': ['Platforms', 'Monthly Reviews Managed', 'Response Management', 'Reporting Frequency', 'Remarks'],
+  'Website Management': ['Website URL', 'Monthly Pages', 'Monthly Updates', 'Maintenance', 'Hosting Responsibility', 'Remarks'],
+  'Community Management': ['Platforms', 'Daily Coverage', 'Response SLA', 'Monthly Engagement Reports', 'Remarks'],
+  'Digital Analytics & Reporting': ['Platforms', 'Tracking Setup', 'Dashboard', 'Reporting Frequency', 'Monthly Reports', 'Remarks']
+}
+
+const projectFields = {
+  'Short Films': ['Film Title', 'Duration', 'Language', 'Concept', 'Script', 'Production', 'Casting', 'Shoot Days', 'Deliverables', 'Deadline', 'Budget', 'Remarks'],
+  'Videos / AV': ['Video Type', 'Duration', 'Language', 'Script', 'Shoot', 'Editing', 'Voice Over', 'Deliverables', 'Deadline', 'Budget', 'Remarks'],
+  Outdoor: ['Media Type', 'Locations', 'Markets', 'Quantity', 'Dimensions', 'Printing', 'Installation', 'Campaign Duration', 'Budget', 'Remarks'],
+  Print: ['Publication', 'Media Type', 'Size', 'Quantity', 'Markets', 'Artwork', 'Printing', 'Deadline', 'Budget', 'Remarks'],
+  'Influencer Marketing': ['Platforms', 'Influencer Categories', 'Influencer Count', 'Deliverables', 'Campaign Objective', 'Target Geography', 'Budget', 'Remarks'],
+  Innovations: ['Innovation Type', 'Concept', 'Technology', 'Deliverables', 'Timeline', 'Budget', 'Remarks'],
+  Releasing: ['Release Type', 'Platforms', 'Release Date', 'Markets', 'Deliverables', 'Budget', 'Remarks'],
+  PR: ['PR Objective', 'Media Categories', 'Markets', 'Press Releases', 'Coverage Target', 'Timeline', 'Budget', 'Remarks'],
+  'Site Branding': ['Site Name', 'Location', 'Branding Areas', 'Dimensions', 'Material', 'Quantity', 'Installation', 'Timeline', 'Budget', 'Remarks'],
+  'Renders & Walkthrough': ['Project Name', 'Render Count', 'Walkthrough Duration', 'Views', 'Resolution', 'Deadline', 'Budget', 'Remarks'],
+  'Brand Identity & Stationery': ['Brand Identity Scope', 'Stationery Items', 'Quantity', 'Brand Guidelines', 'Deliverables', 'Timeline', 'Budget', 'Remarks'],
+  'Logo Design': ['Logo Variations', 'Concept Routes', 'Revisions', 'Formats', 'Brand Guidelines', 'Timeline', 'Budget', 'Remarks'],
+  'Brand Strategy & Positioning': ['Research', 'Brand Purpose', 'Positioning', 'Target Audience', 'Brand Voice', 'Deliverables', 'Timeline', 'Budget', 'Remarks'],
+  'Exhibition & Events': ['Event Name', 'Event Type', 'Venue', 'Dates', 'Booth Size', 'Branding', 'Production', 'Guest Count', 'Budget', 'Remarks'],
+  'Website Development': ['Website Type', 'Pages', 'CMS', 'Features', 'Domain Responsibility', 'Hosting Responsibility', 'SEO', 'Timeline', 'Budget', 'Remarks'],
+  'Campaign Concept & Execution': ['Campaign Name', 'Objective', 'Target Audience', 'Platforms', 'Concept', 'Deliverables', 'Timeline', 'Budget', 'Remarks'],
+  'Photography & Videography': ['Shoot Type', 'Location', 'Shoot Days', 'Photo Count', 'Video Count', 'Editing', 'Usage Rights', 'Timeline', 'Budget', 'Remarks'],
+  'On-ground Activations': ['Activation Type', 'Locations', 'Markets', 'Dates', 'Duration', 'Manpower', 'Deliverables', 'Budget', 'Remarks'],
+  'Other Custom Projects': ['Project Description', 'Scope', 'Deliverables', 'Timeline', 'Budget', 'Remarks']
+}
+
+const emptyContact = { name: '', designation: '', mobile: '', email: '' }
+
+const emptyAccount = () => ({
+  accountType: 'Retainer',
+  accountName: '',
+  status: 'Onboarding',
+  services: [],
+  projectServices: [],
+  serviceDetails: {},
+  projectDetails: {},
+  agreement: { signingDate: '', startDate: '', endDate: '', number: '', document: '' },
+  commercial: { retainerFee: '', feeFrequency: 'Monthly', projectValue: '', billingFrequency: 'Milestone Based', paymentTerms: '', billingTerms: '', milestones: '', additionalCosts: '', notes: '' }
+})
+
+const emptyForm = () => ({
+  name: '',
+  email: '',
+  industry: '',
+  sector: '',
+  website: '',
+  accountType: 'Retainer',
+  accounts: [emptyAccount()],
+  statutoryBilling: { legalEntity: '', gstin: '', pan: '', address: '', state: '', gstCertificate: '', panDocument: '' },
+  pocDetails: { primary: { ...emptyContact }, secondary: { ...emptyContact } },
+  ownership: { businessDevelopmentOwner: '', accountManager: '', status: 'Active', internalNotes: '' },
+  brandAssets: { guidelines: '', logoAssets: '', assetsFolder: '', credentialReference: '', communicationGroup: '', workspace: '' }
+})
+
+function Field({ label, value, onChange, type = 'text', options, required = false, placeholder = '', rows = 3, min, step }) {
+  return (
+    <label className="x-field">
+      <span>{label}{required ? ' *' : ''}</span>
+      {options ? (
+        <select value={value ?? ''} onChange={e => onChange(e.target.value)} required={required}>
+          <option value="">Select {label}</option>
+          {options.map(o => <option key={o} value={o}>{o}</option>)}
+        </select>
+      ) : type === 'textarea' ? (
+        <textarea value={value ?? ''} onChange={e => onChange(e.target.value)} rows={rows} placeholder={placeholder} />
+      ) : (
+        <input type={type} value={value ?? ''} onChange={e => onChange(e.target.value)} required={required} placeholder={placeholder} min={min} step={step} />
+      )}
+    </label>
+  )
+}
+
+function MultiSelect({ label, options, value = [], onChange }) {
+  return (
+    <div className="x-field">
+      <span>{label}</span>
+      <div className="brand-multiselect">
+        {options.map(option => (
+          <label key={option} className={value.includes(option) ? 'brand-chip selected' : 'brand-chip'}>
+            <input type="checkbox" checked={value.includes(option)} onChange={e => onChange(e.target.checked ? [...value, option] : value.filter(x => x !== option))} />
+            {option}
+          </label>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function Section({ number, title, description, icon: Icon, children }) {
+  return (
+    <section className="brand-section">
+      <div className="brand-section-title">
+        <span className="brand-section-number">{number}</span>
+        <div><h3><Icon size={18} /> {title}</h3>{description && <p>{description}</p>}</div>
+      </div>
+      <div className="brand-section-content">{children}</div>
+    </section>
+  )
+}
 
 export default function AdminCompanies() {
   const [companies, setCompanies] = useState([])
+  const [employees, setEmployees] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [query, setQuery] = useState('')
-
   const [formOpen, setFormOpen] = useState(false)
-  const [editing, setEditing] = useState(null) // company being edited, or null for a new one
-  const [form, setForm] = useState(empty)
-  const [logo, setLogo] = useState(null) // newly picked file
+  const [editing, setEditing] = useState(null)
+  const [form, setForm] = useState(emptyForm())
+  const [logo, setLogo] = useState(null)
   const [removeLogo, setRemoveLogo] = useState(false)
   const [preview, setPreview] = useState('')
   const [busy, setBusy] = useState(false)
+  const [expandedAccounts, setExpandedAccounts] = useState([0])
   const fileRef = useRef(null)
 
   const [delTarget, setDelTarget] = useState(null)
   const [delBusy, setDelBusy] = useState(false)
 
   useEffect(() => {
-    let cancelled = false
-    axios
-      .get('/api/admin/companies', api)
-      .then(({ data }) => !cancelled && setCompanies(data))
-      .catch((err) => !cancelled && setError(errMsg(err)))
-      .finally(() => !cancelled && setLoading(false))
-    return () => { cancelled = true }
+    axios.get('/api/admin/companies', api)
+      .then(({ data }) => setCompanies(data))
+      .catch(err => setError(errMsg(err)))
+      .finally(() => setLoading(false))
+
+    axios.get('/api/admin/users', api)
+      .then(({ data }) => setEmployees(Array.isArray(data) ? data : data.users || []))
+      .catch(() => setEmployees([]))
   }, [])
 
   useEffect(() => {
-    if (!logo) return undefined
+    if (!logo) return
     const url = URL.createObjectURL(logo)
-    const t = setTimeout(() => setPreview(url), 0)
-    return () => { clearTimeout(t); URL.revokeObjectURL(url) }
+    setPreview(url)
+    return () => URL.revokeObjectURL(url)
   }, [logo])
 
   const shownPreview = logo ? preview : removeLogo ? '' : editing?.logo || ''
 
+const updateRoot = (key, value) =>
+  setForm(f => ({ ...f, [key]: value }))
+
+const updateNested = (section, key, value) =>
+  setForm(f => ({
+    ...f,
+    [section]: { ...f[section], [key]: value }
+  }))
+
+const updateContact = (type, key, value) =>
+  setForm(f => ({
+    ...f,
+    pocDetails: {
+      ...f.pocDetails,
+      [type]: { ...f.pocDetails[type], [key]: value }
+    }
+  }))
+
+const updateAccount = (index, key, value) =>
+  setForm(f => ({
+    ...f,
+    accounts: f.accounts.map((a, i) =>
+      i === index ? { ...a, [key]: value } : a
+    )
+  }))
+
+const updateAccountNested = (index, section, key, value) =>
+  setForm(f => ({
+    ...f,
+    accounts: f.accounts.map((a, i) =>
+      i === index
+        ? { ...a, [section]: { ...a[section], [key]: value } }
+        : a
+    )
+  }))
+
+const updateServiceDetail = (index, service, key, value) =>
+  setForm(f => ({
+    ...f,
+    accounts: f.accounts.map((a, i) =>
+      i === index
+        ? {
+            ...a,
+            serviceDetails: {
+              ...a.serviceDetails,
+              [service]: {
+                ...(a.serviceDetails[service] || {}),
+                [key]: value
+              }
+            }
+          }
+        : a
+    )
+  }))
+
+const updateProjectDetail = (index, service, key, value) =>
+  setForm(f => ({
+    ...f,
+    accounts: f.accounts.map((a, i) =>
+      i === index
+        ? {
+            ...a,
+            projectDetails: {
+              ...a.projectDetails,
+              [service]: {
+                ...(a.projectDetails[service] || {}),
+                [key]: value
+              }
+            }
+          }
+        : a
+    )
+  }))
+
   const resetForm = () => {
     setFormOpen(false)
     setEditing(null)
-    setForm(empty)
+    setForm(emptyForm())
     setLogo(null)
     setPreview('')
     setRemoveLogo(false)
+    setExpandedAccounts([0])
     if (fileRef.current) fileRef.current.value = ''
   }
 
   const openNew = () => {
-    if (formOpen && !editing) return resetForm()
     resetForm()
     setFormOpen(true)
     setError('')
     setNotice('')
   }
 
-  const openEdit = (c) => {
+  const openEdit = c => {
     resetForm()
     setEditing(c)
-    setForm({ name: c.name, email: c.email || '' })
+    setForm({ ...emptyForm(), ...c, accounts: c.accounts?.length ? c.accounts : [emptyAccount()] })
     setFormOpen(true)
     setError('')
     setNotice('')
     window.scrollTo?.({ top: 0 })
   }
 
-  const pickLogo = (e) => {
+  const pickLogo = e => {
     const file = e.target.files?.[0]
     if (!file) return
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      setError('Logo must be a JPG, PNG or WEBP image')
+      setError('Logo must be JPG, PNG or WEBP')
       e.target.value = ''
       return
     }
@@ -98,32 +342,36 @@ export default function AdminCompanies() {
     setLogo(file)
   }
 
-  const clearLogo = () => {
-    setLogo(null)
-    setPreview('')
-    if (editing?.logo) setRemoveLogo(true)
-    if (fileRef.current) fileRef.current.value = ''
-  }
-
-  const submit = async (e) => {
+  const submit = async e => {
     e.preventDefault()
     setBusy(true)
     setError('')
     setNotice('')
+
     try {
+      const payload = {
+        ...form,
+        name: form.name.trim(),
+        email: form.email.trim(),
+        ownership: {
+          ...form.ownership,
+          businessDevelopmentOwner: form.ownership.businessDevelopmentOwner || null,
+          accountManager: form.ownership.accountManager || null
+        }
+      }
+
       const body = new FormData()
-      body.append('name', form.name.trim())
-      body.append('email', form.email.trim())
+      body.append('data', JSON.stringify(payload))
       if (logo) body.append('logo', logo)
       if (editing && removeLogo && !logo) body.append('removeLogo', 'true')
 
       if (editing) {
         const { data } = await axios.patch(`/api/admin/companies/${editing.id}`, body, api)
-        setCompanies((list) => list.map((c) => (c.id === data.id ? data : c)).sort((a, b) => a.name.localeCompare(b.name)))
+        setCompanies(list => list.map(c => c.id === data.id ? data : c).sort((a, b) => a.name.localeCompare(b.name)))
         setNotice(`${data.name} was updated.`)
       } else {
         const { data } = await axios.post('/api/admin/companies', body, api)
-        setCompanies((list) => [...list, data].sort((a, b) => a.name.localeCompare(b.name)))
+        setCompanies(list => [...list, data].sort((a, b) => a.name.localeCompare(b.name)))
         setNotice(`${data.name} was added.`)
       }
       resetForm()
@@ -140,7 +388,7 @@ export default function AdminCompanies() {
     setError('')
     try {
       await axios.delete(`/api/admin/companies/${c.id}`, api)
-      setCompanies((list) => list.filter((x) => x.id !== c.id))
+      setCompanies(list => list.filter(x => x.id !== c.id))
       setNotice(`${c.name} was deleted.`)
     } catch (err) {
       setError(errMsg(err, 'Could not delete company'))
@@ -151,129 +399,195 @@ export default function AdminCompanies() {
   }
 
   const q = query.trim().toLowerCase()
-  const shown = useMemo(
-    () => companies.filter((c) => !q || `${c.name} ${c.email}`.toLowerCase().includes(q)),
-    [companies, q]
-  )
+  const shown = useMemo(() => companies.filter(c => `${c.name} ${c.email} ${c.industry || ''} ${c.sector || ''}`.toLowerCase().includes(q)), [companies, q])
 
   return (
-    <div className="admin-window au-page">
+    <div className="admin-window au-page brand-management-page">
       <header className="admin-header">
-        <div>
-          <h1>Companies</h1>
-          <p className="content__date">Add the companies you work with, with their logos.</p>
-        </div>
-        <button type="button" className="btn btn--primary" onClick={openNew}>
-          {formOpen && !editing ? <><X size={16} /> Close</> : <><Plus size={16} /> Add Company</>}
-        </button>
+        <div><h1>Brand & Account Management</h1><p className="content__date">Manage brands, accounts, scope of work and commercial details.</p></div>
+        <button type="button" className="btn btn--primary" onClick={openNew}><Plus size={16} /> Add Brand</button>
       </header>
 
       {error && <p className="form-error" role="alert">{error}</p>}
       {notice && <p className="success-message" role="status">{notice}</p>}
 
       {formOpen && (
-        <form className="au-form" onSubmit={submit}>
+        <form className="au-form brand-questionnaire" onSubmit={submit}>
           <div className="au-form-head">
-            <h3><Building2 size={17} /> {editing ? `Edit ${editing.name}` : 'New Company'}</h3>
-            <p>Fields marked * are required.</p>
+            <h3><Building2 size={18} /> {editing ? `Edit ${editing.name}` : 'New Brand Questionnaire'}</h3>
+            <p>Complete the relevant sections. Fields marked * are required.</p>
           </div>
-          <div className="au-form-body">
-            <div className="au-avatar-pick">
-              <div className="ac-logo-preview">
-                {shownPreview ? <img src={shownPreview} alt="Logo preview" /> : <span>{initialsOf(form.name)}</span>}
+
+          <Section number="01" title="Brand Information" description="Basic brand identity and account structure." icon={Building2}>
+            <div className="brand-grid">
+              <Field label="Brand Name" value={form.name} onChange={v => updateRoot('name', v)} required placeholder="e.g. Lumina Creative" />
+              <Field label="Industry" value={form.industry} onChange={v => updateRoot('industry', v)} options={industries} required />
+              <Field label="Sector" value={form.sector} onChange={v => updateRoot('sector', v)} options={sectors[form.industry] || ['Other']} />
+              <Field label="Website" value={form.website} onChange={v => updateRoot('website', v)} placeholder="https://brand.com" />
+              <Field label="Company Email" type="email" value={form.email} onChange={v => updateRoot('email', v)} placeholder="hello@brand.com" />
+              <Field label="Default Account Type" value={form.accountType} onChange={v => updateRoot('accountType', v)} options={['Retainer', 'Project', 'Mixed']} />
+            </div>
+            <div className="brand-account-toolbar"><h4>Brand Accounts</h4><button type="button" className="btn btn--primary" onClick={() => { updateRoot('accounts', [...form.accounts, emptyAccount()]); setExpandedAccounts(v => [...v, form.accounts.length]) }}><Plus size={15} /> Add Retainer / Project</button></div>
+            <p className="brand-hint">A brand can have multiple Retainer and Project accounts simultaneously.</p>
+            {form.accounts.map((account, index) => (
+              <div className="brand-account-card" key={index}>
+                <button type="button" className="brand-account-head" onClick={() => setExpandedAccounts(v => v.includes(index) ? v.filter(x => x !== index) : [...v, index])}>
+                  <span><BriefcaseBusiness size={17} /> Account {index + 1}: {account.accountName || account.accountType}</span>
+                  {expandedAccounts.includes(index) ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                </button>
+                {expandedAccounts.includes(index) && (
+                  <div className="brand-grid">
+                    <Field label="Account Name" value={account.accountName} onChange={v => updateAccount(index, 'accountName', v)} placeholder="e.g. Social Media Retainer" />
+                    <Field label="Account Type" value={account.accountType} onChange={v => updateAccount(index, 'accountType', v)} options={['Retainer', 'Project']} required />
+                    <Field label="Account Status" value={account.status} onChange={v => updateAccount(index, 'status', v)} options={['Onboarding', 'Active', 'Completed', 'On Hold']} />
+                    <button type="button" className="btn btn--danger brand-remove-account" disabled={form.accounts.length === 1} onClick={() => { updateRoot('accounts', form.accounts.filter((_, i) => i !== index)); setExpandedAccounts(v => v.filter(x => x !== index).map(x => x > index ? x - 1 : x)) }}><Trash2 size={15} /> Remove Account</button>
+                    {account.accountType === 'Retainer' ? (
+                      <>
+                        <MultiSelect label="Retainer Scope of Work" options={retainerServices} value={account.services || []} onChange={v => updateAccount(index, 'services', v)} />
+                        {(account.services || []).map(service => (
+                          <div className="brand-service-panel" key={service}>
+                            <h4>{service}</h4>
+                            <div className="brand-grid">
+                              {serviceFields[service].map(field => field === 'Platforms' || field === 'Objectives' || field === 'Target Geography' ? (
+                                <MultiSelect key={field} label={field} options={field === 'Objectives' ? ['Awareness', 'Reach', 'Engagement', 'Traffic', 'Leads', 'Sales', 'App Installs'] : field === 'Target Geography' ? ['Local', 'City', 'State', 'National', 'International'] : platforms} value={account.serviceDetails?.[service]?.[field] || []} onChange={v => updateServiceDetail(index, service, field, v)} />
+                              ) : (
+                                <Field key={field} label={field} type={/Monthly|Target CPL|Spend|SLA|Reviews|Keywords|Campaigns|Templates|Posts|Reels|Carousels|Stories|Blogs|Videos|Shorts|Banners|Thumbnails|Pages|Updates|Reports|Plans|Captions/i.test(field) ? 'number' : field === 'Remarks' || field === 'Performance Target' ? 'textarea' : 'text'} value={account.serviceDetails?.[service]?.[field] || ''} onChange={v => updateServiceDetail(index, service, field, v)} min="0" placeholder={field === 'Remarks' ? 'Additional scope details' : ''} />
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </>
+                    ) : (
+                      <>
+                        <MultiSelect label="Project Services" options={projectServices} value={account.projectServices || []} onChange={v => updateAccount(index, 'projectServices', v)} />
+                        {(account.projectServices || []).map(service => (
+                          <div className="brand-service-panel" key={service}>
+                            <h4>{service}</h4>
+                            <div className="brand-grid">
+                              {projectFields[service].map(field => (
+                                <Field key={field} label={field} type={/Count|Quantity|Days|Duration|Budget|Size|Pages|Variations|Routes|Revisions|Guest|Markets/i.test(field) ? 'number' : field === 'Remarks' || field === 'Scope' || field === 'Concept' || field === 'Deliverables' ? 'textarea' : 'text'} value={account.projectDetails?.[service]?.[field] || ''} onChange={v => updateProjectDetail(index, service, field, v)} min="0" />
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </>
+                    )}
+                  </div>
+                )}
               </div>
-              <label className="ac-upload">
-                <ImagePlus size={15} /> {shownPreview ? 'Change logo' : 'Upload logo'}
-                <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={pickLogo} hidden />
-              </label>
-              {shownPreview ? (
-                <button type="button" className="ac-link" onClick={clearLogo}>Remove logo</button>
-              ) : (
-                <small>JPG, PNG or WEBP · max 1 MB</small>
-              )}
+            ))}
+          </Section>
+
+          <Section number="02" title="Agreement & Commercial" description="Contract dates, billing, fees and milestones." icon={FileText}>
+            {form.accounts.map((a, i) => (
+              <div className="brand-service-panel" key={i}>
+                <h4>Account {i + 1} — {a.accountName || a.accountType}</h4>
+                <div className="brand-grid">
+                  <Field label="Agreement Signing Date" type="date" value={a.agreement?.signingDate} onChange={v => updateAccountNested(i, 'agreement', 'signingDate', v)} />
+                  <Field label="Account Start Date" type="date" value={a.agreement?.startDate} onChange={v => updateAccountNested(i, 'agreement', 'startDate', v)} />
+                  <Field label="Account End Date" type="date" value={a.agreement?.endDate} onChange={v => updateAccountNested(i, 'agreement', 'endDate', v)} />
+                  <Field label="Agreement / PO Number" value={a.agreement?.number} onChange={v => updateAccountNested(i, 'agreement', 'number', v)} />
+                  <Field label="Agreement Document URL" value={a.agreement?.document} onChange={v => updateAccountNested(i, 'agreement', 'document', v)} placeholder="Document link or reference" />
+                  {a.accountType === 'Retainer' ? <>
+                    <Field label="Retainer Fee" type="number" value={a.commercial?.retainerFee} onChange={v => updateAccountNested(i, 'commercial', 'retainerFee', v)} min="0" />
+                    <Field label="Fee Frequency" value={a.commercial?.feeFrequency} onChange={v => updateAccountNested(i, 'commercial', 'feeFrequency', v)} options={['Monthly', 'Quarterly', 'Half Yearly', 'Annual']} />
+                  </> : <>
+                    <Field label="Project Value" type="number" value={a.commercial?.projectValue} onChange={v => updateAccountNested(i, 'commercial', 'projectValue', v)} min="0" />
+                    <Field label="Billing Frequency" value={a.commercial?.billingFrequency} onChange={v => updateAccountNested(i, 'commercial', 'billingFrequency', v)} options={['Advance', 'Milestone Based', 'Monthly', 'On Completion', 'Custom']} />
+                  </>}
+                  <Field label="Payment Terms" value={a.commercial?.paymentTerms} onChange={v => updateAccountNested(i, 'commercial', 'paymentTerms', v)} placeholder="e.g. 30 days" />
+                  <Field label="Billing Terms" value={a.commercial?.billingTerms} onChange={v => updateAccountNested(i, 'commercial', 'billingTerms', v)} />
+                  <Field label="Milestones" type="textarea" value={a.commercial?.milestones} onChange={v => updateAccountNested(i, 'commercial', 'milestones', v)} />
+                  <Field label="Additional Costs" type="textarea" value={a.commercial?.additionalCosts} onChange={v => updateAccountNested(i, 'commercial', 'additionalCosts', v)} />
+                  <Field label="Commercial Notes" type="textarea" value={a.commercial?.notes} onChange={v => updateAccountNested(i, 'commercial', 'notes', v)} />
+                </div>
+              </div>
+            ))}
+          </Section>
+
+          <Section number="03" title="Statutory & Billing" description="Legal and taxation details." icon={Receipt}>
+            <div className="brand-grid">
+              <Field label="Legal Entity Name" value={form.statutoryBilling.legalEntity} onChange={v => updateNested('statutoryBilling', 'legalEntity', v)} />
+              <Field label="GSTIN" value={form.statutoryBilling.gstin} onChange={v => updateNested('statutoryBilling', 'gstin', v)} />
+              <Field label="PAN" value={form.statutoryBilling.pan} onChange={v => updateNested('statutoryBilling', 'pan', v)} />
+              <Field label="State" value={form.statutoryBilling.state} onChange={v => updateNested('statutoryBilling', 'state', v)} />
+              <Field label="Billing Address" type="textarea" value={form.statutoryBilling.address} onChange={v => updateNested('statutoryBilling', 'address', v)} />
+              <Field label="GST Certificate URL" value={form.statutoryBilling.gstCertificate} onChange={v => updateNested('statutoryBilling', 'gstCertificate', v)} />
+              <Field label="PAN Document URL" value={form.statutoryBilling.panDocument} onChange={v => updateNested('statutoryBilling', 'panDocument', v)} />
             </div>
-            <div className="au-fields">
-              <label className="x-field">
-                <span>Company name *</span>
-                <input
-                  value={form.name}
-                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                  required
-                  maxLength={60}
-                  placeholder="e.g. Lumina Creative"
-                />
-              </label>
-              <label className="x-field">
-                <span>Company email</span>
-                <input
-                  type="email"
-                  value={form.email}
-                  onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-                  placeholder="hello@company.com"
-                />
-              </label>
+          </Section>
+
+          <Section number="04" title="POC Details" description="Primary and secondary brand contacts." icon={Users}>
+            {['primary', 'secondary'].map(type => (
+              <div className="brand-service-panel" key={type}>
+                <h4>{type === 'primary' ? 'Primary Contact' : 'Secondary Contact'}</h4>
+                <div className="brand-grid">
+                  {['name', 'designation', 'mobile', 'email'].map(key => <Field key={key} label={key.charAt(0).toUpperCase() + key.slice(1)} type={key === 'email' ? 'email' : 'text'} value={form.pocDetails[type][key]} onChange={v => updateContact(type, key, v)} />)}
+                </div>
+              </div>
+            ))}
+          </Section>
+
+          <Section number="05" title="Internal Account Ownership" description="Internal team allocation and brand status." icon={ShieldCheck}>
+            <div className="brand-grid">
+              <Field label="Business Development Owner" value={form.ownership.businessDevelopmentOwner || ''} onChange={v => updateNested('ownership', 'businessDevelopmentOwner', v)} options={employees.map(e => e.name ? `${e.name} (${e._id || e.id})` : e._id || e.id).filter(Boolean)} />
+              <Field label="Account Manager" value={form.ownership.accountManager || ''} onChange={v => updateNested('ownership', 'accountManager', v)} options={employees.map(e => e.name ? `${e.name} (${e._id || e.id})` : e._id || e.id).filter(Boolean)} />
+              <Field label="Brand Status" value={form.ownership.status} onChange={v => updateNested('ownership', 'status', v)} options={['Active', 'Prospect', 'Onboarding', 'Inactive', 'Archived']} />
+              <Field label="Internal Notes" type="textarea" value={form.ownership.internalNotes} onChange={v => updateNested('ownership', 'internalNotes', v)} />
             </div>
-          </div>
+          </Section>
+
+          <Section number="06" title="Brand Assets & Access" description="Brand references, asset folders and workspace links." icon={FolderOpen}>
+            <div className="brand-grid">
+              <Field label="Brand Guidelines URL" value={form.brandAssets.guidelines} onChange={v => updateNested('brandAssets', 'guidelines', v)} />
+              <Field label="Logo / Brand Assets URL" value={form.brandAssets.logoAssets} onChange={v => updateNested('brandAssets', 'logoAssets', v)} />
+              <Field label="Assets Folder URL" value={form.brandAssets.assetsFolder} onChange={v => updateNested('brandAssets', 'assetsFolder', v)} />
+              <Field label="Credential Vault Reference" value={form.brandAssets.credentialReference} onChange={v => updateNested('brandAssets', 'credentialReference', v)} placeholder="Vault item / secure reference only" />
+              <Field label="Communication Group URL" value={form.brandAssets.communicationGroup} onChange={v => updateNested('brandAssets', 'communicationGroup', v)} />
+              <Field label="Workspace URL" value={form.brandAssets.workspace} onChange={v => updateNested('brandAssets', 'workspace', v)} />
+            </div>
+            <p className="brand-security-note">Never store raw passwords here. Use a secure password manager or vault reference.</p>
+          </Section>
+
+          <Section number="07" title="Brand Logo" description="Upload a logo for brand identification." icon={ImagePlus}>
+            <div className="au-avatar-pick">
+              <div className="ac-logo-preview">{shownPreview ? <img src={shownPreview} alt="Logo preview" /> : <span>{initialsOf(form.name)}</span>}</div>
+              <label className="ac-upload"><ImagePlus size={15} /> {shownPreview ? 'Change logo' : 'Upload logo'}<input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={pickLogo} hidden /></label>
+              {shownPreview ? <button type="button" className="ac-link" onClick={() => { setLogo(null); setPreview(''); if (editing?.logo) setRemoveLogo(true); if (fileRef.current) fileRef.current.value = '' }}>Remove logo</button> : <small>JPG, PNG or WEBP · max 1 MB</small>}
+            </div>
+          </Section>
+
           <div className="au-form-actions">
             <button type="button" className="btn" onClick={resetForm} disabled={busy}>Cancel</button>
-            <button type="submit" className="btn btn--primary" disabled={busy}>
-              {busy ? 'Saving…' : editing ? 'Save changes' : 'Add Company'}
-            </button>
+            <button type="submit" className="btn btn--primary" disabled={busy}><Save size={16} /> {busy ? 'Saving…' : editing ? 'Save Brand' : 'Create Brand'}</button>
           </div>
         </form>
       )}
 
       {!loading && companies.length > 0 && (
         <div className="au-toolbar">
-          <div className="au-search">
-            <Search size={16} className="au-search-icon" aria-hidden="true" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search companies…"
-              aria-label="Search companies"
-              autoComplete="off"
-            />
-          </div>
-          <span className="au-search-count">
-            {q ? `${shown.length} of ${companies.length}` : companies.length} {companies.length === 1 ? 'company' : 'companies'}
-          </span>
+          <div className="au-search"><Search size={16} className="au-search-icon" /><input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search brands…" autoComplete="off" /></div>
+          <span className="au-search-count">{q ? `${shown.length} of ${companies.length}` : companies.length} brands</span>
         </div>
       )}
 
-      {loading ? (
-        <p className="muted">Loading…</p>
-      ) : companies.length === 0 ? (
-        <div className="au-empty">
-          <Building2 size={30} />
-          <p>No companies yet. Press “Add Company” to create the first one.</p>
-        </div>
+      {loading ? <p className="muted">Loading…</p> : companies.length === 0 ? (
+        <div className="au-empty"><Building2 size={30} /><p>No brands yet. Press “Add Brand” to create the first one.</p></div>
       ) : shown.length === 0 ? (
-        <div className="au-empty">
-          <Search size={30} />
-          <p>No companies match “{query.trim()}”.</p>
-        </div>
+        <div className="au-empty"><Search size={30} /><p>No brands match “{query.trim()}”.</p></div>
       ) : (
         <div className="au-list">
-          {shown.map((c) => (
+          {shown.map(c => (
             <div key={c.id} className="au-card">
               <div className="au-card-top">
-                <div className="au-avatar ac-logo">
-                  {c.logo ? <img src={c.logo} alt={`${c.name} logo`} /> : <span>{initialsOf(c.name)}</span>}
-                </div>
+                <div className="au-avatar ac-logo">{c.logo ? <img src={c.logo} alt={`${c.name} logo`} /> : <span>{initialsOf(c.name)}</span>}</div>
                 <div className="au-id">
                   <h3>{c.name}</h3>
-                  <span className="au-role">
-                    {c.email ? <><Mail size={12} style={{ verticalAlign: '-1px' }} /> {c.email}</> : 'No email set'}
-                  </span>
+                  <span className="au-role">{c.email ? <><Mail size={12} /> {c.email}</> : c.industry || 'No email set'}</span>
+                  <div className="brand-list-tags">{c.industry && <span>{c.industry}</span>}{c.sector && <span>{c.sector}</span>}{c.accounts?.map((a, i) => <span key={i}>{a.accountType} · {a.status}</span>)}</div>
                 </div>
-                <button type="button" className="icon-btn" title="Edit" aria-label={`Edit ${c.name}`} onClick={() => openEdit(c)}>
-                  <Pencil size={15} />
-                </button>
-                <button type="button" className="icon-btn icon-btn--danger" title="Delete" aria-label={`Delete ${c.name}`} onClick={() => setDelTarget(c)}>
-                  <Trash2 size={15} />
-                </button>
+                <button type="button" className="icon-btn" title="Edit" onClick={() => openEdit(c)}><Pencil size={15} /></button>
+                <button type="button" className="icon-btn icon-btn--danger" title="Delete" onClick={() => setDelTarget(c)}><Trash2 size={15} /></button>
               </div>
             </div>
           ))}
@@ -282,19 +596,11 @@ export default function AdminCompanies() {
 
       {delTarget && (
         <div className="modal-overlay" onClick={() => setDelTarget(null)}>
-          <div className="modal modal--narrow" onClick={(e) => e.stopPropagation()}>
-            <div className="au-ban-head">
-              <span><Trash2 size={20} /></span>
-              <div>
-                <h3>Delete {delTarget.name}?</h3>
-                <p>This removes the company and its logo. This cannot be undone.</p>
-              </div>
-            </div>
+          <div className="modal modal--narrow" onClick={e => e.stopPropagation()}>
+            <div className="au-ban-head"><span><Trash2 size={20} /></span><div><h3>Delete {delTarget.name}?</h3><p>This removes the brand and its logo. This cannot be undone.</p></div></div>
             <div className="modal__footer">
               <button type="button" className="btn" onClick={() => setDelTarget(null)} disabled={delBusy}>Cancel</button>
-              <button type="button" className="btn btn--danger" onClick={confirmDelete} disabled={delBusy}>
-                {delBusy ? 'Deleting…' : 'Yes, delete'}
-              </button>
+              <button type="button" className="btn btn--danger" onClick={confirmDelete} disabled={delBusy}>{delBusy ? 'Deleting…' : 'Yes, delete'}</button>
             </div>
           </div>
         </div>
