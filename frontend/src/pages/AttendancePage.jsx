@@ -1,16 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import axios from 'axios'
-import {
-  CalendarClock,
-  CalendarDays,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  History,
-  RefreshCw,
-  Search,
-} from 'lucide-react'
-import StatCard from '../components/StatCard'
+import { ChevronDown, ChevronLeft, ChevronRight, RefreshCw, Search } from 'lucide-react'
 import '../styles/admin.css'
 
 const api = { withCredentials: true }
@@ -21,9 +11,6 @@ const ROLES = ['user', 'admin']
 
 const roleName = (r) => (r ? r.charAt(0).toUpperCase() + r.slice(1) : '—')
 const errMsg = (err) => err.response?.data?.message || 'Something went wrong. Is the server running?'
-
-const initialsOf = (name = '') =>
-  name.trim().split(/\s+/).map((n) => n[0]).slice(0, 2).join('').toUpperCase() || '?'
 
 // Browser-local calendar days, used only for the date pickers.
 const pad = (n) => String(n).padStart(2, '0')
@@ -74,13 +61,10 @@ const longDay = (value) =>
 
 /* --------------------------- shared pieces --------------------------- */
 
-const Pill = ({ tone, children, className = '' }) => (
-  <span className={`badge badge--${tone} ${className}`}>{children}</span>
-)
+const Pill = ({ tone, children }) => <span className={`badge badge--${tone}`}>{children}</span>
 
 const Person = ({ name, sub }) => (
   <div className="user-cell">
-    <div className="user-cell__avatar">{initialsOf(name)}</div>
     <div>
       <p className="user-cell__name">{name}</p>
       {sub && <p className="user-cell__email">{sub}</p>}
@@ -94,10 +78,22 @@ const SubHead = ({ title, note, onRefresh, busy }) => (
       <strong>{title}</strong>
       <span>{note}</span>
     </div>
-    <button type="button" className="btn btn--primary" onClick={onRefresh} disabled={busy}>
-      <RefreshCw size={15} className={busy ? 'spin' : ''} /> Refresh
+    <button type="button" className="icon-btn" onClick={onRefresh} disabled={busy} aria-label="Refresh" title="Refresh">
+      <RefreshCw size={15} className={busy ? 'spin' : ''} />
     </button>
   </div>
+)
+
+// Compact one-line summary instead of a grid of cards. items: [label, value, tone?, title?]
+const Summary = ({ items }) => (
+  <dl className="att-summary">
+    {items.map(([label, value, tone, hint]) => (
+      <div key={label} title={hint}>
+        <dd className={tone ? `att-summary__${tone}` : ''}>{value}</dd>
+        <dt>{label}</dt>
+      </div>
+    ))}
+  </dl>
 )
 
 const SearchBox = ({ value, onChange, placeholder }) => (
@@ -123,25 +119,22 @@ const EmptyRow = ({ cols, children }) => (
 /* ------------------------------ Page ------------------------------ */
 
 const TABS = [
-  ['current', 'Current day', CalendarClock],
-  ['history', 'History', History],
-  ['monthly', 'Monthly Attendance', CalendarDays],
+  ['current', 'Today'],
+  ['history', 'History'],
+  ['monthly', 'Monthly'],
 ]
 
 export default function AttendancePage() {
   const [tab, setTab] = useState('current')
 
   return (
-    <div className="admin-window">
+    <div className="admin-window att-page">
       <header className="admin-header">
-        <div>
-          <h1>Attendance</h1>
-          <p className="content__date">Track daily, historical and monthly employee attendance.</p>
-        </div>
+        <h1>Attendance</h1>
       </header>
 
       <div className="tabs att-tabs" role="tablist" aria-label="Attendance view">
-        {TABS.map(([id, label, Icon]) => (
+        {TABS.map(([id, label]) => (
           <button
             key={id}
             type="button"
@@ -150,7 +143,7 @@ export default function AttendancePage() {
             className={`tabs__tab${tab === id ? ' tabs__tab--active' : ''}`}
             onClick={() => setTab(id)}
           >
-            <Icon size={15} /> {label}
+            {label}
           </button>
         ))}
       </div>
@@ -231,28 +224,21 @@ function CurrentDay() {
     <>
       <SubHead
         title={longDay(data?.date || daysAgo(0))}
-        note={data ? `Updated ${fmtTime(data.updatedAt, tz)} · refreshes every 30 seconds` : 'Loading…'}
+        note={data ? `Updated ${fmtTime(data.updatedAt, tz)} · auto-refresh 30s` : 'Loading…'}
         busy={loading}
         onRefresh={() => { setLoading(true); setReloadKey((k) => k + 1) }}
       />
 
       {error && <p className="form-error" role="alert">{error}</p>}
 
-      <div className="stats-grid">
-        <StatCard label="Present today" value={dash(counts.present)} hint="Logged in at least once" hintTone="good" />
-        <StatCard label="Online now" value={dash(counts.online)} hint="Active in the last 5 min" />
-        <StatCard
-          label={`Late (after ${data?.lateAfter || '10:30'})`}
-          value={dash(counts.late)}
-          hint="First login after cut-off"
-        />
-        <StatCard
-          label="Not in yet"
-          value={dash(counts.absent)}
-          hint={counts.absent ? 'No login today' : 'Everyone is in'}
-          hintTone={counts.absent ? 'bad' : 'good'}
-        />
-      </div>
+      <Summary
+        items={[
+          ['Present', dash(counts.present), null, 'Logged in at least once today'],
+          ['Online', dash(counts.online), 'good', 'Active in the last 5 min'],
+          [`Late after ${data?.lateAfter || '10:30'}`, dash(counts.late), counts.late ? 'warn' : null, 'First login after cut-off'],
+          ['Not in yet', dash(counts.absent), counts.absent ? 'bad' : null, counts.absent ? 'No login today' : 'Everyone is in'],
+        ]}
+      />
 
       <div className="att-toolbar">
         <SearchBox value={query} onChange={setQuery} placeholder="Search by name or email" />
@@ -281,17 +267,17 @@ function CurrentDay() {
                 <td>
                   <Person name={r.name} sub={r.sessions > 1 ? `${r.sessions} sessions` : r.email} />
                 </td>
-                <td><Pill tone={r.role}>{roleName(r.role)}</Pill></td>
+                <td className="muted">{roleName(r.role)}</td>
                 <td>
-                  <div className="pill-row">
-                    {r.state === 'online' && <Pill tone="online">Online</Pill>}
-                    {r.state === 'left' && <Pill tone="left">Signed out</Pill>}
-                    {r.state === 'absent' && <Pill tone="absent">Not in yet</Pill>}
-                    {r.late && <Pill tone="late">Late</Pill>}
-                  </div>
+                  {r.state === 'online' && <Pill tone="online">Online</Pill>}
+                  {r.state === 'left' && <Pill tone="left">Signed out</Pill>}
+                  {r.state === 'absent' && <Pill tone="absent">Not in yet</Pill>}
                 </td>
-                <td>{fmtTime(r.first, tz)}</td>
-                <td>{r.state === 'online' ? <Pill tone="online">Active</Pill> : fmtTime(r.lastOut, tz)}</td>
+                <td>
+                  {fmtTime(r.first, tz)}
+                  {r.late && <Pill tone="late">Late</Pill>}
+                </td>
+                <td>{r.state === 'online' ? <span className="muted">Active</span> : fmtTime(r.lastOut, tz)}</td>
                 <td>{fmtMins(r.totalMinutes)}</td>
               </tr>
             ))}
@@ -361,7 +347,7 @@ function DayHistory() {
     <>
       <SubHead
         title={longDay(date)}
-        note="Pick a day to see every login and logout on that day."
+        note="Every login and logout on this day"
         busy={loading}
         onRefresh={() => { setLoading(true); setReloadKey((k) => k + 1) }}
       />
@@ -393,11 +379,13 @@ function DayHistory() {
         </div>
       </div>
 
-      <div className="stats-grid">
-        <StatCard label="Sessions" value={stats.sessions} hint="Logins on this day" />
-        <StatCard label="People" value={stats.people} hint="Different employees" hintTone="good" />
-        <StatCard label="No logout yet" value={stats.open} hint="Never signed out" />
-      </div>
+      <Summary
+        items={[
+          ['Sessions', stats.sessions, null, 'Logins on this day'],
+          ['People', stats.people, null, 'Different employees'],
+          ['No logout yet', stats.open, stats.open ? 'warn' : null, 'Never signed out'],
+        ]}
+      />
 
       <div className="table-wrap">
         <table className="user-table">
@@ -410,11 +398,11 @@ function DayHistory() {
             {shown.map((r) => (
               <tr key={r.id}>
                 <td><Person name={r.name} sub={r.email} /></td>
-                <td><Pill tone={r.role}>{roleName(r.role)}</Pill></td>
+                <td className="muted">{roleName(r.role)}</td>
                 <td>{fmtTime(r.loginAt, tz)}</td>
                 <td>
                   {r.active ? (
-                    <Pill tone="online">Active</Pill>
+                    <span className="muted">Active</span>
                   ) : r.timedOut ? (
                     <span title="Closed without signing out; time is the last activity">
                       {fmtTime(r.endedAt, tz)} <Pill tone="left">No sign-out</Pill>
@@ -491,7 +479,7 @@ function MonthlyAttendance() {
     <>
       <SubHead
         title={`${monthLabel} Attendance`}
-        note="Sunday is excluded · Monday to Saturday are counted · a day with any login is a working day"
+        note="Mon–Sat counted · any login makes a working day"
         busy={loading}
         onRefresh={() => { setLoading(true); setReloadKey((k) => k + 1) }}
       />
@@ -500,7 +488,6 @@ function MonthlyAttendance() {
 
       <div className="att-toolbar">
         <div className="date-nav date-nav--flush">
-          <CalendarDays size={16} className="date-nav__icon" />
           <input
             type="month"
             className="date-nav__input"
@@ -514,16 +501,13 @@ function MonthlyAttendance() {
         <SearchBox value={query} onChange={setQuery} placeholder="Search employee" />
       </div>
 
-      <div className="stats-grid">
-        <StatCard label="Employees" value={totals.employees} hint="Active accounts" />
-        <StatCard label="Total working days" value={totals.working} hint="Days with a login" hintTone="good" />
-        <StatCard
-          label="Total absent days"
-          value={totals.absent}
-          hint={totals.absent ? 'Working days with no login' : 'No absences'}
-          hintTone={totals.absent ? 'bad' : 'good'}
-        />
-      </div>
+      <Summary
+        items={[
+          ['Employees', totals.employees, null, 'Active accounts'],
+          ['Working days', totals.working, null, 'Days with a login'],
+          ['Absent days', totals.absent, totals.absent ? 'bad' : null, 'Working days with no login'],
+        ]}
+      />
 
       <div className="table-wrap">
         <table className="user-table">
@@ -551,18 +535,18 @@ function MonthlyAttendance() {
                         <Person name={r.name} sub={r.email} />
                       </button>
                     </td>
-                    <td><Pill tone={r.role}>{roleName(r.role)}</Pill></td>
+                    <td className="muted">{roleName(r.role)}</td>
                     <td>{formatAverageTime(r.login)}</td>
                     <td>{formatAverageTime(r.logout)}</td>
-                    <td><Pill tone="online">{r.workingDays}</Pill></td>
-                    <td><Pill tone={r.absentDays > 0 ? 'absent' : 'online'}>{r.absentDays}</Pill></td>
+                    <td>{r.workingDays}</td>
+                    <td className={r.absentDays > 0 ? 'att-bad' : 'muted'}>{r.absentDays}</td>
                   </tr>
 
                   {expanded && (
                     <tr className="row--detail">
                       <td colSpan={6}>
                         <div className="att-detail">
-                          <strong>Daily attendance — {monthLabel}</strong>
+                          <strong>{r.name} · {monthLabel}</strong>
                           <div className="table-wrap">
                             <table className="user-table">
                               <thead>

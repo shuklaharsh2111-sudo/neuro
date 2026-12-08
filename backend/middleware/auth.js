@@ -36,17 +36,11 @@ async function userFromToken(req) {
   const token = readToken(req)
   if (!token) return null
   try {
-<<<<<<< HEAD
     const { id, sid } = jwt.verify(token, process.env.JWT_SECRET)
     const user = await User.findById(id)
     if (!user || user.isActive === false) return null
     if (sid && mongoose.isValidObjectId(sid)) touchSession(String(sid))
     return user
-=======
-    const { id } = jwt.verify(token, process.env.JWT_SECRET)
-    const user = await User.findById(id)
-    return user && user.isActive !== false ? user : null
->>>>>>> 3bba7258cf81082e2faa8400d2c47513255c4d70
   } catch {
     return null
   }

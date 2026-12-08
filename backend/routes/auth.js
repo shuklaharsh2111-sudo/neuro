@@ -7,11 +7,6 @@ import { protect, sessionIdFromRequest } from '../middleware/auth.js'
 const router = Router()
 
 const publicUser = (u) => ({ id: u._id, name: u.name, email: u.email, role: u.role })
-<<<<<<< HEAD
-=======
-
-const sign = (id) => jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '7d' })
->>>>>>> 3bba7258cf81082e2faa8400d2c47513255c4d70
 
 const sign = (id, sid) => jwt.sign({ id, sid: String(sid) }, process.env.JWT_SECRET, { expiresIn: '7d' })
 
@@ -49,11 +44,7 @@ router.post('/login', async (req, res) => {
   if (user.isActive === false) {
     return res.status(403).json({ message: 'This account has been deactivated' })
   }
-<<<<<<< HEAD
   await sendToken(res, user)
-=======
-  sendToken(res, user)
->>>>>>> 3bba7258cf81082e2faa8400d2c47513255c4d70
 })
 
 router.post('/logout', async (req, res) => {
