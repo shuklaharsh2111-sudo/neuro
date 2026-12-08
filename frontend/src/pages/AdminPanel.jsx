@@ -1,12 +1,22 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate, useOutletContext } from 'react-router-dom'
+import axios from 'axios'
+import {
+  Pencil,
+  Power,
+  Search,
+  ShieldCheck,
+  Trash2,
+  UserPlus,
+  Users,
+} from 'lucide-react'
 import axios from 'axios'
 import { Search, UserPlus, Pencil, Power, Trash2, Users, ShieldCheck, BriefcaseBusiness, Activity } from 'lucide-react'
 import Sidebar from '../components/Sidebar'
 import StatCard from '../components/StatCard'
 import CompanyLogos from '../components/CompanyLogos'
 import UserModal from '../components/UserModal'
-import ConfirmLogoutModal from '../components/ConfirmLogoutModal'
 import '../styles/admin.css'
 
 const api = { withCredentials: true }
@@ -20,13 +30,14 @@ function getStoredUser() {
 }
 
 export default function AdminPanel() {
+  const navigate = useNavigate()
+  const { me } = useOutletContext()
   const [me, setMe] = useState(getStoredUser)
   const [users, setUsers] = useState([])
   const [stats, setStats] = useState(null)
   const [query, setQuery] = useState('')
   const [modal, setModal] = useState(null)
   const [confirmId, setConfirmId] = useState(null)
-  const [confirmingLogout, setConfirmingLogout] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [activeSection, setActiveSection] = useState('users')
@@ -35,8 +46,7 @@ export default function AdminPanel() {
 
   const load = useCallback(async () => {
     try {
-      const [meRes, usersRes, statsRes] = await Promise.all([
-        axios.get('/api/auth/me', api),
+      const [usersRes, statsRes] = await Promise.all([
         axios.get('/api/admin/users', api),
         axios.get('/api/admin/stats', api),
       ])
@@ -110,6 +120,7 @@ export default function AdminPanel() {
     }
   }
 
+  if (loading) return <div className="admin-loading">Loading users…</div>
   const logout = async () => {
     try {
       await axios.post('/api/auth/logout', {}, api)
@@ -138,6 +149,24 @@ export default function AdminPanel() {
   ]
 
   return (
+    <>
+      <div className="admin-window">
+        <header className="admin-header">
+          <div>
+            <h1>Users</h1>
+            <p className="content__date">Add people, manage roles and control who can sign in</p>
+          </div>
+        </header>
+
+        {error && <p className="form-error" role="alert">{error}</p>}
+
+        {cards && (
+          <section>
+            <h2 className="section-title">Overview</h2>
+            <div className="stats-grid">
+              {cards.map((c) => (
+                <StatCard key={c.label} {...c} />
+              ))}
     <div className="app-bg admin-page">
       <div className="admin-layout">
         <Sidebar
@@ -354,6 +383,6 @@ export default function AdminPanel() {
           onSaved={onSaved}
         />
       )}
-    </div>
+    </>
   )
 }

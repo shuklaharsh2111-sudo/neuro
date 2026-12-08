@@ -30,6 +30,13 @@ function App() {
       })
   }, [])
 
+  // Lightweight heartbeat so the admin's attendance view knows this user is still here.
+  useEffect(() => {
+    const ping = () => axios.get('/api/auth/me', { withCredentials: true }).catch(() => {})
+    const timer = setInterval(ping, 2 * 60 * 1000)
+    return () => clearInterval(timer)
+  }, [])
+
   if (!data) return <div className="loading">Loading dashboard…</div>
 
   const { user, stats } = data
