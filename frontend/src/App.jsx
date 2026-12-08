@@ -19,14 +19,12 @@ const fallback = { user: currentUser, stats: getTaskStats(tasks) }
 
 function App() {
   const [data, setData] = useState(null)
-  const [offline, setOffline] = useState(false)
 
   useEffect(() => {
     axios
       .get('/api/dashboard', { withCredentials: true })
       .then((res) => setData(res.data))
       .catch(() => {
-        setOffline(true)
         setData(fallback)
       })
   }, [])

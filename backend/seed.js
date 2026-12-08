@@ -13,13 +13,21 @@ const daysFromNow = (d) => {
 await connectDB()
 
 await Task.deleteMany({})
-await User.deleteMany({ email: { $in: ['demo@neuro.com', 'manager@neuro.com', 'admin@neuro.com'] } })
+await User.deleteMany({ email: { $in: ['demo@neuro.com', 'manager@neuro.com', 'admin@neuro.com', 'hr@neuro.com'] } })
 
 await User.create({
   name: 'Neuro Admin',
   email: 'admin@neuro.com',
   password: 'admin1234',
   role: 'admin',
+})
+
+await User.create({
+  name: 'Neha Kapoor',
+  email: 'hr@neuro.com',
+  password: 'hr123456',
+  role: 'hr',
+  employment: { department: 'HR', designation: 'HR Manager' },
 })
 
 const manager = await User.create({
@@ -58,5 +66,7 @@ await Task.insertMany(
 )
 
 console.log('Seeded. Demo login: demo@neuro.com / demo1234')
+console.log('Admin login: admin@neuro.com / admin1234')
+console.log('HR login:    hr@neuro.com / hr123456')
 console.log('Admin login: admin@neuro.com / admin1234  (change this password!)')
 await mongoose.disconnect()

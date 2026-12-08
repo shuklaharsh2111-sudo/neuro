@@ -1,8 +1,17 @@
 
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import axios from 'axios'
 import '../styles/usermodal.css'
-import { X, Upload, Plus, Trash2, UserRound, BriefcaseBusiness, Wallet, FileText, Laptop, ClipboardList } from 'lucide-react'
+import { ROLES, getId, roleLabel } from './admin/users/userHelpers'
+import { X, Plus, Trash2, UserRound, BriefcaseBusiness, Wallet, FileText, Laptop, ClipboardList } from 'lucide-react'
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+const toDateInput = (value) => {
+  if (!value) return ''
+  const str = String(value)
+  return /^\d{4}-\d{2}-\d{2}/.test(str) ? str.slice(0, 10) : ''
+}
 
 const departments = [
   'Strategy', 'Creative', 'Social Media', 'Performance Marketing',
@@ -250,90 +259,84 @@ function Section({ title, icon: Icon, children }) {
   )
 }
 
-export default function UserModal({ user, users = [], onClose, onSaved }) {
-  const [form, setForm] = useState(() => clone(emptyForm))
+// Builds the form state for a new user/employee (user = null) or an existing one.
+function buildForm(user) {
+  if (!user) return clone(emptyForm)
+
+  const merged = {
+    ...clone(emptyForm),
+    ...user,
+    personal: {
+      ...clone(emptyForm.personal),
+      ...(user.personal || {}),
+      dob: toDateInput(user.personal?.dob),
+      emergencyContact: {
+        ...clone(emptyForm.personal.emergencyContact),
+        ...(user.personal?.emergencyContact || {}),
+      },
+    },
+    responsibilities: {
+      ...clone(emptyForm.responsibilities),
+      ...(user.responsibilities || {}),
+    },
+    payroll: {
+      ...clone(emptyForm.payroll),
+      ...(user.payroll || {}),
+      salaryRevisionDate: toDateInput(user.payroll?.salaryRevisionDate),
+      nextAppraisalDate: toDateInput(user.payroll?.nextAppraisalDate),
+    },
+    statutory: {
+      ...clone(emptyForm.statutory),
+      ...(user.statutory || {}),
+    },
+    systemAccess: {
+      ...clone(emptyForm.systemAccess),
+      ...(user.systemAccess || {}),
+    },
+    documents: user.documents || [],
+    assets: (user.assets || []).map(asset => ({
+      ...asset,
+      issueDate: toDateInput(asset.issueDate),
+      returnDate: toDateInput(asset.returnDate),
+    })),
+    manager: getId(user.manager),
+    employment: {
+      ...clone(emptyForm.employment),
+      ...(user.employment || {}),
+      joiningDate: toDateInput(user.employment?.joiningDate),
+      probationEndDate: toDateInput(user.employment?.probationEndDate),
+      reportingManager: getId(user.employment?.reportingManager),
+      functionalManager: getId(user.employment?.functionalManager),
+    },
+    verification: {
+      ...clone(emptyForm.verification),
+      ...(user.verification || {}),
+      verificationDate: toDateInput(user.verification?.verificationDate),
+      verifiedBy: getId(user.verification?.verifiedBy),
+    },
+    hrNotes: {
+      ...clone(emptyForm.hrNotes),
+      ...(user.hrNotes || {}),
+      offerDate: toDateInput(user.hrNotes?.offerDate),
+      acceptanceDate: toDateInput(user.hrNotes?.acceptanceDate),
+      interviewer: getId(user.hrNotes?.interviewer),
+    },
+  }
+
+  return merged
+}
+
+export default function UserModal({ user, users = [], me = null, mode = 'hr', onClose, onSaved }) {
+  const [form, setForm] = useState(() => buildForm(user))
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
 
-  const isEdit = Boolean(user?.id)
-
-  useEffect(() => {
-    if (!user) {
-      setForm(clone(emptyForm))
-      return
-    }
-
-    const merged = {
-      ...clone(emptyForm),
-      ...user,
-      personal: {
-        ...clone(emptyForm.personal),
-        ...(user.personal || {}),
-        emergencyContact: {
-          ...clone(emptyForm.personal.emergencyContact),
-          ...(user.personal?.emergencyContact || {}),
-        },
-      },
-      employment: {
-        ...clone(emptyForm.employment),
-        ...(user.employment || {}),
-      },
-      responsibilities: {
-        ...clone(emptyForm.responsibilities),
-        ...(user.responsibilities || {}),
-      },
-      payroll: {
-        ...clone(emptyForm.payroll),
-        ...(user.payroll || {}),
-      },
-      statutory: {
-        ...clone(emptyForm.statutory),
-        ...(user.statutory || {}),
-      },
-      verification: {
-        ...clone(emptyForm.verification),
-        ...(user.verification || {}),
-      },
-      systemAccess: {
-        ...clone(emptyForm.systemAccess),
-        ...(user.systemAccess || {}),
-      },
-      hrNotes: {
-        ...clone(emptyForm.hrNotes),
-        ...(user.hrNotes || {}),
-      },
-      documents: user.documents || [],
-      assets: user.assets || [],
-      manager: user.manager?.id || user.manager || '',
-      employment: {
-        ...clone(emptyForm.employment),
-        ...(user.employment || {}),
-        reportingManager:
-          user.employment?.reportingManager?.id ||
-          user.employment?.reportingManager ||
-          '',
-        functionalManager:
-          user.employment?.functionalManager?.id ||
-          user.employment?.functionalManager ||
-          '',
-      },
-      verification: {
-        ...clone(emptyForm.verification),
-        ...(user.verification || {}),
-        verifiedBy: user.verification?.verifiedBy?.id ||
-          user.verification?.verifiedBy || '',
-      },
-      hrNotes: {
-        ...clone(emptyForm.hrNotes),
-        ...(user.hrNotes || {}),
-        interviewer: user.hrNotes?.interviewer?.id ||
-          user.hrNotes?.interviewer || '',
-      },
-    }
-
-    setForm(merged)
-  }, [user])
+  const isAdminMode = mode === 'admin'
+  const userId = getId(user)
+  const isEdit = Boolean(userId)
+  const isSelf = isEdit && userId === getId(me)
+  const apiBase = isAdminMode ? '/api/admin' : '/api/hr'
 
   const update = (section, field, value) => {
     setForm(prev => ({
@@ -409,7 +412,7 @@ export default function UserModal({ user, users = [], onClose, onSaved }) {
     setError('')
 
     try {
-      const response = await axios.post('/api/admin/upload', data, {
+      const response = await axios.post(`${apiBase}/upload`, data, {
         withCredentials: true,
       })
       return response.data
@@ -517,6 +520,11 @@ export default function UserModal({ user, users = [], onClose, onSaved }) {
       return
     }
 
+    if (!EMAIL_RE.test(form.email.trim())) {
+      setError('Enter a valid email address.')
+      return
+    }
+
     if (!isEdit && form.password.length < 6) {
       setError('Password must be at least 6 characters.')
       return
@@ -546,27 +554,34 @@ export default function UserModal({ user, users = [], onClose, onSaved }) {
       },
     }
 
-    if (isEdit && !payload.password) delete payload.password
+    delete payload.id
+    delete payload._id
+    delete payload.createdAt
+    delete payload.isActive
+
+    // HR sets a password only when onboarding; roles are managed by admins.
+    if (!isAdminMode) delete payload.role
+    if (isEdit) delete payload.password
 
     setSaving(true)
 
     try {
       const response = isEdit
-        ? await axios.patch(`/api/admin/users/${user.id}`, payload, { withCredentials: true })
-        : await axios.post('/api/admin/users', payload, { withCredentials: true })
+        ? await axios.patch(`${apiBase}/users/${userId}`, payload, { withCredentials: true })
+        : await axios.post(`${apiBase}/users`, payload, { withCredentials: true })
 
       onSaved?.(response.data)
       onClose?.()
     } catch (err) {
-      setError(err.response?.data?.message || 'Unable to save employee.')
+      setError(err.response?.data?.message || (isAdminMode ? 'Unable to save user.' : 'Unable to save employee.'))
     } finally {
       setSaving(false)
     }
   }
 
-  const employeeOptions = users.filter(item => item.id !== user?.id)
+  const employeeOptions = users.filter(item => getId(item) !== userId)
   const employeeNames = employeeOptions.map(item => ({
-    id: item.id,
+    id: getId(item),
     label: `${item.name}${item.employeeId ? ` (${item.employeeId})` : ''}`,
   }))
 
@@ -574,14 +589,25 @@ export default function UserModal({ user, users = [], onClose, onSaved }) {
     <option key={item.id} value={item.id}>{item.label}</option>
   ))
 
+  const eyebrow = isAdminMode ? 'NEURO · ADMINISTRATION' : 'NEURO · HUMAN RESOURCES'
+  const modalTitle = isAdminMode
+    ? (isEdit ? 'Edit User Profile' : 'Add User')
+    : (isEdit ? 'Edit Employee Profile' : 'Employee Onboarding')
+  const modalSubtitle = isAdminMode
+    ? 'Manage user account, role, employment details, documents and assets.'
+    : 'Manage employee information, employment, documents and assets.'
+  const submitLabel = isAdminMode
+    ? (isEdit ? 'Save Changes' : 'Add User')
+    : (isEdit ? 'Update Employee' : 'Create Employee')
+
   return (
     <div className="modal-overlay hr-modal-backdrop" onClick={onClose}>
       <div className="hr-modal" onClick={e => e.stopPropagation()}>
         <div className="hr-modal-header">
           <div>
-            <span className="hr-modal-eyebrow">NEURO · HUMAN RESOURCES</span>
-            <h2>{isEdit ? 'Edit Employee Profile' : 'Employee Onboarding'}</h2>
-            <p>Manage employee information, employment, documents and assets.</p>
+            <span className="hr-modal-eyebrow">{eyebrow}</span>
+            <h2>{modalTitle}</h2>
+            <p>{modalSubtitle}</p>
           </div>
           <button type="button" className="hr-close-btn" onClick={onClose}>
             <X size={20} />
@@ -593,14 +619,28 @@ export default function UserModal({ user, users = [], onClose, onSaved }) {
             <Input label="Full Name" value={form.name} required onChange={value => setForm(prev => ({ ...prev, name: value }))} />
             <Input label="Official Email" type="email" value={form.email} required onChange={value => setForm(prev => ({ ...prev, email: value }))} />
             <Input label="Employee ID" value={form.employeeId} onChange={value => setForm(prev => ({ ...prev, employeeId: value }))} placeholder="Auto-generated if empty" />
-            <Input label="Login Password" type="password" value={form.password} required={!isEdit} onChange={value => setForm(prev => ({ ...prev, password: value }))} placeholder={isEdit ? 'Leave blank to keep current password' : 'Minimum 6 characters'} />
+            {isAdminMode && (
+              <Field label="Role" required>
+                <select
+                  value={form.role || 'user'}
+                  onChange={e => setForm(prev => ({ ...prev, role: e.target.value }))}
+                  disabled={isSelf}
+                >
+                  {[...ROLES].reverse().map(r => (
+                    <option key={r} value={r}>{roleLabel(r)}</option>
+                  ))}
+                </select>
+              </Field>
+            )}
+            {!isEdit && (
+              <Input label="Login Password" type="password" value={form.password} required onChange={value => setForm(prev => ({ ...prev, password: value }))} placeholder="Minimum 6 characters" />
+            )}
             <Field label="Profile Photograph">
               <div className="hr-upload-control">
                 <input type="file" accept="image/png,image/jpeg,image/webp" onChange={e => handlePhotoUpload(e.target.files?.[0])} />
                 {form.avatar && <img src={form.avatar} alt="Employee" className="hr-avatar-preview" />}
               </div>
             </Field>
-            <Select label="Login Role" value={form.role} options={['user', 'admin']} onChange={value => setForm(prev => ({ ...prev, role: value }))} />
             <Input label="Date of Birth" type="date" value={form.personal.dob} onChange={value => updatePersonal('dob', value)} />
             <Select label="Gender" value={form.personal.gender} options={['Female', 'Male', 'Other']} onChange={value => updatePersonal('gender', value)} />
             <Input label="Personal Mobile" value={form.personal.personalMobile} onChange={value => updatePersonal('personalMobile', value)} />
@@ -613,10 +653,10 @@ export default function UserModal({ user, users = [], onClose, onSaved }) {
           </Section>
 
           <Section title="02 · Employment Details" icon={BriefcaseBusiness}>
-            <Select label="Employment Type" required value={form.employment.type} options={['Full-time', 'Internship']} onChange={value => updateEmployment('type', value)} />
-            <Select label="Department" required value={form.employment.department} options={departments} onChange={value => updateEmployment('department', value)} />
-            <Input label="Designation" required value={form.employment.designation} onChange={value => updateEmployment('designation', value)} />
-            <Input label="Joining Date" required type="date" value={form.employment.joiningDate} onChange={handleJoiningDate} />
+            <Select label="Employment Type" required={!isAdminMode} value={form.employment.type} options={['Full-time', 'Internship']} onChange={value => updateEmployment('type', value)} />
+            <Select label="Department" required={!isAdminMode} value={form.employment.department} options={departments} onChange={value => updateEmployment('department', value)} />
+            <Input label="Designation" required={!isAdminMode} value={form.employment.designation} onChange={value => updateEmployment('designation', value)} />
+            <Input label="Joining Date" required={!isAdminMode} type="date" value={form.employment.joiningDate} onChange={handleJoiningDate} />
             <Select label="Employment Status" value={form.employment.status} options={['Probation', 'Confirmed', 'Notice Period', 'Resigned', 'Terminated', 'Absconded']} onChange={value => updateEmployment('status', value)} />
             <Input label="Probation Duration (Months)" type="number" value={form.employment.probationMonths} onChange={handleProbationMonths} />
             <Input label="Probation End Date" type="date" value={form.employment.probationEndDate} onChange={value => updateEmployment('probationEndDate', value)} />
@@ -753,7 +793,7 @@ export default function UserModal({ user, users = [], onClose, onSaved }) {
             <div>
               <button type="button" className="hr-cancel-btn" onClick={onClose}>Cancel</button>
               <button type="submit" className="hr-save-btn" disabled={saving || uploading}>
-                {saving ? 'Saving...' : isEdit ? 'Update Employee' : 'Create Employee'}
+                {saving ? 'Saving...' : submitLabel}
               </button>
             </div>
           </div>

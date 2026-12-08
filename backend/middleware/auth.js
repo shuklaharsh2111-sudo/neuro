@@ -66,9 +66,21 @@ export async function protectOrDemo(req, res, next) {
 }
 
 // Must run after `protect`. Real login only - never the demo fallback.
+export const requireRole = (...roles) => (req, res, next) => {
+  if (!roles.includes(req.user?.role)) {
+    return res.status(403).json({ message: 'You do not have access to this area' })
+  }
+  next()
+}
+
 export function adminOnly(req, res, next) {
   if (req.user?.role !== 'admin') {
     return res.status(403).json({ message: 'Admin access required' })
   }
   next()
 }
+
+// The HR panel is for HR staff. Admins may open it too (they can already
+// manage every account); change this one list to make it HR-only.
+export const HR_PANEL_ROLES = ['hr', 'admin']
+export const hrAccess = requireRole(...HR_PANEL_ROLES)

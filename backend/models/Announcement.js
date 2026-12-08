@@ -14,7 +14,7 @@ const announcementSchema = new mongoose.Schema(
     description: { type: String, required: true, trim: true, maxlength: 5000 },
     priority: { type: String, enum: ['normal', 'important', 'urgent'], default: 'normal' },
     audienceType: { type: String, enum: ['everyone', 'roles', 'users'], default: 'everyone' },
-    audienceRoles: [{ type: String, enum: ['user', 'admin'] }],
+    audienceRoles: [{ type: String, enum: ['user', 'hr', 'admin'] }],
     audienceUsers: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
     publishAt: { type: Date, default: Date.now },
     expiresAt: { type: Date, default: null },

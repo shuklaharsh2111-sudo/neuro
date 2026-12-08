@@ -10,7 +10,7 @@ import { protect, adminOnly } from '../middleware/auth.js'
 const router = Router()
 router.use(protect)
 
-const ROLES = ['user', 'admin']
+const ROLES = ['user', 'hr', 'admin']
 const PRIORITIES = ['normal', 'important', 'urgent']
 const STATUSES = ['draft', 'published', 'archived']
 const AUDIENCES = ['everyone', 'roles', 'users']

@@ -132,7 +132,7 @@ const userSchema = new mongoose.Schema(
     },
 
     manager: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
-    role: { type: String, enum: ['user', 'admin'], default: 'user' },
+    role: { type: String, enum: ['user', 'hr', 'admin'], default: 'user' },
     isActive: { type: Boolean, default: true },
   },
   { timestamps: true }

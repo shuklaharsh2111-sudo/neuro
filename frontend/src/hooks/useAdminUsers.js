@@ -144,6 +144,7 @@ export default function useAdminUsers() {
 
   const counts = {
     admin: searched.filter(u => u.role === 'admin').length,
+    hr: searched.filter(u => u.role === 'hr').length,
     user: searched.filter(u => u.role === 'user').length,
     INACTIVE: searched.filter(u => !u.isActive).length
   }

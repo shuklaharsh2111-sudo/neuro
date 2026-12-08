@@ -2,14 +2,16 @@ import { Fragment, useEffect, useMemo, useState } from 'react'
 import axios from 'axios'
 import { ChevronDown, ChevronLeft, ChevronRight, RefreshCw, Search } from 'lucide-react'
 import '../styles/admin.css'
+import { roleLabel } from '../utils/roles'
+
+const roleName = roleLabel
 
 const api = { withCredentials: true }
 const REFRESH_MS = 30000
-const ROLES = ['user', 'admin']
+const ROLES = ['user', 'hr', 'admin']
 
 /* ------------------------------ helpers ------------------------------ */
 
-const roleName = (r) => (r ? r.charAt(0).toUpperCase() + r.slice(1) : '—')
 const errMsg = (err) => err.response?.data?.message || 'Something went wrong. Is the server running?'
 
 // Browser-local calendar days, used only for the date pickers.

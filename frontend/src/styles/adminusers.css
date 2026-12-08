@@ -156,6 +156,7 @@
   border-radius: 999px;
 }
 .au-role.admin { color: #4338ca; background: #eef2ff; }
+.au-role.hr { color: #0f766e; background: #e6f6f4; }
 .au-employee-id { display: block; margin-top: 3px; font-size: 11px; color: #9ca3af; }
 
 /* card layout: header, details, team, then the action row pinned to the bottom */

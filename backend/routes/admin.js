@@ -1,6 +1,5 @@
 
 import { Router } from 'express'
-import mongoose from 'mongoose'
 import User from '../models/User.js'
 import Task from '../models/Task.js'
 import Session from '../models/Session.js'
@@ -10,70 +9,24 @@ import presenceRoutes from './adminPresence.js'
 import { protect, adminOnly } from '../middleware/auth.js'
 import upload from '../middleware/upload.js'
 import uploadToCloudinary from '../utils/uploadToCloudinary.js'
+import {
+  EMAIL_RE,
+  PROFILE_SECTIONS,
+  escapeRegex,
+  generateEmployeeId,
+  populateUser,
+  populatedUsers,
+  serialize,
+  validId,
+} from '../utils/employees.js'
 
 const router = Router()
 
 router.use(protect, adminOnly)
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const ROLES = ['user', 'admin']
-const validId = (id) => mongoose.isValidObjectId(id)
-
-const escapeRegex = (value) =>
-  value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
-const generateEmployeeId = async () => {
-  const year = new Date().getFullYear()
-  const prefix = `NEU-${year}-`
-
-  const lastEmployee = await User.findOne({
-    employeeId: { $regex: `^${prefix}` },
-  }).sort({ employeeId: -1 })
-
-  const lastNumber = lastEmployee?.employeeId
-    ? Number(lastEmployee.employeeId.split('-').pop())
-    : 0
-
-  return `${prefix}${String(lastNumber + 1).padStart(4, '0')}`
-}
-
-const serialize = (u) => ({
-  id: u._id,
-  name: u.name,
-  email: u.email,
-  role: u.role,
-  avatar: u.avatar || '',
-  employeeId: u.employeeId || '',
-  isActive: u.isActive !== false,
-  manager: u.manager
-    ? {
-        id: u.manager._id ?? u.manager,
-        name: u.manager.name || '',
-      }
-    : null,
-  personal: u.personal || {},
-  employment: u.employment || {},
-  responsibilities: u.responsibilities || {},
-  payroll: u.payroll || {},
-  statutory: u.statutory || {},
-  documents: u.documents || [],
-  verification: u.verification || {},
-  assets: u.assets || [],
-  systemAccess: u.systemAccess || {},
-  hrNotes: u.hrNotes || {},
-  createdAt: u.createdAt,
-})
-
-const populateUser = async (user) => {
-  await user.populate([
-    { path: 'manager', select: 'name employeeId' },
-    { path: 'employment.reportingManager', select: 'name employeeId' },
-    { path: 'employment.functionalManager', select: 'name employeeId' },
-    { path: 'verification.verifiedBy', select: 'name employeeId' },
-    { path: 'hrNotes.interviewer', select: 'name employeeId' },
-  ])
-  return user
-}
+// Admins manage accounts and access. Employee records (payroll, documents,
+// onboarding...) live in the separate HR panel: see routes/hr.js.
+const ROLES = ['user', 'hr', 'admin']
 
 // Overview numbers for the admin dashboard.
 router.get('/stats', async (req, res, next) => {
@@ -113,11 +66,7 @@ router.get('/users', async (req, res, next) => {
         }
       : {}
 
-    const users = await User.find(filter)
-      .populate('manager', 'name employeeId')
-      .populate('employment.reportingManager', 'name employeeId')
-      .populate('employment.functionalManager', 'name employeeId')
-      .sort({ createdAt: -1 })
+    const users = await populatedUsers(filter)
 
     res.json(users.map(serialize))
   } catch (error) {
@@ -155,7 +104,7 @@ router.post('/users', async (req, res, next) => {
 
     if (!ROLES.includes(role)) {
       return res.status(400).json({
-        message: 'Role must be user or admin',
+        message: 'Role must be user, hr or admin',
       })
     }
 
@@ -173,21 +122,29 @@ router.post('/users', async (req, res, next) => {
       })
     }
 
-    const employeeId = hrData.employeeId || await generateEmployeeId()
+    const employeeId = String(hrData.employeeId || '').trim() || await generateEmployeeId()
 
-    const user = await User.create({
+    const doc = {
       name: name.trim(),
       email: normalizedEmail,
       password,
       role,
       manager: manager || null,
-      ...hrData,
       employeeId,
-    })
+    }
+    if (hrData.avatar !== undefined) doc.avatar = hrData.avatar
+    for (const key of PROFILE_SECTIONS) {
+      if (hrData[key] !== undefined) doc[key] = hrData[key]
+    }
+
+    const user = await User.create(doc)
 
     await populateUser(user)
     res.status(201).json(serialize(user))
   } catch (error) {
+    if (error?.code === 11000) {
+      return res.status(409).json({ message: 'That employee ID or email is already in use' })
+    }
     next(error)
   }
 })
@@ -261,7 +218,7 @@ router.patch('/users/:id', async (req, res, next) => {
     if (role !== undefined) {
       if (!ROLES.includes(role)) {
         return res.status(400).json({
-          message: 'Role must be user or admin',
+          message: 'Role must be user, hr or admin',
         })
       }
 
@@ -310,7 +267,10 @@ router.patch('/users/:id', async (req, res, next) => {
       user.password = password
     }
 
-    if (employeeId !== undefined) user.employeeId = employeeId
+    if (employeeId !== undefined) {
+      const trimmedId = String(employeeId || '').trim()
+      user.employeeId = trimmedId || user.employeeId || null
+    }
 
     if (avatar !== undefined) user.avatar = avatar
 
@@ -327,9 +287,9 @@ router.patch('/users/:id', async (req, res, next) => {
       hrNotes,
     }
 
-    for (const [key, value] of Object.entries(sections)) {
-      if (value !== undefined) {
-        user.set(key, value)
+    for (const key of PROFILE_SECTIONS) {
+      if (sections[key] !== undefined) {
+        user.set(key, sections[key])
       }
     }
 
@@ -338,6 +298,9 @@ router.patch('/users/:id', async (req, res, next) => {
 
     res.json(serialize(user))
   } catch (error) {
+    if (error?.code === 11000) {
+      return res.status(409).json({ message: 'That employee ID or email is already in use' })
+    }
     next(error)
   }
 })
@@ -358,7 +321,7 @@ router.post('/upload', upload.single('file'), async (req, res, next) => {
   }
 })
 
-// Delete user and assigned tasks.
+// Delete user and everything tied to them.
 router.delete('/users/:id', async (req, res, next) => {
   try {
     const { id } = req.params
@@ -381,6 +344,7 @@ router.delete('/users/:id', async (req, res, next) => {
 
     await Promise.all([
       Task.deleteMany({ assignedTo: id }),
+      Session.deleteMany({ user: id }),
       User.updateMany({ manager: id }, { $set: { manager: null } }),
       User.updateMany(
         { 'employment.reportingManager': id },
@@ -404,12 +368,6 @@ router.delete('/users/:id', async (req, res, next) => {
   } catch (error) {
     next(error)
   }
-  await Promise.all([
-    Task.deleteMany({ assignedTo: id }),
-    Session.deleteMany({ user: id }),
-    User.updateMany({ manager: id }, { $set: { manager: null } }),
-  ])
-  res.json({ message: 'User deleted' })
 })
 
 // Login-based attendance (today / history / monthly)

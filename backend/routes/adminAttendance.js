@@ -15,7 +15,7 @@ import {
 // Mounted under /api/admin/attendance (after protect + adminOnly).
 const router = Router()
 
-const ROLES = ['user', 'admin']
+const ROLES = ['user', 'hr', 'admin']
 const ONLINE_WINDOW_MS = 5 * 60 * 1000 // no activity for 5 min => not online
 
 // Open sessions that stopped pinging are treated as ended at their last activity.
