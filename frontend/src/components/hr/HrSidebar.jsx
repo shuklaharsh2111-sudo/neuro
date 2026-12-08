@@ -2,7 +2,7 @@ import { LayoutDashboard, Users } from 'lucide-react'
 import PanelSidebar from '../PanelSidebar'
 
 const NAV = [
-  { to: '/hr', label: 'Overview', icon: LayoutDashboard, end: true },
+  { to: '/hr', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/hr/employees', label: 'Employees', icon: Users }
 ]
 

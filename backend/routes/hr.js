@@ -1,8 +1,10 @@
 import { Router } from 'express'
 import User from '../models/User.js'
+import Session from '../models/Session.js'
 import { protect, hrAccess } from '../middleware/auth.js'
 import upload from '../middleware/upload.js'
 import uploadToCloudinary from '../utils/uploadToCloudinary.js'
+import { lateAfter, localParts, windowFor } from '../utils/attendanceTime.js'
 import {
   EMAIL_RE,
   PROFILE_SECTIONS,
@@ -29,6 +31,16 @@ const isAdmin = (req) => req.user.role === 'admin'
 
 const isDuplicateKey = (error) => error?.code === 11000
 
+const ONLINE_WINDOW_MS = 5 * 60 * 1000 // no activity for 5 min => not online
+const DAY_MS = 24 * 60 * 60 * 1000
+const ACTIVE_EMPLOYEES = { isActive: { $ne: false } }
+
+// Shift a YYYY-MM-DD key by whole days (calendar math, no timezone drift).
+const shiftDay = (dayKey, offset) => {
+  const [y, m, d] = dayKey.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d) + offset * DAY_MS).toISOString().slice(0, 10)
+}
+
 async function checkManager(manager, selfId = null) {
   if (!manager) return null
   if (!validId(manager) || !(await User.exists({ _id: manager }))) {
@@ -39,6 +51,114 @@ async function checkManager(manager, selfId = null) {
   }
   return null
 }
+
+// Headcount and today's attendance for the HR dashboard.
+router.get('/dashboard', async (req, res, next) => {
+  try {
+    const now = new Date()
+    const nowMs = now.getTime()
+    const today = localParts(now).dayKey
+    const late = lateAfter()
+    const trendDays = Array.from({ length: 7 }, (_, i) => shiftDay(today, i - 6))
+    const joinedSince = new Date(nowMs - 30 * DAY_MS)
+
+    const [users, sessions] = await Promise.all([
+      User.find(ACTIVE_EMPLOYEES)
+        .select('name role avatar createdAt employment.joiningDate')
+        .sort({ name: 1 }),
+      Session.find({ loginAt: windowFor(trendDays[0], today) }).sort({ loginAt: 1 }),
+    ])
+
+    const byUser = new Map()
+    for (const session of sessions) {
+      const key = String(session.user)
+      if (!byUser.has(key)) byUser.set(key, [])
+      byUser.get(key).push(session)
+    }
+
+    const trendCounts = new Map(trendDays.map((day) => [day, new Set()]))
+    const roleCounts = {}
+    const presentToday = []
+    const absentToday = []
+    const newJoiners = []
+    let onlineNow = 0
+    let lateToday = 0
+
+    for (const user of users) {
+      roleCounts[user.role] = (roleCounts[user.role] || 0) + 1
+
+      const list = byUser.get(String(user._id)) || []
+      let firstLogin = null
+      let online = false
+      let loggedInToday = false
+
+      for (const session of list) {
+        const dayKey = localParts(session.loginAt).dayKey
+        if (trendCounts.has(dayKey)) trendCounts.get(dayKey).add(String(user._id))
+        if (dayKey !== today) continue
+
+        loggedInToday = true
+        if (!firstLogin || session.loginAt < firstLogin) firstLogin = session.loginAt
+
+        const active =
+          !session.logoutAt &&
+          nowMs - new Date(session.lastSeenAt).getTime() <= ONLINE_WINDOW_MS
+        if (active) online = true
+      }
+
+      const person = {
+        id: user._id,
+        name: user.name,
+        role: user.role,
+        profileImage: user.avatar || '',
+      }
+
+      if (loggedInToday) {
+        const isLate = firstLogin && localParts(firstLogin).minutes > late.minutes
+        if (online) onlineNow += 1
+        if (isLate) lateToday += 1
+        presentToday.push({ ...person, firstLogin, online, late: Boolean(isLate) })
+      } else {
+        absentToday.push(person)
+      }
+
+      // Joining date is the real one when HR has filled it in; otherwise the
+      // day the account was created is the best signal we have.
+      const joinedAt = user.employment?.joiningDate || user.createdAt
+      if (joinedAt && joinedAt >= joinedSince && joinedAt <= now) {
+        newJoiners.push({ ...person, joinedAt })
+      }
+    }
+
+    presentToday.sort((a, b) => new Date(a.firstLogin) - new Date(b.firstLogin))
+    newJoiners.sort((a, b) => new Date(b.joinedAt) - new Date(a.joinedAt))
+
+    const totalEmployees = users.length
+    const presentCount = presentToday.length
+
+    res.json({
+      summary: {
+        totalEmployees,
+        newThisMonth: newJoiners.length,
+        presentToday: presentCount,
+        absentToday: absentToday.length,
+        onlineNow,
+        lateToday,
+        attendanceRate: totalEmployees
+          ? Math.round((presentCount / totalEmployees) * 100)
+          : 0,
+      },
+      trend: trendDays.map((date) => ({ date, present: trendCounts.get(date).size })),
+      roleCounts,
+      presentToday,
+      absentToday,
+      newJoiners,
+      lateAfter: late.label,
+    })
+  } catch (error) {
+    next(error)
+  }
+})
 
 // Everyone's employee record (admins included, read-only for non-admins).
 router.get('/users', async (req, res, next) => {
