@@ -237,7 +237,7 @@ function CurrentDay() {
         items={[
           ['Present', dash(counts.present), null, 'Logged in at least once today'],
           ['Online', dash(counts.online), 'good', 'Active in the last 5 min'],
-          [`Late after ${data?.lateAfter || '10:30'}`, dash(counts.late), counts.late ? 'warn' : null, 'First login after cut-off'],
+          [`Late after ${data?.lateAfter || '10:15'}`, dash(counts.late), counts.late ? 'warn' : null, 'First login after cut-off'],
           ['Not in yet', dash(counts.absent), counts.absent ? 'bad' : null, counts.absent ? 'No login today' : 'Everyone is in'],
         ]}
       />

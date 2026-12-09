@@ -45,7 +45,7 @@ export function localParts(date) {
 }
 
 export function lateAfter() {
-  const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(process.env.LATE_AFTER || '10:30')
+  const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(process.env.LATE_AFTER || '10:15')
   const [h, min] = m ? [Number(m[1]), Number(m[2])] : [10, 30]
   return { label: `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`, minutes: h * 60 + min }
 }
