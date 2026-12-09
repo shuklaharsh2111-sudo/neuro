@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
+import { useNavigate, useLocation } from 'react-router-dom'
 import axios from 'axios'
 import Sidebar from './components/Sidebar'
 import StatCard from './components/StatCard'
 import CompanyLogos from './components/CompanyLogos'
 import AnnouncementFeed from './components/AnnouncementFeed'
-import { currentUser, tasks, companies, getTaskStats } from './data/dashboardData'
+import { companies } from './data/dashboardData'
 import './App.css'
 
 function getGreeting() {
@@ -14,28 +15,45 @@ function getGreeting() {
   return 'Good Evening'
 }
 
-// Used only when the backend is not reachable.
-const fallback = { user: currentUser, stats: getTaskStats(tasks) }
-
 function App() {
+  const navigate = useNavigate()
+  const location = useLocation()
   const [data, setData] = useState(null)
+  const [error, setError] = useState('')
 
+  // Gate the dashboard behind login: no valid session -> go to the login page.
   useEffect(() => {
+    let cancelled = false
     axios
       .get('/api/dashboard', { withCredentials: true })
-      .then((res) => setData(res.data))
-      .catch(() => {
-        setData(fallback)
+      .then((res) => {
+        if (!cancelled) setData(res.data)
       })
-  }, [])
+      .catch((err) => {
+        if (cancelled) return
+        if (err.response?.status === 401) {
+          navigate('/login', { replace: true, state: { from: location.pathname } })
+        } else {
+          setError('Could not reach the server. Is the backend running?')
+        }
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [navigate, location.pathname])
 
   // Lightweight heartbeat so the admin's attendance view knows this user is still here.
   useEffect(() => {
-    const ping = () => axios.get('/api/auth/me', { withCredentials: true }).catch(() => {})
+    const ping = () =>
+      axios.get('/api/auth/me', { withCredentials: true }).catch((err) => {
+        // Session expired or was revoked while the page was open.
+        if (err.response?.status === 401) navigate('/login', { replace: true })
+      })
     const timer = setInterval(ping, 2 * 60 * 1000)
     return () => clearInterval(timer)
-  }, [])
+  }, [navigate])
 
+  if (error) return <div className="loading">{error}</div>
   if (!data) return <div className="loading">Loading dashboard…</div>
 
   const { user, stats } = data
