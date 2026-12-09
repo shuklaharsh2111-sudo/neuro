@@ -23,7 +23,7 @@ export default function HrOverview({ users }) {
       icon: BriefcaseBusiness
     },
     {
-      label: 'New Joiners',
+      label: 'New Workforce',
       value: newJoiners,
       hint: 'In the last 30 days',
       icon: UserPlus

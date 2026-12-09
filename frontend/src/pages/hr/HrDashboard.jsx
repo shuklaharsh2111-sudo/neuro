@@ -145,12 +145,12 @@ export default function HrDashboard() {
         </div>
 
         <div className="kpi-card">
-          <span className="kpi-label">Absent today</span>
+          <span className="kpi-label">Workforce absent</span>
           <strong className="kpi-value">{val(s?.absentToday)}</strong>
         </div>
 
         <div className="kpi-card">
-          <span className="kpi-label">Online now</span>
+          <span className="kpi-label">Workforce Logged In</span>
           <strong className="kpi-value">{val(s?.onlineNow)}</strong>
         </div>
 
@@ -329,7 +329,7 @@ export default function HrDashboard() {
 
         <div className="glass-panel ad-panel">
           <div className="ad-attn-head">
-            <h2>New joiners</h2>
+            <h2>New Workforce</h2>
             <span className={`ad-count ${joiners.length ? '' : 'zero'}`}>
               {data ? joiners.length : '–'}
             </span>
