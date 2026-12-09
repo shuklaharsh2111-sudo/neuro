@@ -4,6 +4,9 @@ import axios from 'axios'
 import { Lock, Mail } from 'lucide-react'
 import { homeFor } from '../utils/roles'
 import '../styles/admin.css'
+import '../styles/dark.generated.css'
+import ThemeToggle from '../components/ThemeToggle'
+import '../styles/theme.css'
 
 export default function Login() {
   const navigate = useNavigate()
@@ -53,6 +56,7 @@ export default function Login() {
 
   return (
     <div className="app-bg auth-page">
+      <ThemeToggle />
       <form className="auth-card" onSubmit={handleSubmit}>
         <div className="auth-card__brand">
           <div className="sidebar__brand-icon">N</div>

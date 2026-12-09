@@ -4,6 +4,8 @@ import Session from '../models/Session.js'
 import { protect, hrAccess } from '../middleware/auth.js'
 import upload from '../middleware/upload.js'
 import uploadToCloudinary from '../utils/uploadToCloudinary.js'
+import recruitmentRoutes from './recruitment.js'
+import roleSkillRoutes from './roleSkills.js'
 import { lateAfter, localParts, monthDays, weekday, windowFor } from '../utils/attendanceTime.js'
 import {
   EMAIL_RE,
@@ -26,6 +28,10 @@ import {
 const router = Router()
 
 router.use(protect, hrAccess)
+
+// Recruitment: candidates read from resumes (Python reader) and the base skills they are scored against.
+router.use('/recruitment', recruitmentRoutes)
+router.use('/role-skills', roleSkillRoutes)
 
 const isAdmin = (req) => req.user.role === 'admin'
 
