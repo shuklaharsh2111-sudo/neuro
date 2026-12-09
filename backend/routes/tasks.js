@@ -135,6 +135,17 @@ async function readFields(body = {}) {
   return f
 }
 
+const idOf = (v) => String(v?._id ?? v)
+
+// Name + picture for the avatars on a task card (only when the user was populated).
+const personOf = (u) =>
+  u && typeof u === 'object' && u.name !== undefined
+    ? { id: idOf(u), name: u.name, avatar: u.avatar || '' }
+    : null
+
+const PEOPLE_FIELDS = 'name avatar'
+const withPeople = (query) => query.populate('assignedTo members', PEOPLE_FIELDS)
+
 const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '')
 
 export const serializeTask = (t) => ({
@@ -146,9 +157,14 @@ export const serializeTask = (t) => ({
   dueTime: t.dueTime || '',
   reminder: t.reminder || { preset: 'none' },
   company: t.company ? String(t.company) : '',
-  assignedTo: String(t.assignedTo),
-  createdBy: t.createdBy ? String(t.createdBy) : '',
-  members: (t.members || []).map(String),
+  assignedTo: idOf(t.assignedTo),
+  createdBy: t.createdBy ? idOf(t.createdBy) : '',
+  members: (t.members || []).map(idOf),
+  // Owner first, then everyone added to the task (no duplicates).
+  people: [t.assignedTo, ...(t.members || [])]
+    .map(personOf)
+    .filter(Boolean)
+    .filter((p, i, all) => all.findIndex((x) => x.id === p.id) === i),
   references: { files: t.references?.files || [], links: t.references?.links || [] },
   deliverables: t.deliverables || [],
   competitors: t.competitors || [],
@@ -170,13 +186,13 @@ router.get('/', async (req, res) => {
     if (!validId(req.query.company)) throw bad('Invalid brand')
     filter.company = req.query.company
   }
-  const tasks = await Task.find(filter).sort({ dueDate: 1, createdAt: -1 }).lean()
+  const tasks = await withPeople(Task.find(filter).sort({ dueDate: 1, createdAt: -1 })).lean()
   res.json(tasks.map(serializeTask))
 })
 
 router.get('/:id', async (req, res) => {
   if (!validId(req.params.id)) return res.status(404).json({ message: 'Task not found' })
-  const task = await Task.findOne({ _id: req.params.id, ...visibleTo(req.user) }).lean()
+  const task = await withPeople(Task.findOne({ _id: req.params.id, ...visibleTo(req.user) })).lean()
   if (!task) return res.status(404).json({ message: 'Task not found' })
   res.json(serializeTask(task))
 })
@@ -192,6 +208,7 @@ router.post('/', async (req, res) => {
     assignedTo: req.user._id,
     createdBy: req.user._id,
   })
+  await task.populate('assignedTo members', PEOPLE_FIELDS)
   res.status(201).json(serializeTask(task))
 })
 
@@ -202,6 +219,7 @@ router.patch('/:id', async (req, res) => {
 
   task.set(await readFields(req.body))
   await task.save()
+  await task.populate('assignedTo members', PEOPLE_FIELDS)
   res.json(serializeTask(task))
 })
 

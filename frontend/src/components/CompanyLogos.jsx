@@ -2,7 +2,15 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CirclePlus, Loader, CircleCheck, BadgeCheck, TriangleAlert } from 'lucide-react'
 import StatCard from './StatCard'
 import NewTaskModal from './NewTaskModal'
+import TaskCards from './TaskCards'
 import { getTaskStats, getCompanyOverdueTasks } from '../data/dashboardData'
+
+const STATUS_COLUMNS = [
+  { status: 'new', stat: 'new', label: 'New', icon: CirclePlus },
+  { status: 'in_progress', stat: 'inProgress', label: 'Work in Progress', icon: Loader },
+  { status: 'completed', stat: 'completed', label: 'Completed', icon: CircleCheck },
+  { status: 'approved', stat: 'approved', label: 'Approved', icon: BadgeCheck },
+]
 
 const OVERDUE_DELAY_MS = 450
 const BOXES_DELAY_MS = 900
@@ -40,7 +48,8 @@ export default function CompanyLogos({ user, companies = [], tasks = [], onTaskS
   const timersRef = useRef([])
 
   const selected = companies.find((c) => c.id === selectedId)
-  const stats = selected ? getTaskStats(tasks.filter((t) => t.company === selected.id)) : null
+  const companyTasks = selected ? tasks.filter((t) => t.company === selected.id) : []
+  const stats = selected ? getTaskStats(companyTasks) : null
   const overdueTasks = selected ? getCompanyOverdueTasks(tasks, selected.id) : []
 
   // Place the toast under the chosen logo and point its arrow at it.
@@ -169,16 +178,18 @@ export default function CompanyLogos({ user, companies = [], tasks = [], onTaskS
             {showBoxes && (
               <div className="company-toast__boxes">
                 <div className="stats-grid">
-                  <StatCard
-                    label="New"
-                    value={stats.new}
-                    icon={CirclePlus}
-                    onAction={() => setShowNewTask(true)}
-                    actionLabel="Add new task"
-                  />
-                  <StatCard label="Work in Progress" value={stats.inProgress} icon={Loader} />
-                  <StatCard label="Completed" value={stats.completed} icon={CircleCheck} />
-                  <StatCard label="Approved" value={stats.approved} icon={BadgeCheck} />
+                  {STATUS_COLUMNS.map((col) => (
+                    <div key={col.status} className="status-col">
+                      <StatCard
+                        label={col.label}
+                        value={stats[col.stat]}
+                        icon={col.icon}
+                        onAction={col.status === 'new' ? () => setShowNewTask(true) : undefined}
+                        actionLabel={col.status === 'new' ? 'Add new task' : undefined}
+                      />
+                      <TaskCards tasks={companyTasks.filter((t) => t.status === col.status)} />
+                    </div>
+                  ))}
                 </div>
               </div>
             )}

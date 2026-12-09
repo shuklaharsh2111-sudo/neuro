@@ -1,0 +1,125 @@
+import { CalendarDays, ListChecks, MessageSquare, Paperclip } from 'lucide-react'
+
+const MAX_AVATARS = 3
+
+const initialsOf = (name = '') =>
+  name
+    .trim()
+    .split(/\s+/)
+    .map((n) => n[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase()
+
+const formatDue = (iso) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  })
+
+const sum = (list, pick) => list.reduce((total, item) => total + pick(item), 0)
+
+// Counts shown as small icons on the card.
+function taskCounts(task) {
+  const subs = task.submissions || []
+  const attachments =
+    (task.references?.files?.length || 0) +
+    (task.references?.links?.length || 0) +
+    sum(subs, (s) => (s.files?.length || 0) + (s.links?.length || 0))
+
+  const comments =
+    (task.comments?.length || 0) +
+    sum(subs, (s) => sum(Object.values(s.comments || {}), (arr) => arr.length))
+
+  const checklist = (task.deliverables || []).filter((d) => d.trim()).length
+
+  return { attachments, comments, checklist }
+}
+
+function Avatar({ person }) {
+  return person.avatar ? (
+    <img className="task-card__avatar" src={person.avatar} alt={person.name} title={person.name} />
+  ) : (
+    <span className="task-card__avatar task-card__avatar--initials" title={person.name}>
+      {initialsOf(person.name)}
+    </span>
+  )
+}
+
+function TaskCard({ task, overdue }) {
+  const { attachments, comments, checklist } = taskCounts(task)
+  const people = task.people || []
+  const extra = people.length - MAX_AVATARS
+
+  return (
+    <li className={`task-card${overdue ? ' task-card--overdue' : ''}`}>
+      <p className="task-card__title" title={task.title}>
+        {task.title}
+      </p>
+
+      <div className="task-card__meta">
+        {task.dueDate && (
+          <span className="task-card__due" title={overdue ? 'Overdue' : 'Due date'}>
+            <CalendarDays size={12} />
+            {formatDue(task.dueDate)}
+          </span>
+        )}
+
+        {attachments > 0 && (
+          <span className="task-card__icon" title={`${attachments} attachment${attachments === 1 ? '' : 's'}`}>
+            <Paperclip size={12} />
+            {attachments}
+          </span>
+        )}
+        {comments > 0 && (
+          <span className="task-card__icon" title={`${comments} comment${comments === 1 ? '' : 's'}`}>
+            <MessageSquare size={12} />
+            {comments}
+          </span>
+        )}
+        {checklist > 0 && (
+          <span className="task-card__icon" title={`${checklist} deliverable${checklist === 1 ? '' : 's'}`}>
+            <ListChecks size={13} />
+            {checklist}
+          </span>
+        )}
+
+        {people.length > 0 && (
+          <span className="task-card__people">
+            {people.slice(0, MAX_AVATARS).map((p) => (
+              <Avatar key={p.id} person={p} />
+            ))}
+            {extra > 0 && (
+              <span
+                className="task-card__avatar task-card__avatar--more"
+                title={people
+                  .slice(MAX_AVATARS)
+                  .map((p) => p.name)
+                  .join(', ')}
+              >
+                +{extra}
+              </span>
+            )}
+          </span>
+        )}
+      </div>
+    </li>
+  )
+}
+
+// The tasks of one status box (New, Work in Progress, ...).
+export default function TaskCards({ tasks }) {
+  if (tasks.length === 0) return <p className="task-cards__empty">No tasks</p>
+
+  const today = new Date().toISOString().slice(0, 10)
+  const isOpen = (t) => t.status !== 'completed' && t.status !== 'approved'
+
+  return (
+    <ul className="task-cards">
+      {tasks.map((task) => (
+        <TaskCard key={task.id} task={task} overdue={isOpen(task) && Boolean(task.dueDate) && task.dueDate < today} />
+      ))}
+    </ul>
+  )
+}
