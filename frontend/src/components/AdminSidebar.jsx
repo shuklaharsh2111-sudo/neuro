@@ -16,7 +16,7 @@ const NAV = [
   { to: '/admin/announcements', label: 'Announcements', icon: Megaphone }
 ]
 
-export default function AdminSidebar({ me, onLogout }) {
+export default function AdminSidebar({ me, onLogout, onMeChange }) {
   return (
     <PanelSidebar
       me={me}
@@ -26,6 +26,7 @@ export default function AdminSidebar({ me, onLogout }) {
       navLabel="Admin sections"
       fallbackTitle="Administrator"
       onLogout={onLogout}
+      onMeChange={onMeChange}
     />
   )
 }

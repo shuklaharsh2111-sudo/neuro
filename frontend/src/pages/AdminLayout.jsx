@@ -72,7 +72,11 @@ export default function AdminLayout() {
     <div className="app-bg">
       <ThemeToggle />
       <div className="app-window admin-shell">
-        <AdminSidebar me={me} onLogout={() => setConfirmingLogout(true)} />
+        <AdminSidebar
+          me={me}
+          onLogout={() => setConfirmingLogout(true)}
+          onMeChange={patch => setMe(prev => ({ ...prev, ...patch }))}
+        />
 
         <main className="content admin-content">
           <Outlet context={{ me }} />

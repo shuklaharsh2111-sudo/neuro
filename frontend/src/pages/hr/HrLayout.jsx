@@ -90,7 +90,11 @@ export default function HrLayout() {
     <div className="app-bg">
       <ThemeToggle />
       <div className="app-window admin-shell">
-        <HrSidebar me={me} onLogout={() => setConfirmingLogout(true)} />
+        <HrSidebar
+          me={me}
+          onLogout={() => setConfirmingLogout(true)}
+          onMeChange={patch => setMe(prev => ({ ...prev, ...patch }))}
+        />
 
         <main className="content admin-content">
           <Outlet context={{ me, users, loading, error, notice, openAdd, openEdit }} />

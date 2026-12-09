@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { LogOut } from 'lucide-react'
-import '../styles/admin.css'
+import '../styles/accountmodals.css'
 
 // Second step of logout: nothing happens until the user confirms here.
+// Rendered into <body> so it is always centred and never stretched by the
+// sidebar or page it was opened from.
 export default function ConfirmLogoutModal({ onConfirm, onCancel }) {
   const [busy, setBusy] = useState(false)
 
@@ -23,35 +26,30 @@ export default function ConfirmLogoutModal({ onConfirm, onCancel }) {
     }
   }
 
-  return (
-    <div className="modal-overlay" onClick={busy ? undefined : onCancel}>
+  return createPortal(
+    <div className="acm-overlay" onClick={busy ? undefined : onCancel}>
       <div
-        className="modal modal--narrow"
+        className="acm-card acm-card--sm"
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="logout-title"
         aria-describedby="logout-desc"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="modal__header">
-          <h2 id="logout-title" className="modal__title-row">
-            <LogOut size={17} /> Log out?
-          </h2>
-        </div>
+        <span className="acm-icon acm-icon--danger"><LogOut size={22} /></span>
+        <h2 id="logout-title">Log out of NEURO?</h2>
+        <p id="logout-desc">You'll need to sign in again to get back in.</p>
 
-        <p id="logout-desc" className="confirm-text">
-          Are you sure you want to log out? You'll need to sign in again to get back in.
-        </p>
-
-        <div className="modal__footer">
-          <button type="button" className="btn" onClick={onCancel} disabled={busy} autoFocus>
+        <div className="acm-actions">
+          <button type="button" className="acm-btn" onClick={onCancel} disabled={busy} autoFocus>
             Stay logged in
           </button>
-          <button type="button" className="btn btn--danger" onClick={confirm} disabled={busy}>
-            {busy ? 'Logging out…' : 'Yes, log out'}
+          <button type="button" className="acm-btn acm-btn--danger" onClick={confirm} disabled={busy}>
+            {busy ? 'Logging out…' : 'Log out'}
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

@@ -572,3 +572,32 @@ html[data-theme='dark'] .sidebar__toggle:hover { color: #fff; background: #6554c
 @media (prefers-reduced-motion: reduce) {
   .sidebar.sidebar--panel, .sidebar--panel .sidebar__avatar-wrap { transition: none; }
 }
+
+/* ---------- Settings button (sits above Logout) ---------- */
+.sidebar__settings {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 11px;
+  border: 1px solid #e5e3f2;
+  border-radius: 10px;
+  background: transparent;
+  color: #555783;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+.sidebar__settings:hover {
+  background: #f2efff;
+  border-color: #c9c1f0;
+  color: #3949ab;
+}
+html[data-theme='dark'] .sidebar__settings { color: #aab2c5; border-color: #2d333d; }
+html[data-theme='dark'] .sidebar__settings:hover { color: #d4cffa; background: #262b35; border-color: #4a4470; }
+.sidebar--collapsed .sidebar__settings { width: 46px; height: 46px; margin: 0 auto 8px; padding: 0; }
+.sidebar--collapsed .sidebar__settings span { display: none; }

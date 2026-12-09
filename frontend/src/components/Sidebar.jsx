@@ -1,9 +1,10 @@
 
-import { BriefcaseBusiness, LogOut, Building2, ShieldCheck, Users, Activity } from 'lucide-react'
+import { BriefcaseBusiness, LogOut, Building2, ShieldCheck, Users, Activity, Settings } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import ConfirmLogoutModal from './ConfirmLogoutModal'
+import SettingsModal from './SettingsModal'
 import '../styles/sidebar.css'
 
 function getInitials(name = 'Employee') {
@@ -18,6 +19,9 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = ''
   const managerName = manager.name || 'Not Assigned'
   const navigate = useNavigate()
   const [confirmingLogout, setConfirmingLogout] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [avatarOverride, setAvatarOverride] = useState(null)
+  const avatar = avatarOverride ?? user.avatar
 
   const handleLogout = async () => {
     try {
@@ -47,8 +51,8 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = ''
 
       <div className="sidebar__profile">
         <div className="sidebar__avatar-wrap">
-          {user.avatar ? (
-            <img className="sidebar__avatar" src={user.avatar} alt={name} />
+          {avatar ? (
+            <img className="sidebar__avatar" src={avatar} alt={name} />
           ) : (
             <div className="sidebar__avatar sidebar__avatar--initials">
               {getInitials(name)}
@@ -109,6 +113,11 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = ''
       <div className="sidebar__spacer" />
 
       <div className="sidebar__bottom">
+        <button type="button" className="sidebar__settings" onClick={() => setSettingsOpen(true)}>
+          <Settings size={17} />
+          <span>Settings</span>
+        </button>
+
         <button
           type="button"
           className="sidebar__logout"
@@ -122,6 +131,14 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = ''
           NEURO <span>·</span> {isAdmin ? 'Admin Workspace' : 'Employee Workspace'}
         </p>
       </div>
+
+      {settingsOpen && (
+        <SettingsModal
+          me={{ ...user, avatar }}
+          onClose={() => setSettingsOpen(false)}
+          onAvatarChange={setAvatarOverride}
+        />
+      )}
 
       {confirmingLogout && (
         <ConfirmLogoutModal

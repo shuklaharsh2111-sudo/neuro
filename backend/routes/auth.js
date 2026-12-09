@@ -2,6 +2,8 @@ import { Router } from 'express'
 import jwt from 'jsonwebtoken'
 import User from '../models/User.js'
 import Session from '../models/Session.js'
+import multer from 'multer'
+import cloudinary from '../config/cloudinary.js'
 import { protect, sessionIdFromRequest } from '../middleware/auth.js'
 
 const router = Router()
@@ -108,6 +110,94 @@ router.post('/logout', async (req, res) => {
 
 router.get('/me', protect, (req, res) => {
   res.json(publicUser(req.user))
+})
+
+/* --------------------------- account settings --------------------------- */
+
+const avatarUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (req, file, cb) =>
+    ['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)
+      ? cb(null, true)
+      : cb(new Error('Profile picture must be a JPG, PNG or WEBP image')),
+})
+
+// Change my own profile picture.
+router.post(
+  '/avatar',
+  protect,
+  (req, res, next) =>
+    avatarUpload.single('file')(req, res, (err) => {
+      if (!err) return next()
+      const message = err.code === 'LIMIT_FILE_SIZE' ? 'Picture must be 5 MB or smaller' : err.message
+      res.status(400).json({ message })
+    }),
+  async (req, res) => {
+    if (!req.file) return res.status(400).json({ message: 'Please choose a picture' })
+    try {
+      const result = await new Promise((resolve, reject) => {
+        cloudinary.uploader
+          .upload_stream(
+            {
+              folder: 'neuro/avatars',
+              resource_type: 'image',
+              transformation: [{ width: 400, height: 400, crop: 'fill', gravity: 'auto' }],
+            },
+            (error, out) => (error ? reject(error) : resolve(out))
+          )
+          .end(req.file.buffer)
+      })
+      req.user.avatar = result.secure_url
+      await req.user.save()
+      res.json({ avatar: req.user.avatar })
+    } catch {
+      res.status(500).json({ message: 'Could not upload the picture. Please try again.' })
+    }
+  }
+)
+
+router.delete('/avatar', protect, async (req, res) => {
+  req.user.avatar = ''
+  await req.user.save()
+  res.json({ avatar: '' })
+})
+
+// Change my own password (must know the current one).
+const pwFails = new Map()
+router.post('/change-password', protect, async (req, res) => {
+  const { currentPassword, newPassword } = req.body || {}
+  if (!currentPassword || !newPassword) {
+    return res.status(400).json({ message: 'Enter your current and new password' })
+  }
+
+  const key = String(req.user._id)
+  const entry = pwFails.get(key)
+  if (entry && Date.now() - entry.first < WINDOW_MS && entry.count >= 5) {
+    return res.status(429).json({ message: 'Too many wrong attempts. Try again in a few minutes.' })
+  }
+
+  const user = await User.findById(req.user._id).select('+password')
+  if (!(await user.matchPassword(String(currentPassword)))) {
+    const cur = entry && Date.now() - entry.first < WINDOW_MS ? entry : { count: 0, first: Date.now() }
+    cur.count += 1
+    pwFails.set(key, cur)
+    return res.status(400).json({ message: 'Your current password is incorrect' })
+  }
+  pwFails.delete(key)
+
+  const next = String(newPassword)
+  if (next.length < 8) return res.status(400).json({ message: 'New password must be at least 8 characters' })
+  if (!/[A-Za-z]/.test(next) || !/\d/.test(next)) {
+    return res.status(400).json({ message: 'New password must include a letter and a number' })
+  }
+  if (next === String(currentPassword)) {
+    return res.status(400).json({ message: 'New password must be different from the current one' })
+  }
+
+  user.password = next
+  await user.save()
+  res.json({ message: 'Password updated' })
 })
 
 export default router

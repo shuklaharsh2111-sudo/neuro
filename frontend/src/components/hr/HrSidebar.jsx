@@ -8,7 +8,7 @@ const NAV = [
   { to: '/hr/base-skills', label: 'Base Skills', icon: ListChecks }
 ]
 
-export default function HrSidebar({ me, onLogout }) {
+export default function HrSidebar({ me, onLogout, onMeChange }) {
   return (
     <PanelSidebar
       me={me}
@@ -18,6 +18,7 @@ export default function HrSidebar({ me, onLogout }) {
       navLabel="HR sections"
       fallbackTitle="HR Manager"
       onLogout={onLogout}
+      onMeChange={onMeChange}
     />
   )
 }
