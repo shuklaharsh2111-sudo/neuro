@@ -70,6 +70,24 @@ const rows = [
   ['Approve vendor contract', 'approved', -1, 1],
 ]
 
+const allApproved = { qc: 'approved', mgmt: 'approved', client: 'approved' }
+const link = 'https://example.com/deliverable'
+
+// Finished sample tasks carry a deliverable that matches their status, so the
+// workflow (attachments -> Completed, all approvals -> Approved) agrees with them.
+const withWork = (status) => {
+  if (status === 'completed') {
+    return { deliverables: ['Final deliverable'], submissions: [{ files: [], links: [link], reviews: {}, comments: {} }] }
+  }
+  if (status === 'approved') {
+    return {
+      deliverables: ['Final deliverable'],
+      submissions: [{ files: [], links: [link], reviews: { [`l:${link}`]: allApproved }, comments: {} }],
+    }
+  }
+  return {}
+}
+
 await Task.insertMany(
   rows.map(([title, status, days, brand]) => ({
     title,
@@ -78,6 +96,7 @@ await Task.insertMany(
     company: brands[brand]._id,
     assignedTo: demo._id,
     createdBy: demo._id,
+    ...withWork(status),
   }))
 )
 

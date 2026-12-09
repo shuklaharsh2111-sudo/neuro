@@ -14,6 +14,7 @@ import {
   CalendarDays,
   ChevronDown,
   Link2,
+  Play,
 } from 'lucide-react'
 import DueCalendar from './DueCalendar'
 import { getAutoPriority } from '../data/dashboardData'
@@ -384,6 +385,20 @@ function AttachBox({
   )
 }
 
+const STATUS_LABEL = {
+  new: 'New',
+  in_progress: 'Work in Progress',
+  completed: 'Completed',
+  approved: 'Approved',
+}
+
+const STATUS_HINT = {
+  new: 'Click “Start task” to move it to Work in Progress and begin submitting work.',
+  in_progress: 'Moves to Completed once every deliverable has an attachment.',
+  completed: 'Moves to Approved once QC, Management and the Client approve every attachment.',
+  approved: 'Every attachment has been approved by QC, Management and the Client.',
+}
+
 const EMPTY_SUB = { files: [], links: [], reviews: {}, comments: {} }
 
 const padTo = (list, n) => {
@@ -554,11 +569,27 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
     setSavedNote('')
     setSaving(true)
     try {
-      await axios.patch(`/api/tasks/${taskId}`, { ...briefFields(), status }, { withCredentials: true })
+      const { data } = await axios.patch(`/api/tasks/${taskId}`, briefFields(), { withCredentials: true })
+      setStatus(data.status)
       setSavedNote('Changes saved.')
       onSaved?.()
     } catch (err) {
       setSaveError(err.response?.data?.message || 'Could not save the changes. Please try again.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // "Start task": New -> Work in Progress (the server may move it further if work is already done).
+  const startTask = async () => {
+    setSaveError('')
+    setSaving(true)
+    try {
+      const { data } = await axios.post(`/api/tasks/${taskId}/start`, {}, { withCredentials: true })
+      setStatus(data.status)
+      onSaved?.()
+    } catch (err) {
+      setSaveError(err.response?.data?.message || 'Could not start the task. Please try again.')
     } finally {
       setSaving(false)
     }
@@ -585,6 +616,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
         },
         { withCredentials: true }
       )
+      setStatus(data.status)
       setLastSaved(JSON.stringify({ s: submissionList(), comments })) // what was just saved
       setTaskId(data.id)
       setStarted(true)
@@ -605,11 +637,12 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
     const timer = setTimeout(async () => {
       try {
         const { s, comments: savedComments } = JSON.parse(extrasSnapshot)
-        await axios.patch(
+        const { data } = await axios.patch(
           `/api/tasks/${taskId}`,
           { submissions: s, comments: savedComments },
           { withCredentials: true }
         )
+        setStatus(data.status) // attachments / approvals can move the task to Completed or Approved
         setLastSaved(extrasSnapshot)
         setSaveError('')
         onSaved?.()
@@ -675,16 +708,16 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
                   {titleError && <em className="field__error">Please enter a task title.</em>}
                 </label>
 
-                {isEdit && (
-                  <label className="field">
-                    <span>Status</span>
-                    <select value={status} onChange={(e) => setStatus(e.target.value)}>
-                      <option value="new">New</option>
-                      <option value="in_progress">Work in Progress</option>
-                      <option value="completed">Completed</option>
-                      <option value="approved">Approved</option>
-                    </select>
-                  </label>
+                {taskId && (
+                  <div className="status-row">
+                    <span className={`status-pill status-pill--${status}`}>{STATUS_LABEL[status]}</span>
+                    {status === 'new' && (
+                      <button type="button" className="btn-start-task" onClick={startTask} disabled={saving}>
+                        <Play size={13} /> Start task
+                      </button>
+                    )}
+                    <span className="status-row__hint">{STATUS_HINT[status]}</span>
+                  </div>
                 )}
 
                 {/* 2 + 3. Due date and assigned members: two buttons on one line, one panel open at a time */}
@@ -911,6 +944,10 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
             <h3 className="modal-box__title">
               <Upload size={16} /> Work Submission
             </h3>
+            {status === 'new' && (
+              <p className="work-lock__note">Start the task to begin submitting work.</p>
+            )}
+            <fieldset className="work-lock" disabled={status === 'new'}>
             <label className="field role-picker">
               <span>Reviewing as</span>
               <select value={myRole} onChange={(e) => setMyRole(e.target.value)}>
@@ -962,6 +999,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
                 )
               })}
             </div>
+            </fieldset>
           </section>
 
           {/* ---------------- Comments ---------------- */}
