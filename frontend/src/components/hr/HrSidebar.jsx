@@ -1,9 +1,11 @@
-import { LayoutDashboard, Users } from 'lucide-react'
+import { Briefcase, LayoutDashboard, ListChecks, Users } from 'lucide-react'
 import PanelSidebar from '../PanelSidebar'
 
 const NAV = [
   { to: '/hr', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/hr/employees', label: 'Workforce', icon: Users }
+  { to: '/hr/employees', label: 'Employees', icon: Users },
+  { to: '/hr/recruitment', label: 'Recruitment', icon: Briefcase },
+  { to: '/hr/base-skills', label: 'Base Skills', icon: ListChecks }
 ]
 
 export default function HrSidebar({ me, onLogout }) {
