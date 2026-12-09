@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import axios from 'axios'
 import {
   X,
   RotateCcw,
@@ -15,7 +16,7 @@ import {
   Link2,
 } from 'lucide-react'
 import DueCalendar from './DueCalendar'
-import { teamMembers, getAutoPriority } from '../data/dashboardData'
+import { getAutoPriority } from '../data/dashboardData'
 
 const REMINDER_PRESETS = [
   { value: 'none', label: 'No reminder' },
@@ -383,7 +384,7 @@ function AttachBox({
   )
 }
 
-export default function NewTaskModal({ user, onClose }) {
+export default function NewTaskModal({ user, company, onClose, onSaved }) {
   // Brief
   const [title, setTitle] = useState('')
   const [dueDate, setDueDate] = useState('')
@@ -400,6 +401,10 @@ export default function NewTaskModal({ user, onClose }) {
   const [competitors, setCompetitors] = useState(['', '', ''])
   const [titleError, setTitleError] = useState(false)
   const [started, setStarted] = useState(false)
+  const [taskId, setTaskId] = useState(null)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
+  const [teamMembers, setTeamMembers] = useState([])
 
   // Work submission: attachments and links per deliverable (keyed by deliverable index)
   const [submissions, setSubmissions] = useState({})
@@ -411,6 +416,20 @@ export default function NewTaskModal({ user, onClose }) {
   // Comments
   const [comments, setComments] = useState([])
   const [commentText, setCommentText] = useState('')
+
+  // People who can be added to the task come from the backend.
+  useEffect(() => {
+    let cancelled = false
+    axios
+      .get('/api/tasks/team', { withCredentials: true })
+      .then(({ data }) => {
+        if (!cancelled) setTeamMembers(data)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose()
@@ -459,14 +478,72 @@ export default function NewTaskModal({ user, onClose }) {
     setCommentText('')
   }
 
-  const startWork = () => {
+  const submissionList = () => deliverables.map((_, i) => getSub(i))
+
+  // Saves the task to the backend. The work-submission and comment boxes keep saving
+  // automatically afterwards (see the effect below).
+  const startWork = async () => {
     if (!title.trim()) {
       setTitleError(true)
       return
     }
     setTitleError(false)
-    setStarted(true)
+    setSaveError('')
+    setSaving(true)
+    try {
+      const { data } = await axios.post(
+        '/api/tasks',
+        {
+          title: title.trim(),
+          description,
+          company: company?.id,
+          dueDate,
+          dueTime,
+          reminder: { preset: reminder, amount: Number(customAmount), unit: customUnit },
+          members: members.map((m) => m.id),
+          references: { files: references, links: referenceLinks },
+          deliverables,
+          competitors,
+          submissions: submissionList(),
+          comments,
+        },
+        { withCredentials: true }
+      )
+      setLastSaved(JSON.stringify({ s: submissionList(), comments })) // what was just saved
+      setTaskId(data.id)
+      setStarted(true)
+      onSaved?.()
+    } catch (err) {
+      setSaveError(err.response?.data?.message || 'Could not save the task. Please try again.')
+    } finally {
+      setSaving(false)
+    }
   }
+
+  // After the task exists, save changes to submissions, reviews and comments as they happen.
+  const [lastSaved, setLastSaved] = useState(null)
+  const extrasSnapshot = JSON.stringify({ s: submissionList(), comments })
+  useEffect(() => {
+    if (!taskId) return undefined
+    if (extrasSnapshot === lastSaved) return undefined
+    const timer = setTimeout(async () => {
+      try {
+        const { s, comments: savedComments } = JSON.parse(extrasSnapshot)
+        await axios.patch(
+          `/api/tasks/${taskId}`,
+          { submissions: s, comments: savedComments },
+          { withCredentials: true }
+        )
+        setLastSaved(extrasSnapshot)
+        setSaveError('')
+        onSaved?.()
+      } catch (err) {
+        setSaveError(err.response?.data?.message || 'Could not save your latest changes.')
+      }
+    }, 600)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [taskId, extrasSnapshot, lastSaved])
 
   // Recalculated on every render, so it follows the due date as it changes.
   const autoPriority = getAutoPriority(dueDate)
@@ -493,7 +570,7 @@ export default function NewTaskModal({ user, onClose }) {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal__header">
-          <h2>New Task</h2>
+          <h2>New Task{company ? ` · ${company.name}` : ''}</h2>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
             <X size={20} />
           </button>
@@ -713,9 +790,11 @@ export default function NewTaskModal({ user, onClose }) {
               type="button"
               className={`btn-start${started ? ' btn-start--done' : ''}`}
               onClick={startWork}
-              disabled={started}
+              disabled={started || saving}
             >
-              {started ? (
+              {saving ? (
+                'Adding…'
+              ) : started ? (
                 <>
                   <Check size={16} /> Task added
                 </>
@@ -725,6 +804,11 @@ export default function NewTaskModal({ user, onClose }) {
                 </>
               )}
             </button>
+            {saveError && (
+              <p className="form-error" role="alert">
+                {saveError}
+              </p>
+            )}
           </section>
 
           {/* ---------------- Work Submission ---------------- */}

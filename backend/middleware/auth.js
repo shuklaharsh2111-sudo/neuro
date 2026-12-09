@@ -53,9 +53,6 @@ export async function protect(req, res, next) {
   next()
 }
 
-// Kept for existing imports; it now requires a real login (no demo-user fallback).
-export const protectOrDemo = protect
-
 // Must run after `protect`. Real login only - never the demo fallback.
 export const requireRole = (...roles) => (req, res, next) => {
   if (!roles.includes(req.user?.role)) {

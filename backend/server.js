@@ -8,6 +8,7 @@ import connectDB from './config/db.js'
 import authRoutes from './routes/auth.js'
 import taskRoutes from './routes/tasks.js'
 import dashboardRoutes from './routes/dashboard.js'
+import companyRoutes from './routes/companies.js'
 import adminRoutes from './routes/admin.js'
 import hrRoutes from './routes/hr.js'
 import announcementRoutes from './routes/announcements.js'
@@ -28,6 +29,7 @@ app.get('/api/health', (req, res) => {
 app.use('/api/auth', authRoutes)
 app.use('/api/tasks', taskRoutes)
 app.use('/api/dashboard', dashboardRoutes)
+app.use('/api/companies', companyRoutes)
 app.use('/api/admin', adminRoutes)
 app.use('/api/hr', hrRoutes)
 app.use('/api/announcements', announcementRoutes)

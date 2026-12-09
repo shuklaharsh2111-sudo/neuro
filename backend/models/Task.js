@@ -2,10 +2,40 @@ import mongoose from 'mongoose'
 
 const taskSchema = new mongoose.Schema(
   {
-    title: { type: String, required: true, trim: true },
-    status: { type: String, enum: ['new', 'in_progress', 'completed'], default: 'new' },
+    title: { type: String, required: true, trim: true, maxlength: 200 },
+    description: { type: String, default: '' },
+    status: {
+      type: String,
+      enum: ['new', 'in_progress', 'completed', 'approved'],
+      default: 'new',
+    },
+
     dueDate: { type: Date },
+    dueTime: { type: String, default: '' },
+    reminder: {
+      preset: { type: String, default: 'none' },
+      amount: { type: Number, default: null },
+      unit: { type: String, default: '' },
+    },
+
+    // The brand this task is for.
+    company: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', default: null, index: true },
+
+    // assignedTo = the owner, createdBy = who added it, members = everyone else on the task.
     assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+    members: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+
+    references: {
+      files: { type: [String], default: [] },
+      links: { type: [String], default: [] },
+    },
+    deliverables: { type: [String], default: [] },
+    competitors: { type: [String], default: [] },
+
+    // One entry per deliverable (same index): { files, links, reviews, comments }.
+    submissions: { type: [mongoose.Schema.Types.Mixed], default: [] },
+    comments: { type: [mongoose.Schema.Types.Mixed], default: [] },
   },
   { timestamps: true }
 )
