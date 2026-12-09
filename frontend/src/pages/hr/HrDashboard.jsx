@@ -4,7 +4,6 @@ import axios from 'axios'
 import {
   ArrowRight,
   RefreshCw,
-  UserPlus,
   Cake,
   Paperclip,
   Megaphone
@@ -45,7 +44,7 @@ const birthdayWhen = (person) => {
 }
 
 export default function HrDashboard() {
-  const { me, openAdd } = useOutletContext() || {}
+  const { me } = useOutletContext() || {}
 
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
@@ -137,12 +136,6 @@ export default function HrDashboard() {
         </div>
 
         <div className="ad-actions">
-          {openAdd && (
-            <button type="button" className="ad-link ad-btn" onClick={openAdd}>
-              <UserPlus size={13} /> Onboard Employee
-            </button>
-          )}
-
           <button
             type="button"
             className="ad-link"

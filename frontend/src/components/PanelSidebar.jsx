@@ -1,6 +1,17 @@
+import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
-import { Building2, LogOut } from 'lucide-react'
+import { Building2, LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import '../styles/sidebar.css'
+
+const COLLAPSE_KEY = 'neuro-sidebar-collapsed'
+
+function readCollapsed() {
+  try {
+    const saved = localStorage.getItem(COLLAPSE_KEY)
+    if (saved === '1' || saved === '0') return saved === '1'
+  } catch { /* storage blocked */ }
+  return typeof window !== 'undefined' && window.innerWidth < 900
+}
 
 function getInitials(name = '') {
   return name.trim().split(/\s+/).map(n => n[0]).slice(0, 2).join('').toUpperCase() || 'U'
@@ -16,22 +27,43 @@ export default function PanelSidebar({
   fallbackTitle,
   onLogout
 }) {
+  const [collapsed, setCollapsed] = useState(readCollapsed)
+
+  const toggle = () => {
+    setCollapsed(prev => {
+      const next = !prev
+      try { localStorage.setItem(COLLAPSE_KEY, next ? '1' : '0') } catch { /* ignore */ }
+      return next
+    })
+  }
+
   const name = me?.name || fallbackTitle
   const designation = me?.designation || me?.employment?.designation || fallbackTitle
   const department = me?.department || me?.employment?.department || 'Management'
 
   return (
-    <aside className="sidebar">
+    <aside className={`sidebar sidebar--panel${collapsed ? ' sidebar--collapsed' : ''}`}>
       <div className="sidebar__brand">
         <div className="sidebar__brand-icon">N</div>
         <div>
           <h2>NEURO</h2>
           <span>{workspace}</span>
         </div>
+
+        <button
+          type="button"
+          className="sidebar__toggle"
+          onClick={toggle}
+          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-expanded={!collapsed}
+          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+        >
+          {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+        </button>
       </div>
 
       <div className="sidebar__profile">
-        <div className="sidebar__avatar-wrap">
+        <div className="sidebar__avatar-wrap" title={collapsed ? name : undefined}>
           {me?.avatar ? (
             <img className="sidebar__avatar" src={me.avatar} alt={name} />
           ) : (
@@ -60,6 +92,8 @@ export default function PanelSidebar({
             key={to}
             to={to}
             end={end}
+            title={collapsed ? label : undefined}
+            aria-label={label}
             className={({ isActive }) =>
               `sidebar__nav-item${isActive ? ' sidebar__nav-item--active' : ''}`
             }
@@ -73,7 +107,7 @@ export default function PanelSidebar({
       <div className="sidebar__spacer" />
 
       <div className="sidebar__bottom">
-        <button type="button" className="sidebar__logout" onClick={onLogout}>
+        <button type="button" className="sidebar__logout" onClick={onLogout} title={collapsed ? 'Logout' : undefined} aria-label="Logout">
           <LogOut size={17} />
           <span>Logout</span>
         </button>
