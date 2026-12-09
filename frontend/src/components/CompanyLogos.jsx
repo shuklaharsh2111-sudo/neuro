@@ -3,6 +3,8 @@ import { CirclePlus, Loader, CircleCheck, BadgeCheck, TriangleAlert } from 'luci
 import StatCard from './StatCard'
 import NewTaskModal from './NewTaskModal'
 import TaskCards from './TaskCards'
+import ConfirmMoveModal from './ConfirmMoveModal'
+import axios from 'axios'
 import { getTaskStats, getCompanyOverdueTasks } from '../data/dashboardData'
 
 const STATUS_COLUMNS = [
@@ -11,6 +13,16 @@ const STATUS_COLUMNS = [
   { status: 'completed', stat: 'completed', label: 'Completed', icon: CircleCheck },
   { status: 'approved', stat: 'approved', label: 'Approved', icon: BadgeCheck },
 ]
+
+const RANK = { new: 0, in_progress: 1, completed: 2, approved: 3 }
+const LABEL = { new: 'New', in_progress: 'Work in Progress', completed: 'Completed', approved: 'Approved' }
+
+// What happens to the work when a task goes back to this stage.
+const BACK_DETAIL = {
+  new: 'resets it to the start. It will need to be started again before more work can be submitted.',
+  in_progress: 'reopens it for work. Its attachments and approvals stay saved.',
+  completed: 'takes away its approval. Its attachments stay saved.',
+}
 
 const OVERDUE_DELAY_MS = 450
 const BOXES_DELAY_MS = 900
@@ -41,6 +53,10 @@ export default function CompanyLogos({ user, companies = [], tasks = [], onTaskS
   const [showBoxes, setShowBoxes] = useState(true)
   const [showNewTask, setShowNewTask] = useState(false)
   const [openTask, setOpenTask] = useState(null) // an existing task being viewed/edited
+  const [dragging, setDragging] = useState(null) // task being dragged
+  const [overStatus, setOverStatus] = useState(null) // box the task is hovering over
+  const [pendingMove, setPendingMove] = useState(null) // { task, to } waiting for the warning
+  const [moveError, setMoveError] = useState('')
 
   const rowRef = useRef(null)
   const logoRefs = useRef({})
@@ -76,6 +92,29 @@ export default function CompanyLogos({ user, companies = [], tasks = [], onTaskS
   }, [selectedId])
 
   useEffect(() => () => timersRef.current.forEach(clearTimeout), [])
+
+  // Sends the move to the server. Backwards moves are only sent after the person confirmed.
+  const moveTask = async (task, to, confirm = false) => {
+    setMoveError('')
+    try {
+      await axios.post(`/api/tasks/${task.id}/move`, { status: to, confirm }, { withCredentials: true })
+      await onTaskSaved?.()
+    } catch (err) {
+      setMoveError(err.response?.data?.message || 'Could not move the task. Please try again.')
+    }
+  }
+
+  const dropOn = (to) => {
+    const task = dragging
+    setDragging(null)
+    setOverStatus(null)
+    if (!task || task.status === to) return
+    if (RANK[to] < RANK[task.status]) {
+      setPendingMove({ task, to }) // going backwards: warn first
+    } else {
+      moveTask(task, to)
+    }
+  }
 
   const select = (id) => {
     timersRef.current.forEach(clearTimeout)
@@ -178,9 +217,34 @@ export default function CompanyLogos({ user, companies = [], tasks = [], onTaskS
 
             {showBoxes && (
               <div className="company-toast__boxes">
+                {moveError && (
+                  <p className="move-error" role="alert">
+                    <TriangleAlert size={14} />
+                    <span>{moveError}</span>
+                    <button type="button" onClick={() => setMoveError('')} aria-label="Dismiss">
+                      ×
+                    </button>
+                  </p>
+                )}
                 <div className="stats-grid">
                   {STATUS_COLUMNS.map((col) => (
-                    <div key={col.status} className="status-col">
+                    <div
+                      key={col.status}
+                      className={`status-col${overStatus === col.status && dragging?.status !== col.status ? ' status-col--over' : ''}`}
+                      onDragOver={(e) => {
+                        if (!dragging) return
+                        e.preventDefault() // allow dropping here
+                        e.dataTransfer.dropEffect = dragging.status === col.status ? 'none' : 'move'
+                        if (overStatus !== col.status) setOverStatus(col.status)
+                      }}
+                      onDragLeave={(e) => {
+                        if (!e.currentTarget.contains(e.relatedTarget)) setOverStatus(null)
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault()
+                        dropOn(col.status)
+                      }}
+                    >
                       <StatCard
                         label={col.label}
                         value={stats[col.stat]}
@@ -191,6 +255,15 @@ export default function CompanyLogos({ user, companies = [], tasks = [], onTaskS
                       <TaskCards
                         tasks={companyTasks.filter((t) => t.status === col.status)}
                         onOpen={setOpenTask}
+                        onDragStart={(t) => {
+                          setMoveError('')
+                          setDragging(t)
+                        }}
+                        onDragEnd={() => {
+                          setDragging(null)
+                          setOverStatus(null)
+                        }}
+                        draggingId={dragging?.id}
                       />
                     </div>
                   ))}
@@ -200,6 +273,21 @@ export default function CompanyLogos({ user, companies = [], tasks = [], onTaskS
 
           </div>
         </div>
+      )}
+
+      {pendingMove && (
+        <ConfirmMoveModal
+          title={pendingMove.task.title}
+          fromLabel={LABEL[pendingMove.task.status]}
+          toLabel={LABEL[pendingMove.to]}
+          detail={BACK_DETAIL[pendingMove.to]}
+          onCancel={() => setPendingMove(null)}
+          onConfirm={async () => {
+            const { task, to } = pendingMove
+            await moveTask(task, to, true)
+            setPendingMove(null)
+          }}
+        />
       )}
 
       {openTask && selected && (
