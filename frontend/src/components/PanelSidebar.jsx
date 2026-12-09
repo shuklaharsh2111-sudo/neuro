@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
-import { Building2, LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { Building2, LogOut, PanelLeftClose, PanelLeftOpen, Settings } from 'lucide-react'
+import SettingsModal from './SettingsModal'
 import '../styles/sidebar.css'
 
 const COLLAPSE_KEY = 'neuro-sidebar-collapsed'
@@ -25,9 +26,11 @@ export default function PanelSidebar({
   sectionLabel,
   navLabel,
   fallbackTitle,
-  onLogout
+  onLogout,
+  onMeChange
 }) {
   const [collapsed, setCollapsed] = useState(readCollapsed)
+  const [settingsOpen, setSettingsOpen] = useState(false)
 
   const toggle = () => {
     setCollapsed(prev => {
@@ -107,6 +110,17 @@ export default function PanelSidebar({
       <div className="sidebar__spacer" />
 
       <div className="sidebar__bottom">
+        <button
+          type="button"
+          className="sidebar__settings"
+          onClick={() => setSettingsOpen(true)}
+          title={collapsed ? 'Settings' : undefined}
+          aria-label="Settings"
+        >
+          <Settings size={17} />
+          <span>Settings</span>
+        </button>
+
         <button type="button" className="sidebar__logout" onClick={onLogout} title={collapsed ? 'Logout' : undefined} aria-label="Logout">
           <LogOut size={17} />
           <span>Logout</span>
@@ -116,6 +130,14 @@ export default function PanelSidebar({
           NEURO <span>·</span> {workspace}
         </p>
       </div>
+
+      {settingsOpen && (
+        <SettingsModal
+          me={me}
+          onClose={() => setSettingsOpen(false)}
+          onAvatarChange={avatar => onMeChange?.({ avatar })}
+        />
+      )}
     </aside>
   )
 }
