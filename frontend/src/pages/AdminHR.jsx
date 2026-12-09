@@ -22,7 +22,7 @@ export default function AdminHR() {
         <div>
           <h1>HR Panel</h1>
           <p className="content__date">
-            Onboarding, probation, documents and the workforce directory in one place.
+            Onboarding, probation, documents and the employee directory in one place.
           </p>
         </div>
 
@@ -37,7 +37,7 @@ export default function AdminHR() {
           >
             {adding
               ? <><X size={16} /> Close</>
-              : <><UserPlus size={16} /> Onboard Workforce</>}
+              : <><UserPlus size={16} /> Onboard Employee</>}
           </button>
         </div>
       </header>

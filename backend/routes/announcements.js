@@ -3,10 +3,12 @@ import mongoose from 'mongoose'
 import Announcement from '../models/Announcement.js'
 import User from '../models/User.js'
 import { protect, adminOnly } from '../middleware/auth.js'
+import upload from '../middleware/upload.js'
+import cloudinary from '../config/cloudinary.js'
 
 // Mounted under /api/announcements.
 //   everyone:  GET /feed, POST /:id/read
-//   admins:    GET /, POST /, PATCH /:id, DELETE /:id
+//   admins:    GET /, POST /, POST /upload, PATCH /:id, DELETE /:id
 const router = Router()
 router.use(protect)
 
@@ -24,6 +26,34 @@ const canView = (a, user) => {
 }
 
 const asArray = (v) => (Array.isArray(v) ? v : [])
+const MAX_ATTACHMENTS = 10
+
+// Keep only the fields we store, and only links that point at our uploads.
+function parseAttachments(value) {
+  const list = asArray(value)
+  if (list.length > MAX_ATTACHMENTS) throw new Error(`You can attach up to ${MAX_ATTACHMENTS} files`)
+  return list.map((f) => {
+    const name = String(f?.name || '').trim().slice(0, 255)
+    const url = String(f?.url || '').trim()
+    if (!name || !/^https:\/\//i.test(url)) throw new Error('Invalid attachment')
+    return {
+      name,
+      url,
+      publicId: String(f.publicId || ''),
+      resourceType: String(f.resourceType || ''),
+      mimeType: String(f.mimeType || ''),
+      size: Number(f.size) || 0,
+    }
+  })
+}
+
+const attachmentView = (a) =>
+  (a.attachments || []).map((f) => ({
+    name: f.name,
+    url: f.url,
+    mimeType: f.mimeType,
+    size: f.size,
+  }))
 
 // Validate + normalise a request body into announcement fields.
 function parseBody(body = {}) {
@@ -68,6 +98,7 @@ function parseBody(body = {}) {
     publishAt,
     expiresAt,
     status,
+    attachments: parseAttachments(body.attachments),
   }
 }
 
@@ -83,6 +114,7 @@ const adminView = (a) => ({
   expiresAt: a.expiresAt,
   status: a.status,
   creatorName: a.creatorName,
+  attachments: attachmentView(a),
   readCount: a.readBy.length,
   createdAt: a.createdAt,
 })
@@ -109,6 +141,7 @@ router.get('/feed', async (req, res) => {
       publishAt: a.publishAt,
       expiresAt: a.expiresAt,
       creatorName: a.creatorName,
+      attachments: attachmentView(a),
       isRead: a.readBy.some((r) => String(r.user) === mine),
     }))
   res.json(feed)
@@ -130,6 +163,42 @@ router.get('/', adminOnly, async (req, res) => {
   const list = await Announcement.find().sort({ createdAt: -1 })
   res.json(list.map(adminView))
 })
+
+// Upload one attachment (image, PDF or Word file, max 10 MB). Public link so
+// every recipient of the announcement can open it.
+router.post(
+  '/upload',
+  adminOnly,
+  (req, res, next) =>
+    upload.single('file')(req, res, (err) => {
+      if (err) return res.status(400).json({ message: err.message || 'Upload failed' })
+      next()
+    }),
+  async (req, res) => {
+    if (!req.file) return res.status(400).json({ message: 'Please select a file' })
+    const isImage = req.file.mimetype.startsWith('image/')
+    try {
+      const result = await new Promise((resolve, reject) => {
+        cloudinary.uploader
+          .upload_stream(
+            { folder: 'neuro/announcements', resource_type: isImage ? 'image' : 'raw' },
+            (error, out) => (error ? reject(error) : resolve(out))
+          )
+          .end(req.file.buffer)
+      })
+      res.status(201).json({
+        name: req.file.originalname,
+        url: result.secure_url,
+        publicId: result.public_id,
+        resourceType: result.resource_type,
+        mimeType: req.file.mimetype,
+        size: req.file.size,
+      })
+    } catch {
+      res.status(500).json({ message: 'File upload failed. Please try again.' })
+    }
+  }
+)
 
 router.post('/', adminOnly, async (req, res) => {
   let data
@@ -153,7 +222,7 @@ router.patch('/:id', adminOnly, async (req, res) => {
 
   // Quick status change (publish / archive) sends only { status }.
   const merged = Object.keys(req.body || {}).length === 1 && req.body.status
-    ? { ...adminView(a), audienceUsers: a.audienceUsers, status: req.body.status }
+    ? { ...adminView(a), audienceUsers: a.audienceUsers, attachments: a.attachments.map((f) => f.toObject()), status: req.body.status }
     : req.body
   let data
   try {

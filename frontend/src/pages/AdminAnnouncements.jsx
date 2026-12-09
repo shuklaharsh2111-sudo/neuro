@@ -1,15 +1,17 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import axios from 'axios'
 import {
   Archive,
   Clock,
   Eye,
   Megaphone,
+  Paperclip,
   Pencil,
   Plus,
   Search,
   Send,
   Trash2,
+  UploadCloud,
   Users,
   X,
 } from 'lucide-react'
@@ -17,6 +19,8 @@ import '../styles/admin.css'
 import '../styles/adminusers.css'
 import '../styles/adminextra.css'
 import { roleLabel } from '../utils/roles'
+import AnnouncementModal, { fmtSize } from '../components/AnnouncementModal'
+import '../styles/announcementmodal.css'
 
 const api = { withCredentials: true }
 const ROLES = ['user', 'hr', 'admin']
@@ -45,7 +49,10 @@ const emptyForm = {
   publishAt: '',
   expiresAt: '',
   status: 'published',
+  attachments: [],
 }
+const MAX_FILES = 10
+const MAX_MB = 10
 
 // What the announcement is doing right now.
 function stateOf(a, now = Date.now()) {
@@ -71,6 +78,9 @@ export default function AdminAnnouncements() {
   const [form, setForm] = useState(emptyForm)
   const [peopleQuery, setPeopleQuery] = useState('')
   const [busy, setBusy] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const [viewing, setViewing] = useState(null)
+  const fileInput = useRef(null)
 
   const [delTarget, setDelTarget] = useState(null)
   const [delBusy, setDelBusy] = useState(false)
@@ -126,12 +136,43 @@ export default function AdminAnnouncements() {
       publishAt: toLocalInput(a.publishAt),
       expiresAt: toLocalInput(a.expiresAt),
       status: a.status === 'archived' ? 'archived' : a.status,
+      attachments: a.attachments || [],
     })
     setPeopleQuery('')
     setFormOpen(true)
     setError('')
     setNotice('')
   }
+
+  const addFiles = async (fileList) => {
+    const files = Array.from(fileList || [])
+    if (!files.length) return
+    setError('')
+    if (form.attachments.length + files.length > MAX_FILES) {
+      return setError(`You can attach up to ${MAX_FILES} files.`)
+    }
+    const tooBig = files.find((f) => f.size > MAX_MB * 1024 * 1024)
+    if (tooBig) return setError(`“${tooBig.name}” is larger than ${MAX_MB} MB.`)
+
+    setUploading(true)
+    try {
+      const uploaded = []
+      for (const file of files) {
+        const body = new FormData()
+        body.append('file', file)
+        const { data } = await axios.post('/api/announcements/upload', body, api)
+        uploaded.push(data)
+      }
+      setForm((f) => ({ ...f, attachments: [...f.attachments, ...uploaded] }))
+    } catch (err) {
+      setError(errMsg(err, 'File upload failed'))
+    } finally {
+      setUploading(false)
+      if (fileInput.current) fileInput.current.value = ''
+    }
+  }
+
+  const removeFile = (url) => setForm((f) => ({ ...f, attachments: f.attachments.filter((x) => x.url !== url) }))
 
   const submit = async (e) => {
     e.preventDefault()
@@ -242,6 +283,44 @@ export default function AdminAnnouncements() {
             <textarea value={form.description} onChange={(e) => set('description', e.target.value)} required rows={4} maxLength={5000} placeholder="Write the announcement…" />
           </label>
 
+          <div className="x-field anm-up">
+            <span>Attachments (optional)</span>
+            <input
+              ref={fileInput}
+              type="file"
+              multiple
+              hidden
+              accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx"
+              onChange={(e) => addFiles(e.target.files)}
+            />
+            <button
+              type="button"
+              className="anm-up-drop"
+              onClick={() => fileInput.current?.click()}
+              disabled={uploading || form.attachments.length >= MAX_FILES}
+            >
+              <UploadCloud size={22} />
+              <div>
+                <strong>{uploading ? 'Uploading…' : 'Click to add files'}</strong>
+                <small>Images, PDF or Word · up to {MAX_MB} MB each · max {MAX_FILES} files</small>
+              </div>
+            </button>
+            {form.attachments.length > 0 && (
+              <div className="anm-up-list">
+                {form.attachments.map((f) => (
+                  <div className="anm-up-item" key={f.url}>
+                    <Paperclip size={14} />
+                    <span title={f.name}>{f.name}</span>
+                    {f.size > 0 && <small>{fmtSize(f.size)}</small>}
+                    <button type="button" onClick={() => removeFile(f.url)} aria-label={`Remove ${f.name}`}>
+                      <X size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           <div className="au-roles">
             <span>Priority</span>
             <div className="au-role-pills">
@@ -325,7 +404,7 @@ export default function AdminAnnouncements() {
 
           <div className="au-form-actions">
             <button type="button" className="btn" onClick={resetForm} disabled={busy}>Cancel</button>
-            <button type="submit" className="btn btn--primary" disabled={busy}>
+            <button type="submit" className="btn btn--primary" disabled={busy || uploading}>
               {busy ? 'Saving…' : editing ? 'Save changes' : form.status === 'draft' ? 'Save draft' : 'Publish'}
             </button>
           </div>
@@ -402,11 +481,15 @@ export default function AdminAnnouncements() {
                 <span><Users size={13} /> {audienceText(a)}</span>
                 <span><Clock size={13} /> {fmtDate(a.publishAt)}{a.expiresAt ? ` → ${fmtDate(a.expiresAt)}` : ''}</span>
                 <span><Eye size={13} /> Read by {a.readCount}</span>
+                {a.attachments?.length > 0 && <span><Paperclip size={13} /> {a.attachments.length} attachment{a.attachments.length > 1 ? 's' : ''}</span>}
+                <button type="button" className="an-view" onClick={() => setViewing(a)}>View</button>
               </div>
             </div>
           ))}
         </div>
       )}
+
+      {viewing && <AnnouncementModal announcement={viewing} onClose={() => setViewing(null)} />}
 
       {delTarget && (
         <div className="modal-overlay" onClick={() => setDelTarget(null)}>

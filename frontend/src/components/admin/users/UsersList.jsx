@@ -39,7 +39,7 @@ export default function UsersList({
     return (
       <div className="au-empty">
         <Users size={30} />
-        <p>No users yet. Press “Add Workforce to create the first one.</p>
+        <p>No users yet. Press “Add User” to create the first one.</p>
       </div>
     )
   }
@@ -65,7 +65,7 @@ export default function UsersList({
         <table className="au-table">
           <thead>
             <tr>
-              <th>Workforce</th>
+              <th>EMPLOYEE</th>
               <th>ROLE</th>
               <th>CONTACT</th>
               <th>REPORTING MANAGER</th>

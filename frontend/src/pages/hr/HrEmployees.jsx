@@ -42,8 +42,8 @@ export default function HrEmployees() {
   return (
     <div className="admin-window au-page hp-page">
       <HrPageHeader
-        title="Workforce"
-        subtitle="Search the directory and open any workforce record."
+        title="Employees"
+        subtitle="Search the directory and open any employee record."
         onOnboard={openAdd}
       />
 

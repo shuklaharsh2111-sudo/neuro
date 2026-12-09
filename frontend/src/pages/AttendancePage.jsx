@@ -237,7 +237,7 @@ function CurrentDay() {
         items={[
           ['Present', dash(counts.present), null, 'Logged in at least once today'],
           ['Online', dash(counts.online), 'good', 'Active in the last 5 min'],
-          [`Late after ${data?.lateAfter || '10:15'}`, dash(counts.late), counts.late ? 'warn' : null, 'First login after cut-off'],
+          [`Late after ${data?.lateAfter || '10:30'}`, dash(counts.late), counts.late ? 'warn' : null, 'First login after cut-off'],
           ['Not in yet', dash(counts.absent), counts.absent ? 'bad' : null, counts.absent ? 'No login today' : 'Everyone is in'],
         ]}
       />
@@ -258,7 +258,7 @@ function CurrentDay() {
         <table className="user-table">
           <thead>
             <tr>
-              <th>Workforce</th><th>Role</th><th>Status</th><th>First login</th><th>Last logout</th><th>Time today</th>
+              <th>Employee</th><th>Role</th><th>Status</th><th>First login</th><th>Last logout</th><th>Time today</th>
             </tr>
           </thead>
           <tbody>
@@ -392,7 +392,7 @@ function DayHistory() {
       <div className="table-wrap">
         <table className="user-table">
           <thead>
-            <tr><th>Workforce</th><th>Role</th><th>Login</th><th>Logout</th><th>Duration</th></tr>
+            <tr><th>Employee</th><th>Role</th><th>Login</th><th>Logout</th><th>Duration</th></tr>
           </thead>
           <tbody>
             {loading && !data && <EmptyRow cols={5}>Loading…</EmptyRow>}
@@ -500,14 +500,14 @@ function MonthlyAttendance() {
           />
         </div>
         <RoleSelect value={role} onChange={setRole} />
-        <SearchBox value={query} onChange={setQuery} placeholder="Search Workforce" />
+        <SearchBox value={query} onChange={setQuery} placeholder="Search employee" />
       </div>
 
       <Summary
         items={[
-          ['Workforce', totals.employees, null, 'Active accounts'],
+          ['Employees', totals.employees, null, 'Active accounts'],
           ['Working days', totals.working, null, 'Days with a login'],
-          ['Workforce Absent', totals.absent, totals.absent ? 'bad' : null, 'Working days with no login'],
+          ['Absent days', totals.absent, totals.absent ? 'bad' : null, 'Working days with no login'],
         ]}
       />
 
@@ -515,12 +515,12 @@ function MonthlyAttendance() {
         <table className="user-table">
           <thead>
             <tr>
-              <th>Workforce</th><th>Role</th><th>Avg. Login</th><th>Avg. Logout</th><th>Working Days</th><th>Absent Days</th>
+              <th>Employee</th><th>Role</th><th>Avg. Login</th><th>Avg. Logout</th><th>Working Days</th><th>Absent Days</th>
             </tr>
           </thead>
           <tbody>
             {loading && !data && <EmptyRow cols={6}>Loading monthly attendance…</EmptyRow>}
-            {data && shown.length === 0 && <EmptyRow cols={6}>No workforce found.</EmptyRow>}
+            {data && shown.length === 0 && <EmptyRow cols={6}>No employees found.</EmptyRow>}
             {shown.map((r) => {
               const expanded = expandedId === r.id
               return (
