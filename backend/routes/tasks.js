@@ -8,7 +8,6 @@ import { protect } from '../middleware/auth.js'
 const router = Router()
 router.use(protect)
 
-const STATUSES = ['new', 'in_progress', 'completed', 'approved']
 const REVIEW_ROLES = ['qc', 'mgmt', 'client']
 const REVIEW_STATES = ['approved', 'rejected', 'revision']
 const REMINDER_PRESETS = ['none', 'on_due', '15m', '30m', '60m', '1d', '2d', '1w', 'custom']
@@ -94,10 +93,6 @@ async function readFields(body = {}) {
     f.title = title
   }
   if ('description' in body) f.description = text(body.description, 10000)
-  if ('status' in body) {
-    if (!STATUSES.includes(body.status)) throw bad('Invalid status')
-    f.status = body.status
-  }
   if ('dueDate' in body) f.dueDate = parseDate(body.dueDate)
   if ('dueTime' in body) {
     const t = text(body.dueTime, 5)
@@ -145,6 +140,33 @@ const personOf = (u) =>
 
 const PEOPLE_FIELDS = 'name avatar'
 const withPeople = (query) => query.populate('assignedTo members', PEOPLE_FIELDS)
+
+// ---------------- Workflow ----------------
+// new          -> in_progress : someone clicks "Start task"
+// in_progress  -> completed   : every deliverable has at least one attachment (file or link)
+// completed    -> approved    : QC, Management and the Client approved every attachment
+// A revision/rejection, or removing an attachment, moves the task back a step.
+export function deriveStatus(task) {
+  if (task.status === 'new') return 'new'
+
+  const required = (task.deliverables || [])
+    .map((name, index) => ({ name: String(name || '').trim(), index }))
+    .filter((d) => d.name)
+  if (required.length === 0) return 'in_progress'
+
+  const items = required.map(({ index }) => {
+    const sub = task.submissions?.[index] || {}
+    const keys = [...(sub.files || []).map((n) => `f:${n}`), ...(sub.links || []).map((u) => `l:${u}`)]
+    return { keys, reviews: sub.reviews || {} }
+  })
+
+  if (items.some((d) => d.keys.length === 0)) return 'in_progress'
+
+  const allApproved = items.every((d) =>
+    d.keys.every((key) => REVIEW_ROLES.every((role) => d.reviews[key]?.[role] === 'approved'))
+  )
+  return allApproved ? 'approved' : 'completed'
+}
 
 const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '')
 
@@ -217,8 +239,26 @@ router.patch('/:id', async (req, res) => {
   const task = await Task.findOne({ _id: req.params.id, ...visibleTo(req.user) })
   if (!task) return res.status(404).json({ message: 'Task not found' })
 
-  task.set(await readFields(req.body))
+  const body = req.body || {}
+  task.set(await readFields(body))
+  // Attachments / deliverables changed: let the workflow move the task if needed.
+  if ('submissions' in body || 'deliverables' in body) task.status = deriveStatus(task)
   await task.save()
+  await task.populate('assignedTo members', PEOPLE_FIELDS)
+  res.json(serializeTask(task))
+})
+
+// "Start task": moves a New task into Work in Progress (and further, if it is already complete).
+router.post('/:id/start', async (req, res) => {
+  if (!validId(req.params.id)) return res.status(404).json({ message: 'Task not found' })
+  const task = await Task.findOne({ _id: req.params.id, ...visibleTo(req.user) })
+  if (!task) return res.status(404).json({ message: 'Task not found' })
+
+  if (task.status === 'new') {
+    task.status = 'in_progress'
+    task.status = deriveStatus(task)
+    await task.save()
+  }
   await task.populate('assignedTo members', PEOPLE_FIELDS)
   res.json(serializeTask(task))
 })

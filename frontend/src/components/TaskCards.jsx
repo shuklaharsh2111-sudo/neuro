@@ -1,4 +1,5 @@
 import { CalendarDays, ListChecks, MessageSquare, Paperclip } from 'lucide-react'
+import { getAutoPriority } from '../data/dashboardData'
 
 const MAX_AVATARS = 3
 
@@ -51,6 +52,8 @@ function TaskCard({ task, overdue, onOpen }) {
   const { attachments, comments, checklist } = taskCounts(task)
   const people = task.people || []
   const extra = people.length - MAX_AVATARS
+  // Priority follows the due date; finished tasks have none.
+  const priority = getAutoPriority(task.dueDate, task.status)
 
   return (
     <li
@@ -66,9 +69,20 @@ function TaskCard({ task, overdue, onOpen }) {
       }}
       aria-label={`Open task ${task.title}`}
     >
-      <p className="task-card__title" title={task.title}>
-        {task.title}
-      </p>
+      <div className="task-card__top">
+        <p className="task-card__title" title={task.title}>
+          {task.title}
+        </p>
+        {priority && (
+          <span
+            className="task-card__priority"
+            style={{ '--p': priority.color }}
+            title={priority.overdue ? 'Overdue' : `${priority.days} day${priority.days === 1 ? '' : 's'} left`}
+          >
+            <i /> {priority.label}
+          </span>
+        )}
+      </div>
 
       <div className="task-card__meta">
         {task.dueDate && (

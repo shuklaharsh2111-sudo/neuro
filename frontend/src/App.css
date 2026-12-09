@@ -1954,7 +1954,9 @@ a.attach-item__name:hover {
 }
 
 .task-card__title {
-  margin: 0 0 8px;
+  flex: 1;
+  min-width: 0;
+  margin: 0;
   font-size: 13px;
   font-weight: 600;
   line-height: 1.3;
@@ -2036,4 +2038,100 @@ a.attach-item__name:hover {
   font-size: 13px;
   font-weight: 600;
   color: #16a34a;
+}
+
+/* ---------- Priority badge on task cards ---------- */
+.task-card__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.task-card__priority {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--p);
+  background: color-mix(in srgb, var(--p) 13%, #fff);
+  border-radius: 999px;
+}
+
+.task-card__priority i {
+  width: 6px;
+  height: 6px;
+  background: var(--p);
+  border-radius: 50%;
+}
+
+/* ---------- Task status + Start button (inside the window) ---------- */
+.status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.status-pill {
+  padding: 4px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 999px;
+}
+
+.status-pill--new { color: #1d4ed8; background: #dbeafe; }
+.status-pill--in_progress { color: #b45309; background: #fef3c7; }
+.status-pill--completed { color: #15803d; background: #dcfce7; }
+.status-pill--approved { color: #fff; background: #16a34a; }
+
+.btn-start-task {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #fff;
+  background: #111827;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.btn-start-task:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.status-row__hint {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+/* Work Submission is locked until the task is started */
+.work-lock {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.work-lock:disabled {
+  opacity: 0.5;
+}
+
+.work-lock__note {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #b45309;
 }
