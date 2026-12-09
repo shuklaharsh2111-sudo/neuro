@@ -30,7 +30,7 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = ''
   }
 
   const adminItems = [
-    { id: 'users', label: 'Users', icon: Users },
+    { id: 'users', label: 'Workforce', icon: Users },
     { id: 'brands', label: 'Brands', icon: BriefcaseBusiness },
     { id: 'active-brands', label: 'Active Brands', icon: Activity },
   ]

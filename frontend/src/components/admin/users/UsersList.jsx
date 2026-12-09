@@ -39,7 +39,7 @@ export default function UsersList({
     return (
       <div className="au-empty">
         <Users size={30} />
-        <p>No users yet. Press “Add User” to create the first one.</p>
+        <p>No users yet. Press “Add Workforce to create the first one.</p>
       </div>
     )
   }

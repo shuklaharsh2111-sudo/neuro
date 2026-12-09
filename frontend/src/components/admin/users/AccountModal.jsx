@@ -67,7 +67,7 @@ export default function AccountModal({ user = null, users = [], me, onClose, onS
         <div className="modal__header">
           <h2 className="modal__title-row">
             {editing ? <Pencil size={17} /> : <UserPlus size={17} />}
-            {editing ? 'Edit account' : 'Add user'}
+            {editing ? 'Edit account' : 'Add workforce'}
           </h2>
 
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
@@ -148,7 +148,7 @@ export default function AccountModal({ user = null, users = [], me, onClose, onS
         <div className="modal__footer">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
           <button type="submit" className="btn btn--primary" disabled={saving}>
-            {saving ? 'Saving…' : editing ? 'Save changes' : 'Add user'}
+            {saving ? 'Saving…' : editing ? 'Save changes' : 'Add Workforce'}
           </button>
         </div>
       </form>

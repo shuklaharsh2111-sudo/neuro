@@ -4,7 +4,7 @@ export default function UsersHeader({ adding, onToggleAdd }) {
   return (
     <header className="admin-header">
       <div>
-        <h1>Users Management</h1>
+        <h1>Workforce Management</h1>
         <p className="content__date">
           Add people, manage workforce profiles, roles and access.
         </p>
@@ -14,7 +14,7 @@ export default function UsersHeader({ adding, onToggleAdd }) {
         <button type="button" className="btn btn--primary" onClick={onToggleAdd}>
           {adding
             ? <><X size={16} /> Close</>
-            : <><UserPlus size={16} /> Add User</>}
+            : <><UserPlus size={16} /> Add Workforce</>}
         </button>
       </div>
     </header>

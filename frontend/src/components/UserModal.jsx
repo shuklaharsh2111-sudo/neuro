@@ -616,13 +616,13 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
 
   const eyebrow = isAdminMode ? 'NEURO · ADMINISTRATION' : 'NEURO · HUMAN RESOURCES'
   const modalTitle = isAdminMode
-    ? (isEdit ? 'Edit User Profile' : 'Add User')
+    ? (isEdit ? 'Edit User Profile' : 'Add Workforce')
     : (isEdit ? 'Edit Employee Profile' : 'Employee Onboarding')
   const modalSubtitle = isAdminMode
     ? 'Manage user account, role, employment details, documents and assets.'
     : 'Manage employee information, employment, documents and assets.'
   const submitLabel = isAdminMode
-    ? (isEdit ? 'Save Changes' : 'Add User')
+    ? (isEdit ? 'Save Changes' : 'Add Workforce')
     : (isEdit ? 'Update Employee' : 'Create Employee')
 
   return (
