@@ -140,7 +140,7 @@ export default function HrDashboard() {
         </div>
 
         <div className="kpi-card">
-          <span className="kpi-label">Present today</span>
+          <span className="kpi-label">Today's Workforce</span>
           <strong className="kpi-value">{val(s?.presentToday)}</strong>
         </div>
 
