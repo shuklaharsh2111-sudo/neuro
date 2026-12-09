@@ -8,6 +8,18 @@ const readSchema = new mongoose.Schema(
   { _id: false }
 )
 
+const attachmentSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true, maxlength: 255 },
+    url: { type: String, required: true },
+    publicId: { type: String, default: '' },
+    resourceType: { type: String, default: '' },
+    mimeType: { type: String, default: '' },
+    size: { type: Number, default: 0 },
+  },
+  { _id: false }
+)
+
 const announcementSchema = new mongoose.Schema(
   {
     title: { type: String, required: true, trim: true, maxlength: 200 },
@@ -21,6 +33,7 @@ const announcementSchema = new mongoose.Schema(
     status: { type: String, enum: ['draft', 'published', 'archived'], default: 'published' },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     creatorName: { type: String, default: '' },
+    attachments: [attachmentSchema],
     readBy: [readSchema],
   },
   { timestamps: true }

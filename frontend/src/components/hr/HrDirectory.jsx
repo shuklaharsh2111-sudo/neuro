@@ -87,7 +87,7 @@ export default function HrDirectory({
     return (
       <div className="au-empty">
         <Users size={30} />
-        <p>No workforce yet. Press “Onboard Workforce to create the first record.</p>
+        <p>No employees yet. Press “Onboard Employee” to create the first record.</p>
       </div>
     )
   }
@@ -106,7 +106,7 @@ export default function HrDirectory({
               if (e.key === 'Escape') setQuery('')
             }}
             placeholder="Search by name, email, ID, role or department"
-            aria-label="Search workforce"
+            aria-label="Search employees"
             autoComplete="off"
           />
 
@@ -170,8 +170,8 @@ export default function HrDirectory({
           <Search size={30} />
           <p>
             {query.trim()
-              ? `No workforce match "${query.trim()}".`
-              : 'No workforce in this view.'}
+              ? `No employees match "${query.trim()}".`
+              : 'No employees in this view.'}
           </p>
 
           {filtered && (
@@ -186,7 +186,7 @@ export default function HrDirectory({
             <table className="au-table">
               <thead>
                 <tr>
-                  <th>Workforce</th>
+                  <th>EMPLOYEE</th>
                   <th>ROLE</th>
                   <th>CONTACT</th>
                   <th>REPORTING MANAGER</th>

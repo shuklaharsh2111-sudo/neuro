@@ -6,10 +6,11 @@ import {
   RefreshCw,
   UserPlus,
   Cake,
-  ChevronDown,
+  Paperclip,
   Megaphone
 } from 'lucide-react'
 import { errMsg } from '../../components/admin/users/userHelpers'
+import AnnouncementModal from '../../components/AnnouncementModal'
 import { Empty, Legend, Donut, Bars, Rows } from '../../components/DashCharts'
 import { C } from '../../components/dashChartColors'
 import { initialsOf, fmtTime, fmtDate, roleName } from './hrUtils'
@@ -20,7 +21,7 @@ import '../../styles/admindash.css'
    row of compact lists. */
 
 const trendParts = [{ key: 'present', label: 'Present', color: C.orange }]
-const roleParts = [{ key: 'count', label: 'Workforce', color: C.orange }]
+const roleParts = [{ key: 'count', label: 'Employees', color: C.orange }]
 const todayParts = [
   { key: 'onTime', label: 'On time', color: C.approved },
   { key: 'late', label: 'Late', color: C.pending },
@@ -51,7 +52,7 @@ export default function HrDashboard() {
   const [loading, setLoading] = useState(true)
   const [reloadKey, setReloadKey] = useState(0)
   const [announcements, setAnnouncements] = useState(null)
-  const [openAnnId, setOpenAnnId] = useState('')
+  const [openAnn, setOpenAnn] = useState(null)
 
   useEffect(() => {
     let cancelled = false
@@ -113,7 +114,7 @@ export default function HrDashboard() {
   const joiners = data?.newJoiners || []
   const birthdays = data?.birthdays || []
   const toggleAnnouncement = (a) => {
-    setOpenAnnId((cur) => (cur === a.id ? '' : a.id))
+    setOpenAnn(a)
     if (!a.isRead) {
       setAnnouncements((list) => list.map((x) => (x.id === a.id ? { ...x, isRead: true } : x)))
       axios.post(`/api/announcements/${a.id}/read`, {}, { withCredentials: true }).catch(() => {})
@@ -138,7 +139,7 @@ export default function HrDashboard() {
         <div className="ad-actions">
           {openAdd && (
             <button type="button" className="ad-link ad-btn" onClick={openAdd}>
-              <UserPlus size={13} /> Onboard Workforce
+              <UserPlus size={13} /> Onboard Employee
             </button>
           )}
 
@@ -160,22 +161,22 @@ export default function HrDashboard() {
       {/* KPI strip */}
       <div className="kpi-grid">
         <div className="kpi-card">
-          <span className="kpi-label">Total Workforce</span>
+          <span className="kpi-label">Total employees</span>
           <strong className="kpi-value">{val(s?.totalEmployees)}</strong>
         </div>
 
         <div className="kpi-card">
-          <span className="kpi-label">Today's Workforce</span>
+          <span className="kpi-label">Present today</span>
           <strong className="kpi-value">{val(s?.presentToday)}</strong>
         </div>
 
         <div className="kpi-card">
-          <span className="kpi-label">Workforce absent</span>
+          <span className="kpi-label">Absent today</span>
           <strong className="kpi-value">{val(s?.absentToday)}</strong>
         </div>
 
         <div className="kpi-card">
-          <span className="kpi-label">Workforce Logged In</span>
+          <span className="kpi-label">Online now</span>
           <strong className="kpi-value">{val(s?.onlineNow)}</strong>
         </div>
 
@@ -190,7 +191,7 @@ export default function HrDashboard() {
         <div className="ad-grid">
           <div className="glass-panel sc-card">
             <h3>Attendance — last 7 days</h3>
-            <p className="sc-sub">Workforce who logged in each day</p>
+            <p className="sc-sub">Employees who logged in each day</p>
 
             {!data || trendTotal === 0 ? (
               <Empty text={loading ? 'Loading…' : 'No data yet'} />
@@ -204,7 +205,7 @@ export default function HrDashboard() {
             <p className="sc-sub">On time, late and absent</p>
 
             {!data || total === 0 ? (
-              <Empty text={loading ? 'Loading…' : 'No Workforce yet'} />
+              <Empty text={loading ? 'Loading…' : 'No employees yet'} />
             ) : (
               <div className="sc-donut-row">
                 <Donut
@@ -233,7 +234,7 @@ export default function HrDashboard() {
             <p className="sc-sub">{total} total · top {roleRows.length || 0} roles</p>
 
             {roleRows.length === 0 ? (
-              <Empty text={loading ? 'Loading…' : 'No workforce yet'} />
+              <Empty text={loading ? 'Loading…' : 'No employees yet'} />
             ) : (
               <Rows rows={roleRows} parts={roleParts} />
             )}
@@ -334,7 +335,7 @@ export default function HrDashboard() {
                     className="ad-row"
                     role="button"
                     tabIndex={0}
-                    aria-expanded={openAnnId === a.id}
+                    aria-haspopup="dialog"
                     style={{ cursor: 'pointer' }}
                     onClick={() => toggleAnnouncement(a)}
                     onKeyDown={(e) => {
@@ -358,24 +359,21 @@ export default function HrDashboard() {
                         <span className={`hr-pill ${a.priority === 'urgent' ? 'absent' : 'doc-pending'}`}>{a.priority}</span>
                       )}
                       {!a.isRead && <span className="hr-pill doc-progress">New</span>}
-                      <ChevronDown
-                        size={15}
-                        style={{ transition: 'transform .2s', transform: openAnnId === a.id ? 'rotate(180deg)' : 'none' }}
-                      />
+                      {a.attachments?.length > 0 && (
+                        <span className="hr-pill" title={`${a.attachments.length} attachment(s)`} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          <Paperclip size={11} /> {a.attachments.length}
+                        </span>
+                      )}
                     </div>
                   </div>
-
-                  {openAnnId === a.id && (
-                    <div className="ad-ann-body" style={{ padding: '4px 14px 14px 58px', fontSize: 13, lineHeight: 1.55, whiteSpace: 'pre-wrap', color: 'var(--text-2, #475569)' }}>
-                      {a.description || 'No details provided.'}
-                    </div>
-                  )}
                 </div>
               ))}
             </div>
           )}
         </div>
       </div>
+
+      {openAnn && <AnnouncementModal announcement={openAnn} onClose={() => setOpenAnn(null)} />}
 
       {/* birthdays (above) and new joiners (bottom) */}
       <div className="ad-bottom">
@@ -420,7 +418,7 @@ export default function HrDashboard() {
 
         <div className="glass-panel ad-panel">
           <div className="ad-attn-head">
-            <h2>New Workforce</h2>
+            <h2>New joiners</h2>
             <span className={`ad-count ${joiners.length ? '' : 'zero'}`}>
               {data ? joiners.length : '–'}
             </span>

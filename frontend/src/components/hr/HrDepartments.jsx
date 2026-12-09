@@ -17,7 +17,7 @@ export default function HrDepartments({ users }) {
 
       <div className="hp-card">
         {rows.length === 0 ? (
-          <p className="hp-empty">No workforce yet.</p>
+          <p className="hp-empty">No employees yet.</p>
         ) : (
           <ul className="hp-bars">
             {rows.map(([dept, count]) => (

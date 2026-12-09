@@ -6,13 +6,13 @@ import axios from 'axios'
 import ConfirmLogoutModal from './ConfirmLogoutModal'
 import '../styles/sidebar.css'
 
-function getInitials(name = 'Workforce') {
+function getInitials(name = 'Employee') {
   return name.trim().split(/\s+/).map(n => n[0]).slice(0, 2).join('').toUpperCase()
 }
 
 export default function Sidebar({ user = {}, isAdmin = false, activeSection = '', onSectionChange }) {
   const manager = user.manager || {}
-  const name = user.name || 'Workforce'
+  const name = user.name || 'Employee'
   const designation = user.designation || user.role || (isAdmin ? 'Administrator' : 'Social Media Manager')
   const department = user.department || 'Management'
   const managerName = manager.name || 'Not Assigned'
@@ -30,7 +30,7 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = ''
   }
 
   const adminItems = [
-    { id: 'users', label: 'Workforce', icon: Users },
+    { id: 'users', label: 'Users', icon: Users },
     { id: 'brands', label: 'Brands', icon: BriefcaseBusiness },
     { id: 'active-brands', label: 'Active Brands', icon: Activity },
   ]
@@ -41,7 +41,7 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = ''
         <div className="sidebar__brand-icon">N</div>
         <div>
           <h2>NEURO</h2>
-          <span>{isAdmin ? 'Admin Workspace' : 'Workforce Portal'}</span>
+          <span>{isAdmin ? 'Admin Workspace' : 'Employee Portal'}</span>
         </div>
       </div>
 
@@ -119,7 +119,7 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = ''
         </button>
 
         <p className="sidebar__footer">
-          NEURO <span>·</span> {isAdmin ? 'Admin Workspace' : 'Workforce Workspace'}
+          NEURO <span>·</span> {isAdmin ? 'Admin Workspace' : 'Employee Workspace'}
         </p>
       </div>
 

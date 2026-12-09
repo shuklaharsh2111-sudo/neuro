@@ -67,7 +67,7 @@ export default function AccountModal({ user = null, users = [], me, onClose, onS
         <div className="modal__header">
           <h2 className="modal__title-row">
             {editing ? <Pencil size={17} /> : <UserPlus size={17} />}
-            {editing ? 'Edit account' : 'Add workforce'}
+            {editing ? 'Edit account' : 'Add user'}
           </h2>
 
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
@@ -140,7 +140,7 @@ export default function AccountModal({ user = null, users = [], me, onClose, onS
           {editing && (
             <p className="muted" style={{ fontSize: 12 }}>
               Passwords are changed from the key icon on the user card. Payroll, documents and
-              other workforce details are managed in the HR panel.
+              other employee details are managed in the HR panel.
             </p>
           )}
         </div>
@@ -148,7 +148,7 @@ export default function AccountModal({ user = null, users = [], me, onClose, onS
         <div className="modal__footer">
           <button type="button" className="btn" onClick={onClose}>Cancel</button>
           <button type="submit" className="btn btn--primary" disabled={saving}>
-            {saving ? 'Saving…' : editing ? 'Save changes' : 'Add Workforce'}
+            {saving ? 'Saving…' : editing ? 'Save changes' : 'Add user'}
           </button>
         </div>
       </form>
