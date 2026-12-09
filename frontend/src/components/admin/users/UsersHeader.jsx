@@ -6,7 +6,7 @@ export default function UsersHeader({ adding, onToggleAdd }) {
       <div>
         <h1>Users Management</h1>
         <p className="content__date">
-          Add people, manage employee profiles, roles and access.
+          Add people, manage workforce profiles, roles and access.
         </p>
       </div>
 

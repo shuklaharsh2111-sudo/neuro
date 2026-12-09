@@ -140,7 +140,7 @@ export default function AccountModal({ user = null, users = [], me, onClose, onS
           {editing && (
             <p className="muted" style={{ fontSize: 12 }}>
               Passwords are changed from the key icon on the user card. Payroll, documents and
-              other employee details are managed in the HR panel.
+              other workforce details are managed in the HR panel.
             </p>
           )}
         </div>
