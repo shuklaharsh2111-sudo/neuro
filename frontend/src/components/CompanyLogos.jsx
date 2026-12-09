@@ -40,6 +40,7 @@ export default function CompanyLogos({ user, companies = [], tasks = [], onTaskS
   const [showOverdue, setShowOverdue] = useState(true)
   const [showBoxes, setShowBoxes] = useState(true)
   const [showNewTask, setShowNewTask] = useState(false)
+  const [openTask, setOpenTask] = useState(null) // an existing task being viewed/edited
 
   const rowRef = useRef(null)
   const logoRefs = useRef({})
@@ -187,7 +188,10 @@ export default function CompanyLogos({ user, companies = [], tasks = [], onTaskS
                         onAction={col.status === 'new' ? () => setShowNewTask(true) : undefined}
                         actionLabel={col.status === 'new' ? 'Add new task' : undefined}
                       />
-                      <TaskCards tasks={companyTasks.filter((t) => t.status === col.status)} />
+                      <TaskCards
+                        tasks={companyTasks.filter((t) => t.status === col.status)}
+                        onOpen={setOpenTask}
+                      />
                     </div>
                   ))}
                 </div>
@@ -196,6 +200,17 @@ export default function CompanyLogos({ user, companies = [], tasks = [], onTaskS
 
           </div>
         </div>
+      )}
+
+      {openTask && selected && (
+        <NewTaskModal
+          key={openTask.id}
+          user={user}
+          company={selected}
+          task={openTask}
+          onClose={() => setOpenTask(null)}
+          onSaved={onTaskSaved}
+        />
       )}
 
       {showNewTask && selected && (

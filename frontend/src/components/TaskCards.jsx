@@ -47,13 +47,25 @@ function Avatar({ person }) {
   )
 }
 
-function TaskCard({ task, overdue }) {
+function TaskCard({ task, overdue, onOpen }) {
   const { attachments, comments, checklist } = taskCounts(task)
   const people = task.people || []
   const extra = people.length - MAX_AVATARS
 
   return (
-    <li className={`task-card${overdue ? ' task-card--overdue' : ''}`}>
+    <li
+      className={`task-card${overdue ? ' task-card--overdue' : ''}`}
+      role="button"
+      tabIndex={0}
+      onClick={() => onOpen?.(task)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          onOpen?.(task)
+        }
+      }}
+      aria-label={`Open task ${task.title}`}
+    >
       <p className="task-card__title" title={task.title}>
         {task.title}
       </p>
@@ -109,7 +121,7 @@ function TaskCard({ task, overdue }) {
 }
 
 // The tasks of one status box (New, Work in Progress, ...).
-export default function TaskCards({ tasks }) {
+export default function TaskCards({ tasks, onOpen }) {
   if (tasks.length === 0) return <p className="task-cards__empty">No tasks</p>
 
   const today = new Date().toISOString().slice(0, 10)
@@ -118,7 +130,12 @@ export default function TaskCards({ tasks }) {
   return (
     <ul className="task-cards">
       {tasks.map((task) => (
-        <TaskCard key={task.id} task={task} overdue={isOpen(task) && Boolean(task.dueDate) && task.dueDate < today} />
+        <TaskCard
+          key={task.id}
+          task={task}
+          overdue={isOpen(task) && Boolean(task.dueDate) && task.dueDate < today}
+          onOpen={onOpen}
+        />
       ))}
     </ul>
   )

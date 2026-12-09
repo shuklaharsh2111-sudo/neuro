@@ -1899,8 +1899,19 @@ a.attach-item__name:hover {
 .status-col {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
+  padding: 12px;
+  background: #fff;
+  border-radius: 14px;
+}
+
+/* The count card becomes the header of the box, with the tasks listed inside it. */
+.company-toast .status-col .stat-card {
+  padding: 2px 2px 6px;
+  background: transparent;
+  border-bottom: 1px solid #eef0f3;
+  border-radius: 0;
 }
 
 .task-cards {
@@ -1917,15 +1928,25 @@ a.attach-item__name:hover {
 .task-cards__empty {
   margin: 2px 4px 0;
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.45);
+  color: #9ca3af;
 }
 
 .task-card {
   padding: 10px 12px;
   color: #1f2937;
-  background: #fff;
+  background: #f4f6f9;
   border-left: 3px solid #cbd5e1;
   border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.task-card:hover,
+.task-card:focus-visible {
+  background: #eaeef5;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.1);
+  outline: none;
+  transform: translateY(-1px);
 }
 
 .task-card--overdue {
@@ -1981,7 +2002,7 @@ a.attach-item__name:hover {
   font-weight: 700;
   color: #fff;
   background: #475569;
-  border: 2px solid #fff;
+  border: 2px solid #f4f6f9;
   border-radius: 50%;
   object-fit: cover;
 }
@@ -1999,4 +2020,20 @@ a.attach-item__name:hover {
   .company-toast__boxes .stats-grid {
     grid-template-columns: repeat(2, 1fr);
   }
+}
+
+/* ---------- New-task window: only the Brief until the task is added ---------- */
+.modal.modal--compact {
+  width: min(760px, 100%);
+}
+
+.modal__boxes.modal__boxes--single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.form-note {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #16a34a;
 }
