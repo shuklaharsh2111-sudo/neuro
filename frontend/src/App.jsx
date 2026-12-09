@@ -7,6 +7,9 @@ import CompanyLogos from './components/CompanyLogos'
 import AnnouncementFeed from './components/AnnouncementFeed'
 import { decorateCompany } from './data/dashboardData'
 import './App.css'
+import './styles/dark.generated.css'
+import ThemeToggle from './components/ThemeToggle'
+import './styles/theme.css'
 
 function getGreeting() {
   const hour = new Date().getHours()
@@ -118,6 +121,7 @@ function App() {
 
   return (
     <div className="app-bg">
+      <ThemeToggle />
       <div className="app-window">
         <Sidebar user={user} />
 

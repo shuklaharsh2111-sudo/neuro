@@ -10,6 +10,9 @@ import '../../styles/admin.css'
 import '../../styles/adminshell.css'
 import '../../styles/adminusers.css'
 import '../../styles/hr.css'
+import '../../styles/dark.generated.css'
+import ThemeToggle from '../../components/ThemeToggle'
+import '../../styles/theme.css'
 
 // Shell for every /hr page: checks the session once, then shows the HR sidebar.
 // Employee data and the onboard/edit modal live here so both pages share them.
@@ -85,6 +88,7 @@ export default function HrLayout() {
 
   return (
     <div className="app-bg">
+      <ThemeToggle />
       <div className="app-window admin-shell">
         <HrSidebar me={me} onLogout={() => setConfirmingLogout(true)} />
 
