@@ -19,9 +19,9 @@ const LABEL = { new: 'New', in_progress: 'Work in Progress', completed: 'Complet
 
 // What happens to the work when a task goes back to this stage.
 const BACK_DETAIL = {
-  new: 'resets it to the start. It will need to be started again before more work can be submitted.',
-  in_progress: 'reopens it for work. Its attachments and approvals stay saved.',
-  completed: 'takes away its approval. Its attachments stay saved.',
+  new: 'resets it fully. All attachments, approvals and comments are cleared, and it will need to be started again.',
+  in_progress: 'reopens it for work. All attachments and approvals are cleared so the work can be submitted again.',
+  completed: 'takes away its approvals. Its attachments stay saved.',
 }
 
 const OVERDUE_DELAY_MS = 450

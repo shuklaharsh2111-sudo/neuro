@@ -269,6 +269,23 @@ router.post('/:id/start', async (req, res) => {
 const RANK = { new: 0, in_progress: 1, completed: 2, approved: 3 }
 const STAGE_LABEL = { new: 'New', in_progress: 'Work in Progress', completed: 'Completed', approved: 'Approved' }
 
+// Going backwards resets the work so it matches the stage the task lands in.
+//  - New              : everything is wiped (attachments, approvals, comments); it must be started again.
+//  - Work in Progress : attachments and approvals are wiped; comments stay.
+//  - Completed        : only the approvals are wiped; attachments stay.
+const clearReviews = (subs) => (subs || []).map((s) => ({ ...(s || {}), reviews: {} }))
+
+function resetForStage(task, to) {
+  if (to === 'new') {
+    task.submissions = []
+    task.comments = []
+  } else if (to === 'in_progress') {
+    task.submissions = []
+  } else if (to === 'completed') {
+    task.submissions = clearReviews(task.submissions)
+  }
+}
+
 router.post('/:id/move', async (req, res) => {
   if (!validId(req.params.id)) return res.status(404).json({ message: 'Task not found' })
   const task = await Task.findOne({ _id: req.params.id, ...visibleTo(req.user) })
@@ -286,6 +303,7 @@ router.post('/:id/move', async (req, res) => {
           message: `This task is ${STAGE_LABEL[from]}. Confirm to move it back to ${STAGE_LABEL[to]}.`,
         })
       }
+      resetForStage(task, to)
       task.status = to
     } else {
       // Moving forward starts the task, then checks the work supports the target stage.
