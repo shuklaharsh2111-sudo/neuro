@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import axios from 'axios'
 import Sidebar from './components/Sidebar'
 import StatCard from './components/StatCard'
 import CompanyLogos from './components/CompanyLogos'
 import AnnouncementFeed from './components/AnnouncementFeed'
-import { companies } from './data/dashboardData'
+import { decorateCompany } from './data/dashboardData'
 import './App.css'
 
 function getGreeting() {
@@ -19,28 +19,40 @@ function App() {
   const navigate = useNavigate()
   const location = useLocation()
   const [data, setData] = useState(null)
+  const [tasks, setTasks] = useState([])
+  const [rawCompanies, setRawCompanies] = useState([])
   const [error, setError] = useState('')
 
-  // Gate the dashboard behind login: no valid session -> go to the login page.
+  // Loads everything from the backend. A 401 means "not signed in" -> go to the login page.
+  // Called again after a task is added so every number on the page stays in step.
+  const load = useCallback(
+    () =>
+      Promise.all([
+        axios.get('/api/dashboard', { withCredentials: true }),
+        axios.get('/api/tasks', { withCredentials: true }),
+        axios.get('/api/companies', { withCredentials: true }),
+      ])
+        .then(([dash, taskRes, companyRes]) => {
+          setData(dash.data)
+          setTasks(taskRes.data)
+          setRawCompanies(companyRes.data)
+          setError('')
+        })
+        .catch((err) => {
+          if (err.response?.status === 401) {
+            navigate('/login', { replace: true, state: { from: location.pathname } })
+          } else {
+            setError('Could not reach the server. Is the backend running?')
+          }
+        }),
+    [navigate, location.pathname]
+  )
+
   useEffect(() => {
-    let cancelled = false
-    axios
-      .get('/api/dashboard', { withCredentials: true })
-      .then((res) => {
-        if (!cancelled) setData(res.data)
-      })
-      .catch((err) => {
-        if (cancelled) return
-        if (err.response?.status === 401) {
-          navigate('/login', { replace: true, state: { from: location.pathname } })
-        } else {
-          setError('Could not reach the server. Is the backend running?')
-        }
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [navigate, location.pathname])
+    load()
+  }, [load])
+
+  const companies = useMemo(() => rawCompanies.map(decorateCompany), [rawCompanies])
 
   // Lightweight heartbeat so the admin's attendance view knows this user is still here.
   useEffect(() => {
@@ -134,7 +146,7 @@ function App() {
 
           <section>
             <h2 className="section-title">Active Brands</h2>
-            <CompanyLogos user={user} />
+            <CompanyLogos user={user} companies={companies} tasks={tasks} onTaskSaved={load} />
           </section>
         </main>
       </div>

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CirclePlus, Loader, CircleCheck, BadgeCheck, TriangleAlert } from 'lucide-react'
 import StatCard from './StatCard'
 import NewTaskModal from './NewTaskModal'
-import { companies, getCompanyStats, getCompanyOverdueTasks } from '../data/dashboardData'
+import { getTaskStats, getCompanyOverdueTasks } from '../data/dashboardData'
 
 const OVERDUE_DELAY_MS = 450
 const BOXES_DELAY_MS = 900
@@ -24,9 +24,11 @@ function CompanyLogo({ company }) {
   )
 }
 
-export default function CompanyLogos({ user }) {
+export default function CompanyLogos({ user, companies = [], tasks = [], onTaskSaved }) {
   // First company is open by default so the section never looks empty.
-  const [selectedId, setSelectedId] = useState(companies[0].id)
+  // `pickedId` is undefined until the person clicks a logo; null means they closed the panel.
+  const [pickedId, setPickedId] = useState(undefined)
+  const selectedId = pickedId === undefined ? (companies[0]?.id ?? null) : pickedId
   const [showOverdue, setShowOverdue] = useState(true)
   const [showBoxes, setShowBoxes] = useState(true)
   const [showNewTask, setShowNewTask] = useState(false)
@@ -38,8 +40,8 @@ export default function CompanyLogos({ user }) {
   const timersRef = useRef([])
 
   const selected = companies.find((c) => c.id === selectedId)
-  const stats = selected ? getCompanyStats(selected.id) : null
-  const overdueTasks = selected ? getCompanyOverdueTasks(selected.id) : []
+  const stats = selected ? getTaskStats(tasks.filter((t) => t.company === selected.id)) : null
+  const overdueTasks = selected ? getCompanyOverdueTasks(tasks, selected.id) : []
 
   // Place the toast under the chosen logo and point its arrow at it.
   useLayoutEffect(() => {
@@ -71,11 +73,11 @@ export default function CompanyLogos({ user }) {
     setShowOverdue(false)
     setShowBoxes(false)
     if (id === selectedId) {
-      setSelectedId(null)
+      setPickedId(null)
       return
     }
     // Summary first, then the overdue box, then the task boxes.
-    setSelectedId(id)
+    setPickedId(id)
     timersRef.current = [
       setTimeout(() => setShowOverdue(true), OVERDUE_DELAY_MS),
       setTimeout(() => setShowBoxes(true), BOXES_DELAY_MS),
@@ -89,6 +91,10 @@ export default function CompanyLogos({ user }) {
     { label: 'Approved', value: stats.approved },
     { label: 'Overdue', value: stats.overdue },
   ]
+
+  if (companies.length === 0) {
+    return <p className="company-toast__none">No brands yet. An admin can add brands from the Admin panel.</p>
+  }
 
   return (
     <div>
@@ -181,7 +187,14 @@ export default function CompanyLogos({ user }) {
         </div>
       )}
 
-      {showNewTask && <NewTaskModal user={user} onClose={() => setShowNewTask(false)} />}
+      {showNewTask && selected && (
+        <NewTaskModal
+          user={user}
+          company={selected}
+          onClose={() => setShowNewTask(false)}
+          onSaved={onTaskSaved}
+        />
+      )}
     </div>
   )
 }

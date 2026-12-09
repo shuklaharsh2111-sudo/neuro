@@ -3,6 +3,7 @@ import mongoose from 'mongoose'
 import connectDB from './config/db.js'
 import User from './models/User.js'
 import Task from './models/Task.js'
+import Company from './models/Company.js'
 
 const daysFromNow = (d) => {
   const date = new Date()
@@ -43,30 +44,44 @@ const demo = await User.create({
   manager: manager._id,
 })
 
+// Sample brands (kept if they already exist, so real brands are never wiped).
+const brandNames = ['Apex Health', 'Bluewave Labs', 'Cedar Systems', 'Delta Diagnostics', 'Evergreen Clinics']
+const brands = []
+for (const name of brandNames) {
+  const nameKey = name.toLowerCase()
+  const brand =
+    (await Company.findOne({ nameKey })) || (await Company.create({ name, nameKey }))
+  brands.push(brand)
+}
+
+// [title, status, days from today, brand index]
 const rows = [
-  ['Review patient intake form', 'new', 2],
-  ['Update MRI report template', 'new', 4],
-  ['Schedule team sync', 'new', 1],
-  ['Send compliance documents', 'new', -2],
-  ['Validate scan upload pipeline', 'in_progress', 3],
-  ['Prepare weekly summary', 'in_progress', 1],
-  ['Fix OCR parsing issue', 'in_progress', -1],
-  ['Onboard new clinician', 'completed', -3],
-  ['Archive old case files', 'completed', -2],
-  ['Audit access permissions', 'completed', -5],
+  ['Review patient intake form', 'new', 2, 0],
+  ['Update MRI report template', 'new', 4, 1],
+  ['Schedule team sync', 'new', 1, 2],
+  ['Send compliance documents', 'new', -2, 3],
+  ['Validate scan upload pipeline', 'in_progress', 3, 3],
+  ['Prepare weekly summary', 'in_progress', 1, 0],
+  ['Fix OCR parsing issue', 'in_progress', -1, 4],
+  ['Onboard new clinician', 'completed', -3, 1],
+  ['Archive old case files', 'completed', -2, 2],
+  ['Audit access permissions', 'completed', -5, 4],
+  ['Sign off clinic SOP', 'approved', -4, 0],
+  ['Approve vendor contract', 'approved', -1, 1],
 ]
 
 await Task.insertMany(
-  rows.map(([title, status, days]) => ({
+  rows.map(([title, status, days, brand]) => ({
     title,
     status,
     dueDate: daysFromNow(days),
+    company: brands[brand]._id,
     assignedTo: demo._id,
+    createdBy: demo._id,
   }))
 )
 
 console.log('Seeded. Demo login: demo@neuro.com / demo1234')
 console.log('Admin login: admin@neuro.com / admin1234')
 console.log('HR login:    hr@neuro.com / hr123456')
-console.log('Admin login: admin@neuro.com / admin1234  (change this password!)')
 await mongoose.disconnect()
