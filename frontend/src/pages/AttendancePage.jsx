@@ -258,7 +258,7 @@ function CurrentDay() {
         <table className="user-table">
           <thead>
             <tr>
-              <th>Employee</th><th>Role</th><th>Status</th><th>First login</th><th>Last logout</th><th>Time today</th>
+              <th>Workforce</th><th>Role</th><th>Status</th><th>First login</th><th>Last logout</th><th>Time today</th>
             </tr>
           </thead>
           <tbody>
@@ -392,7 +392,7 @@ function DayHistory() {
       <div className="table-wrap">
         <table className="user-table">
           <thead>
-            <tr><th>Employee</th><th>Role</th><th>Login</th><th>Logout</th><th>Duration</th></tr>
+            <tr><th>Workforce</th><th>Role</th><th>Login</th><th>Logout</th><th>Duration</th></tr>
           </thead>
           <tbody>
             {loading && !data && <EmptyRow cols={5}>Loading…</EmptyRow>}
@@ -500,7 +500,7 @@ function MonthlyAttendance() {
           />
         </div>
         <RoleSelect value={role} onChange={setRole} />
-        <SearchBox value={query} onChange={setQuery} placeholder="Search employee" />
+        <SearchBox value={query} onChange={setQuery} placeholder="Search Workforce" />
       </div>
 
       <Summary
@@ -515,12 +515,12 @@ function MonthlyAttendance() {
         <table className="user-table">
           <thead>
             <tr>
-              <th>Employee</th><th>Role</th><th>Avg. Login</th><th>Avg. Logout</th><th>Working Days</th><th>Absent Days</th>
+              <th>Workforce</th><th>Role</th><th>Avg. Login</th><th>Avg. Logout</th><th>Working Days</th><th>Absent Days</th>
             </tr>
           </thead>
           <tbody>
             {loading && !data && <EmptyRow cols={6}>Loading monthly attendance…</EmptyRow>}
-            {data && shown.length === 0 && <EmptyRow cols={6}>No employees found.</EmptyRow>}
+            {data && shown.length === 0 && <EmptyRow cols={6}>No workforce found.</EmptyRow>}
             {shown.map((r) => {
               const expanded = expandedId === r.id
               return (

@@ -6,13 +6,13 @@ import axios from 'axios'
 import ConfirmLogoutModal from './ConfirmLogoutModal'
 import '../styles/sidebar.css'
 
-function getInitials(name = 'Employee') {
+function getInitials(name = 'Workforce') {
   return name.trim().split(/\s+/).map(n => n[0]).slice(0, 2).join('').toUpperCase()
 }
 
 export default function Sidebar({ user = {}, isAdmin = false, activeSection = '', onSectionChange }) {
   const manager = user.manager || {}
-  const name = user.name || 'Employee'
+  const name = user.name || 'Workforce'
   const designation = user.designation || user.role || (isAdmin ? 'Administrator' : 'Social Media Manager')
   const department = user.department || 'Management'
   const managerName = manager.name || 'Not Assigned'
@@ -41,7 +41,7 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = ''
         <div className="sidebar__brand-icon">N</div>
         <div>
           <h2>NEURO</h2>
-          <span>{isAdmin ? 'Admin Workspace' : 'Employee Portal'}</span>
+          <span>{isAdmin ? 'Admin Workspace' : 'Workforce Portal'}</span>
         </div>
       </div>
 
@@ -119,7 +119,7 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = ''
         </button>
 
         <p className="sidebar__footer">
-          NEURO <span>·</span> {isAdmin ? 'Admin Workspace' : 'Employee Workspace'}
+          NEURO <span>·</span> {isAdmin ? 'Admin Workspace' : 'Workforce Workspace'}
         </p>
       </div>
 

@@ -10,7 +10,7 @@ export default function HrPageHeader({ title, subtitle, onOnboard }) {
 
       <div className="admin-header__right">
         <button type="button" className="btn btn--primary" onClick={onOnboard}>
-          <UserPlus size={16} /> Onboard Employee
+          <UserPlus size={16} /> Onboard Workforce
         </button>
       </div>
     </header>

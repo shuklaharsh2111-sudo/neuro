@@ -641,7 +641,7 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
 
         <form onSubmit={handleSubmit} className="hr-modal-form">
           <Section title="01 · Basic Information" icon={UserRound}>
-            <Input label="Employee ID" value={form.employeeId} onChange={value => setForm(prev => ({ ...prev, employeeId: value }))} placeholder="Auto-generated if empty" />
+            <Input label="Workforce ID" value={form.employeeId} onChange={value => setForm(prev => ({ ...prev, employeeId: value }))} placeholder="Auto-generated if empty" />
             <Input label="Full Name" value={form.name} required onChange={value => setForm(prev => ({ ...prev, name: value }))} />
 
             {!isEdit && (
