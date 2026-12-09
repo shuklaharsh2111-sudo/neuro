@@ -505,9 +505,9 @@ function MonthlyAttendance() {
 
       <Summary
         items={[
-          ['Employees', totals.employees, null, 'Active accounts'],
+          ['Workforce', totals.employees, null, 'Active accounts'],
           ['Working days', totals.working, null, 'Days with a login'],
-          ['Absent days', totals.absent, totals.absent ? 'bad' : null, 'Working days with no login'],
+          ['Workforce Absent', totals.absent, totals.absent ? 'bad' : null, 'Working days with no login'],
         ]}
       />
 
