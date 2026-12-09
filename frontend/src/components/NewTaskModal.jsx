@@ -384,37 +384,88 @@ function AttachBox({
   )
 }
 
-export default function NewTaskModal({ user, company, onClose, onSaved }) {
+const EMPTY_SUB = { files: [], links: [], reviews: {}, comments: {} }
+
+const padTo = (list, n) => {
+  const out = [...list]
+  while (out.length < n) out.push('')
+  return out
+}
+
+// Starting values for the form: blank for a new task, the saved values for an existing one.
+function initialFrom(task) {
+  const deliverables = padTo(task?.deliverables || [], 2)
+  const submissions = {}
+  ;(task?.submissions || []).forEach((s, i) => {
+    submissions[i] = {
+      files: s.files || [],
+      links: s.links || [],
+      reviews: s.reviews || {},
+      comments: s.comments || {},
+    }
+  })
+  const comments = task?.comments || []
+  const memberIds = task?.members || []
+  return {
+    title: task?.title || '',
+    status: task?.status || 'new',
+    dueDate: task?.dueDate || '',
+    dueTime: task?.dueTime || '',
+    reminder: task?.reminder?.preset || 'none',
+    customAmount: task?.reminder?.amount || 3,
+    customUnit: task?.reminder?.unit || 'days',
+    members: (task?.people || [])
+      .filter((p) => memberIds.includes(p.id))
+      .map((p) => ({ id: p.id, name: p.name })),
+    description: task?.description || '',
+    references: task?.references?.files || [],
+    referenceLinks: task?.references?.links || [],
+    deliverables,
+    competitors: padTo(task?.competitors || [], 3),
+    submissions,
+    comments,
+    snapshot: JSON.stringify({
+      s: deliverables.map((_, i) => submissions[i] || EMPTY_SUB),
+      comments,
+    }),
+  }
+}
+
+export default function NewTaskModal({ user, company, task, onClose, onSaved }) {
+  const isEdit = Boolean(task)
+  const [init] = useState(() => initialFrom(task))
   // Brief
-  const [title, setTitle] = useState('')
-  const [dueDate, setDueDate] = useState('')
-  const [dueTime, setDueTime] = useState('')
+  const [title, setTitle] = useState(init.title)
+  const [status, setStatus] = useState(init.status)
+  const [dueDate, setDueDate] = useState(init.dueDate)
+  const [dueTime, setDueTime] = useState(init.dueTime)
   const [panel, setPanel] = useState(null) // 'due' | 'members' | null: one open at a time
-  const [reminder, setReminder] = useState('none')
-  const [customAmount, setCustomAmount] = useState(3)
-  const [customUnit, setCustomUnit] = useState('days')
-  const [members, setMembers] = useState([])
-  const [description, setDescription] = useState('')
-  const [references, setReferences] = useState([])
-  const [referenceLinks, setReferenceLinks] = useState([])
-  const [deliverables, setDeliverables] = useState(['', ''])
-  const [competitors, setCompetitors] = useState(['', '', ''])
+  const [reminder, setReminder] = useState(init.reminder)
+  const [customAmount, setCustomAmount] = useState(init.customAmount)
+  const [customUnit, setCustomUnit] = useState(init.customUnit)
+  const [members, setMembers] = useState(init.members)
+  const [description, setDescription] = useState(init.description)
+  const [references, setReferences] = useState(init.references)
+  const [referenceLinks, setReferenceLinks] = useState(init.referenceLinks)
+  const [deliverables, setDeliverables] = useState(init.deliverables)
+  const [competitors, setCompetitors] = useState(init.competitors)
   const [titleError, setTitleError] = useState(false)
   const [started, setStarted] = useState(false)
-  const [taskId, setTaskId] = useState(null)
+  const [taskId, setTaskId] = useState(task?.id ?? null)
+  const [savedNote, setSavedNote] = useState('')
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
   const [teamMembers, setTeamMembers] = useState([])
 
   // Work submission: attachments and links per deliverable (keyed by deliverable index)
-  const [submissions, setSubmissions] = useState({})
+  const [submissions, setSubmissions] = useState(init.submissions)
   // Which role the person using this window reviews as (QC, Management or Client)
   const [myRole, setMyRole] = useState(
     REVIEWERS.some((r) => r.id === user.reviewerRole) ? user.reviewerRole : 'qc'
   )
 
   // Comments
-  const [comments, setComments] = useState([])
+  const [comments, setComments] = useState(init.comments)
   const [commentText, setCommentText] = useState('')
 
   // People who can be added to the task come from the backend.
@@ -480,6 +531,39 @@ export default function NewTaskModal({ user, company, onClose, onSaved }) {
 
   const submissionList = () => deliverables.map((_, i) => getSub(i))
 
+  const briefFields = () => ({
+    title: title.trim(),
+    description,
+    dueDate,
+    dueTime,
+    reminder: { preset: reminder, amount: Number(customAmount), unit: customUnit },
+    members: members.map((m) => m.id),
+    references: { files: references, links: referenceLinks },
+    deliverables,
+    competitors,
+  })
+
+  // Existing task: save the Brief changes (status included).
+  const saveChanges = async () => {
+    if (!title.trim()) {
+      setTitleError(true)
+      return
+    }
+    setTitleError(false)
+    setSaveError('')
+    setSavedNote('')
+    setSaving(true)
+    try {
+      await axios.patch(`/api/tasks/${taskId}`, { ...briefFields(), status }, { withCredentials: true })
+      setSavedNote('Changes saved.')
+      onSaved?.()
+    } catch (err) {
+      setSaveError(err.response?.data?.message || 'Could not save the changes. Please try again.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   // Saves the task to the backend. The work-submission and comment boxes keep saving
   // automatically afterwards (see the effect below).
   const startWork = async () => {
@@ -494,16 +578,8 @@ export default function NewTaskModal({ user, company, onClose, onSaved }) {
       const { data } = await axios.post(
         '/api/tasks',
         {
-          title: title.trim(),
-          description,
+          ...briefFields(),
           company: company?.id,
-          dueDate,
-          dueTime,
-          reminder: { preset: reminder, amount: Number(customAmount), unit: customUnit },
-          members: members.map((m) => m.id),
-          references: { files: references, links: referenceLinks },
-          deliverables,
-          competitors,
           submissions: submissionList(),
           comments,
         },
@@ -521,7 +597,7 @@ export default function NewTaskModal({ user, company, onClose, onSaved }) {
   }
 
   // After the task exists, save changes to submissions, reviews and comments as they happen.
-  const [lastSaved, setLastSaved] = useState(null)
+  const [lastSaved, setLastSaved] = useState(isEdit ? init.snapshot : null)
   const extrasSnapshot = JSON.stringify({ s: submissionList(), comments })
   useEffect(() => {
     if (!taskId) return undefined
@@ -563,20 +639,20 @@ export default function NewTaskModal({ user, company, onClose, onSaved }) {
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div
-        className="modal"
+        className={`modal${taskId ? '' : ' modal--compact'}`}
         role="dialog"
         aria-modal="true"
         aria-label="New task"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal__header">
-          <h2>New Task{company ? ` · ${company.name}` : ''}</h2>
+          <h2>{isEdit ? 'Edit Task' : 'New Task'}{company ? ` · ${company.name}` : ''}</h2>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
             <X size={20} />
           </button>
         </div>
 
-        <div className="modal__boxes">
+        <div className={`modal__boxes${taskId ? '' : ' modal__boxes--single'}`}>
           {/* ---------------- Brief ---------------- */}
           <section className="modal-box modal-box--wide">
             <h3 className="modal-box__title">
@@ -598,6 +674,18 @@ export default function NewTaskModal({ user, company, onClose, onSaved }) {
                   />
                   {titleError && <em className="field__error">Please enter a task title.</em>}
                 </label>
+
+                {isEdit && (
+                  <label className="field">
+                    <span>Status</span>
+                    <select value={status} onChange={(e) => setStatus(e.target.value)}>
+                      <option value="new">New</option>
+                      <option value="in_progress">Work in Progress</option>
+                      <option value="completed">Completed</option>
+                      <option value="approved">Approved</option>
+                    </select>
+                  </label>
+                )}
 
                 {/* 2 + 3. Due date and assigned members: two buttons on one line, one panel open at a time */}
                 <div className="brief__line">
@@ -788,12 +876,16 @@ export default function NewTaskModal({ user, company, onClose, onSaved }) {
 
             <button
               type="button"
-              className={`btn-start${started ? ' btn-start--done' : ''}`}
-              onClick={startWork}
-              disabled={started || saving}
+              className={`btn-start${!isEdit && started ? ' btn-start--done' : ''}`}
+              onClick={isEdit ? saveChanges : startWork}
+              disabled={saving || (!isEdit && started)}
             >
               {saving ? (
-                'Adding…'
+                isEdit ? 'Saving…' : 'Adding…'
+              ) : isEdit ? (
+                <>
+                  <Check size={16} /> Save changes
+                </>
               ) : started ? (
                 <>
                   <Check size={16} /> Task added
@@ -804,6 +896,7 @@ export default function NewTaskModal({ user, company, onClose, onSaved }) {
                 </>
               )}
             </button>
+            {savedNote && <p className="form-note">{savedNote}</p>}
             {saveError && (
               <p className="form-error" role="alert">
                 {saveError}
@@ -811,6 +904,8 @@ export default function NewTaskModal({ user, company, onClose, onSaved }) {
             )}
           </section>
 
+          {taskId && (
+            <>
           {/* ---------------- Work Submission ---------------- */}
           <section className="modal-box">
             <h3 className="modal-box__title">
@@ -895,6 +990,8 @@ export default function NewTaskModal({ user, company, onClose, onSaved }) {
               Post comment
             </button>
           </section>
+            </>
+          )}
         </div>
       </div>
     </div>
