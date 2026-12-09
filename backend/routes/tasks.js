@@ -263,6 +263,49 @@ router.post('/:id/start', async (req, res) => {
   res.json(serializeTask(task))
 })
 
+// Drag and drop between boxes.
+//  - Backwards (e.g. Completed -> New): allowed, but the caller must send confirm: true.
+//  - Forwards: allowed only when the work really is at that stage (see deriveStatus).
+const RANK = { new: 0, in_progress: 1, completed: 2, approved: 3 }
+const STAGE_LABEL = { new: 'New', in_progress: 'Work in Progress', completed: 'Completed', approved: 'Approved' }
+
+router.post('/:id/move', async (req, res) => {
+  if (!validId(req.params.id)) return res.status(404).json({ message: 'Task not found' })
+  const task = await Task.findOne({ _id: req.params.id, ...visibleTo(req.user) })
+  if (!task) return res.status(404).json({ message: 'Task not found' })
+
+  const to = req.body?.status
+  if (!Object.hasOwn(RANK, to)) throw bad('Invalid status')
+  const from = task.status
+
+  if (to !== from) {
+    if (RANK[to] < RANK[from]) {
+      if (req.body?.confirm !== true) {
+        return res.status(409).json({
+          needsConfirm: true,
+          message: `This task is ${STAGE_LABEL[from]}. Confirm to move it back to ${STAGE_LABEL[to]}.`,
+        })
+      }
+      task.status = to
+    } else {
+      // Moving forward starts the task, then checks the work supports the target stage.
+      task.status = 'in_progress'
+      const reached = deriveStatus(task)
+      if (RANK[reached] < RANK.completed && RANK[to] >= RANK.completed) {
+        throw bad('Attach work to every deliverable before moving this task to Completed.')
+      }
+      if (RANK[to] > RANK[reached]) {
+        throw bad('QC, Management and the Client must approve every attachment before this task can be Approved.')
+      }
+      task.status = to
+    }
+    await task.save()
+  }
+
+  await task.populate('assignedTo members', PEOPLE_FIELDS)
+  res.json(serializeTask(task))
+})
+
 router.delete('/:id', async (req, res) => {
   if (!validId(req.params.id)) return res.status(404).json({ message: 'Task not found' })
   // Only the owner/creator (or an admin) may delete; people who were just added may not.

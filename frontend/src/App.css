@@ -2135,3 +2135,51 @@ a.attach-item__name:hover {
   font-weight: 600;
   color: #b45309;
 }
+
+/* ---------- Drag and drop between status boxes ---------- */
+.task-card {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.task-card--dragging {
+  opacity: 0.4;
+}
+
+.status-col {
+  transition: outline-color 0.12s ease, background 0.12s ease;
+  outline: 2px dashed transparent;
+  outline-offset: -2px;
+}
+
+.status-col--over {
+  background: #eef4ff;
+  outline-color: #3b82f6;
+}
+
+.move-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 9px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #7f1d1d;
+  background: #fee2e2;
+  border-radius: 10px;
+}
+
+.move-error span {
+  flex: 1;
+}
+
+.move-error button {
+  padding: 0 4px;
+  font-size: 18px;
+  line-height: 1;
+  color: inherit;
+  background: none;
+  border: none;
+  cursor: pointer;
+}

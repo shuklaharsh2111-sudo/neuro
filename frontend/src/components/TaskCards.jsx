@@ -48,7 +48,7 @@ function Avatar({ person }) {
   )
 }
 
-function TaskCard({ task, overdue, onOpen }) {
+function TaskCard({ task, overdue, onOpen, onDragStart, onDragEnd, dragging }) {
   const { attachments, comments, checklist } = taskCounts(task)
   const people = task.people || []
   const extra = people.length - MAX_AVATARS
@@ -57,9 +57,16 @@ function TaskCard({ task, overdue, onOpen }) {
 
   return (
     <li
-      className={`task-card${overdue ? ' task-card--overdue' : ''}`}
+      className={`task-card${overdue ? ' task-card--overdue' : ''}${dragging ? ' task-card--dragging' : ''}`}
       role="button"
       tabIndex={0}
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.effectAllowed = 'move'
+        e.dataTransfer.setData('text/plain', task.id)
+        onDragStart?.(task)
+      }}
+      onDragEnd={() => onDragEnd?.()}
       onClick={() => onOpen?.(task)}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {
@@ -135,7 +142,7 @@ function TaskCard({ task, overdue, onOpen }) {
 }
 
 // The tasks of one status box (New, Work in Progress, ...).
-export default function TaskCards({ tasks, onOpen }) {
+export default function TaskCards({ tasks, onOpen, onDragStart, onDragEnd, draggingId }) {
   if (tasks.length === 0) return <p className="task-cards__empty">No tasks</p>
 
   const today = new Date().toISOString().slice(0, 10)
@@ -149,6 +156,9 @@ export default function TaskCards({ tasks, onOpen }) {
           task={task}
           overdue={isOpen(task) && Boolean(task.dueDate) && task.dueDate < today}
           onOpen={onOpen}
+          onDragStart={onDragStart}
+          onDragEnd={onDragEnd}
+          dragging={draggingId === task.id}
         />
       ))}
     </ul>
