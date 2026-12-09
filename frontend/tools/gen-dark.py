@@ -7,7 +7,7 @@ import re, colorsys, pathlib
 
 SRC = pathlib.Path('src')
 FILES = ['App.css'] + sorted(f'styles/{p.name}' for p in (SRC / 'styles').glob('*.css')
-                              if p.name not in ('dark.generated.css', 'theme.css'))
+                              if p.name not in ('dark.generated.css', 'theme.css', 'hr-recruit.css'))
 OUT = SRC / 'styles' / 'dark.generated.css'
 SCOPE = "html[data-theme='dark']"
 

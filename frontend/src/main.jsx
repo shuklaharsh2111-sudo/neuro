@@ -14,6 +14,8 @@ import AdminOnline from './pages/AdminOnline.jsx'
 import HrLayout from './pages/hr/HrLayout.jsx'
 import HrDashboard from './pages/hr/HrDashboard.jsx'
 import HrEmployees from './pages/hr/HrEmployees.jsx'
+import HrRecruitment from './pages/hr/HrRecruitment.jsx'
+import HrBaseSkills from './pages/hr/HrBaseSkills.jsx'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
@@ -31,6 +33,8 @@ createRoot(document.getElementById('root')).render(
         <Route path="/hr" element={<HrLayout />}>
           <Route index element={<HrDashboard />} />
           <Route path="employees" element={<HrEmployees />} />
+          <Route path="recruitment" element={<HrRecruitment />} />
+          <Route path="base-skills" element={<HrBaseSkills />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

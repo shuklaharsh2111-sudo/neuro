@@ -1,5 +1,5 @@
 
-import { LogOut, Building2, ShieldCheck, Users, BriefcaseBusiness, Activity } from 'lucide-react'
+import { BriefcaseBusiness, LogOut, Building2, ShieldCheck, Users, Activity } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import axios from 'axios'
@@ -101,17 +101,6 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = ''
             >
               <ShieldCheck size={16} />
               <span>Admin Panel</span>
-            </button>
-          )}
-
-          {user.role === 'hr' && (
-            <button
-              type="button"
-              className="sidebar__admin-link"
-              onClick={() => navigate('/hr')}
-            >
-              <BriefcaseBusiness size={16} />
-              <span>HR Panel</span>
             </button>
           )}
         </>
