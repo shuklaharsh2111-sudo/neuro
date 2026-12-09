@@ -3,7 +3,7 @@ import PanelSidebar from '../PanelSidebar'
 
 const NAV = [
   { to: '/hr', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/hr/employees', label: 'Employees', icon: Users }
+  { to: '/hr/employees', label: 'Workforce', icon: Users }
 ]
 
 export default function HrSidebar({ me, onLogout }) {

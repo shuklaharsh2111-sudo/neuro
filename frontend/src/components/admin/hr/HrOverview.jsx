@@ -17,7 +17,7 @@ export default function HrOverview({ users }) {
 
   const cards = [
     {
-      label: 'Active Employees',
+      label: 'Active Workforce',
       value: active.length,
       hint: `${users.length} total accounts`,
       icon: BriefcaseBusiness

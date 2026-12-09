@@ -33,7 +33,7 @@ export default function HrDirectory({ users, onEdit }) {
 
   return (
     <section>
-      <h2 className="section-title">Employee directory</h2>
+      <h2 className="section-title">Workforce directory</h2>
 
       <div className="au-toolbar">
         <div className="au-search">
@@ -44,7 +44,7 @@ export default function HrDirectory({ users, onEdit }) {
             value={query}
             onChange={e => setQuery(e.target.value)}
             placeholder="Search name, email, ID, designation..."
-            aria-label="Search employees"
+            aria-label="Search Workforce"
             autoComplete="off"
           />
 
@@ -81,7 +81,7 @@ export default function HrDirectory({ users, onEdit }) {
         <table className="hp-table">
           <thead>
             <tr>
-              <th>Employee</th>
+              <th>Workforce</th>
               <th>Department</th>
               <th>Type</th>
               <th>Status</th>
@@ -95,7 +95,7 @@ export default function HrDirectory({ users, onEdit }) {
             {rows.length === 0 && (
               <tr>
                 <td colSpan={7} className="hp-table__empty">
-                  No employees match these filters.
+                  No workforce match these filters.
                 </td>
               </tr>
             )}

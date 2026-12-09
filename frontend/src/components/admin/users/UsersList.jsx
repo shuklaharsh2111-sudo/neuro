@@ -65,7 +65,7 @@ export default function UsersList({
         <table className="au-table">
           <thead>
             <tr>
-              <th>EMPLOYEE</th>
+              <th>Workforce</th>
               <th>ROLE</th>
               <th>CONTACT</th>
               <th>REPORTING MANAGER</th>
