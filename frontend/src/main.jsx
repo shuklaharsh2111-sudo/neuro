@@ -2,17 +2,20 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import './index.css'
+import './theme'
 import App from './App.jsx'
 import Login from './pages/Login.jsx'
 import AdminLayout from './pages/AdminLayout.jsx'
 import AdminPanel from './pages/AdminPanel.jsx'
 import AttendancePage from './pages/AttendancePage.jsx'
 import AdminCompanies from './pages/AdminCompanies.jsx'
-import AdminAnnouncements from './pages/AdminAnnouncements.jsx'
 import AdminOnline from './pages/AdminOnline.jsx'
+import AdminAnnouncements from './pages/AdminAnnouncements.jsx'
 import HrLayout from './pages/hr/HrLayout.jsx'
 import HrDashboard from './pages/hr/HrDashboard.jsx'
 import HrEmployees from './pages/hr/HrEmployees.jsx'
+import HrRecruitment from './pages/hr/HrRecruitment.jsx'
+import HrBaseSkills from './pages/hr/HrBaseSkills.jsx'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
@@ -30,6 +33,8 @@ createRoot(document.getElementById('root')).render(
         <Route path="/hr" element={<HrLayout />}>
           <Route index element={<HrDashboard />} />
           <Route path="employees" element={<HrEmployees />} />
+          <Route path="recruitment" element={<HrRecruitment />} />
+          <Route path="base-skills" element={<HrBaseSkills />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

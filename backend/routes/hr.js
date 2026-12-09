@@ -4,6 +4,8 @@ import Session from '../models/Session.js'
 import { protect, hrAccess } from '../middleware/auth.js'
 import upload from '../middleware/upload.js'
 import uploadToCloudinary from '../utils/uploadToCloudinary.js'
+import recruitmentRoutes from './recruitment.js'
+import roleSkillRoutes from './roleSkills.js'
 import { lateAfter, localParts, monthDays, weekday, windowFor } from '../utils/attendanceTime.js'
 import {
   EMAIL_RE,
@@ -26,6 +28,10 @@ import {
 const router = Router()
 
 router.use(protect, hrAccess)
+
+// Recruitment: candidates read from resumes (Python reader) and the base skills they are scored against.
+router.use('/recruitment', recruitmentRoutes)
+router.use('/role-skills', roleSkillRoutes)
 
 const isAdmin = (req) => req.user.role === 'admin'
 
@@ -100,7 +106,7 @@ router.get('/dashboard', async (req, res, next) => {
     const sessionsFrom = [monthDayKeys[0], trendDays[0]].sort()[0]
     const [users, sessions, firstEver] = await Promise.all([
       User.find(ACTIVE_EMPLOYEES)
-        .select('name role avatar createdAt employment.joiningDate personal.dob')
+        .select('name role avatar createdAt employment.joiningDate personal.dob verification.status documents.category')
         .sort({ name: 1 }),
       Session.find({ loginAt: windowFor(sessionsFrom, today) }).sort({ loginAt: 1 }),
       Session.findOne().sort({ loginAt: 1 }).select('loginAt'),
@@ -122,6 +128,8 @@ router.get('/dashboard', async (req, res, next) => {
     const absentToday = []
     const newJoiners = []
     const birthdays = []
+    const docCounts = { Verified: 0, Pending: 0, 'In Progress': 0, Rejected: 0 }
+    const docsToVerify = []
     const monthlyAttendance = {}
     let onlineNow = 0
     let lateToday = 0
@@ -188,6 +196,13 @@ router.get('/dashboard', async (req, res, next) => {
         newJoiners.push({ ...person, joinedAt })
       }
 
+      // Document verification: how many are done, and who is still waiting.
+      const docStatus = user.verification?.status || 'Pending'
+      docCounts[docStatus] = (docCounts[docStatus] || 0) + 1
+      if (docStatus !== 'Verified') {
+        docsToVerify.push({ ...person, status: docStatus, uploaded: user.documents?.length || 0 })
+      }
+
       // Birthdays coming up in the next few weeks (today included).
       const upcoming = nextBirthday(user.personal?.dob, today)
       if (upcoming && upcoming.daysUntil <= BIRTHDAY_WINDOW_DAYS) {
@@ -197,6 +212,8 @@ router.get('/dashboard', async (req, res, next) => {
 
     presentToday.sort((a, b) => new Date(a.firstLogin) - new Date(b.firstLogin))
     newJoiners.sort((a, b) => new Date(b.joinedAt) - new Date(a.joinedAt))
+    const docOrder = { Rejected: 0, Pending: 1, 'In Progress': 2 }
+    docsToVerify.sort((a, b) => (docOrder[a.status] ?? 3) - (docOrder[b.status] ?? 3) || a.name.localeCompare(b.name))
     birthdays.sort((a, b) => a.daysUntil - b.daysUntil || a.name.localeCompare(b.name))
 
     const totalEmployees = users.length
@@ -220,6 +237,7 @@ router.get('/dashboard', async (req, res, next) => {
       absentToday,
       newJoiners,
       birthdays,
+      documents: { counts: docCounts, toVerify: docsToVerify },
       monthlyAttendance,
       lateAfter: late.label,
     })
