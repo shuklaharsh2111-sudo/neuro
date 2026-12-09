@@ -369,3 +369,32 @@
     justify-content: center;
   }
 }
+
+/* Documents panel on the HR dashboard */
+.ad-doc-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 2px 0 12px;
+}
+
+.ad-doc-stat {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: #f3f4f6;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.ad-doc-stat strong {
+  font-size: 16px;
+  color: #111827;
+}
+
+.hr-pill.doc-verified { color: #166534; background: #e6f6ec; }
+.hr-pill.doc-pending { color: #92400e; background: #fef3c7; }
+.hr-pill.doc-progress { color: #3949ab; background: #eef2ff; }
+.hr-pill.doc-rejected { color: #b42318; background: #fdecec; }

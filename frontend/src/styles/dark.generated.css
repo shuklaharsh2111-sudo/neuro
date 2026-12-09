@@ -496,6 +496,29 @@ html[data-theme='dark'] .hr-pill.soon {
   color: #edab83;
   background: #473d16;
 }
+html[data-theme='dark'] .ad-doc-stat {
+  background: #222327;
+  color: #acb0b9;
+}
+html[data-theme='dark'] .ad-doc-stat strong {
+  color: #9eaed1;
+}
+html[data-theme='dark'] .hr-pill.doc-verified {
+  color: #8ee1ae;
+  background: #1e3225;
+}
+html[data-theme='dark'] .hr-pill.doc-pending {
+  color: #edab83;
+  background: #473d16;
+}
+html[data-theme='dark'] .hr-pill.doc-progress {
+  color: #97a0d8;
+  background: #101937;
+}
+html[data-theme='dark'] .hr-pill.doc-rejected {
+  color: #e98d86;
+  background: #351414;
+}
 
 /* ---- styles/adminextra.css ---- */
 html[data-theme='dark'] .ac-logo-preview,

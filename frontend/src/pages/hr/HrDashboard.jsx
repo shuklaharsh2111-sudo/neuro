@@ -5,7 +5,9 @@ import {
   ArrowRight,
   RefreshCw,
   UserPlus,
-  Cake
+  Cake,
+  ChevronDown,
+  Megaphone
 } from 'lucide-react'
 import { errMsg } from '../../components/admin/users/userHelpers'
 import { Empty, Legend, Donut, Bars, Rows } from '../../components/DashCharts'
@@ -29,6 +31,9 @@ const Avatar = ({ name, src }) => (
   <div className="ad-avatar">{src ? <img src={src} alt={name} /> : initialsOf(name)}</div>
 )
 
+const fmtPosted = (value) =>
+  value ? new Date(value).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' }) : ''
+
 const fmtBirthday = (iso) =>
   new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
 
@@ -45,6 +50,8 @@ export default function HrDashboard() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
   const [reloadKey, setReloadKey] = useState(0)
+  const [announcements, setAnnouncements] = useState(null)
+  const [openAnnId, setOpenAnnId] = useState('')
 
   useEffect(() => {
     let cancelled = false
@@ -68,6 +75,15 @@ export default function HrDashboard() {
     return () => {
       cancelled = true
     }
+  }, [reloadKey])
+
+  useEffect(() => {
+    let cancelled = false
+    axios
+      .get('/api/announcements/feed', { withCredentials: true })
+      .then(({ data: list }) => !cancelled && setAnnouncements(Array.isArray(list) ? list : []))
+      .catch(() => !cancelled && setAnnouncements([]))
+    return () => { cancelled = true }
   }, [reloadKey])
 
   const s = data?.summary
@@ -96,6 +112,15 @@ export default function HrDashboard() {
   const notIn = data?.absentToday || []
   const joiners = data?.newJoiners || []
   const birthdays = data?.birthdays || []
+  const toggleAnnouncement = (a) => {
+    setOpenAnnId((cur) => (cur === a.id ? '' : a.id))
+    if (!a.isRead) {
+      setAnnouncements((list) => list.map((x) => (x.id === a.id ? { ...x, isRead: true } : x)))
+      axios.post(`/api/announcements/${a.id}/read`, {}, { withCredentials: true }).catch(() => {})
+    }
+  }
+
+  const unreadCount = (announcements || []).filter((a) => !a.isRead).length
 
   const refresh = () => {
     setLoading(true)
@@ -279,6 +304,72 @@ export default function HrDashboard() {
                   </div>
 
                   <div className="ad-row-meta"><span className="hr-pill absent">Absent</span></div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* announcements: what has been shared with the team */}
+      <div className="ad-bottom">
+        <div className="glass-panel ad-panel">
+          <div className="ad-attn-head">
+            <h2><Megaphone size={14} /> Announcements</h2>
+            <span className={`ad-count ${unreadCount ? '' : 'zero'}`}>
+              {announcements ? unreadCount : '–'}
+            </span>
+            <span className="ad-head-note">Unread</span>
+          </div>
+
+          {!announcements ? (
+            <p className="ad-empty">Loading…</p>
+          ) : announcements.length === 0 ? (
+            <p className="ad-empty">No announcements right now.</p>
+          ) : (
+            <div className="ad-rows">
+              {announcements.slice(0, 6).map((a) => (
+                <div key={a.id}>
+                  <div
+                    className="ad-row"
+                    role="button"
+                    tabIndex={0}
+                    aria-expanded={openAnnId === a.id}
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => toggleAnnouncement(a)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        toggleAnnouncement(a)
+                      }
+                    }}
+                  >
+                    <div className="ad-avatar"><Megaphone size={15} /></div>
+
+                    <div className="ad-row-main">
+                      <span className="ad-row-title">{a.title}</span>
+                      <span className="ad-row-co">
+                        {a.creatorName ? `${a.creatorName} · ` : ''}{fmtPosted(a.publishAt)}
+                      </span>
+                    </div>
+
+                    <div className="ad-row-meta">
+                      {a.priority && a.priority !== 'normal' && (
+                        <span className={`hr-pill ${a.priority === 'urgent' ? 'absent' : 'doc-pending'}`}>{a.priority}</span>
+                      )}
+                      {!a.isRead && <span className="hr-pill doc-progress">New</span>}
+                      <ChevronDown
+                        size={15}
+                        style={{ transition: 'transform .2s', transform: openAnnId === a.id ? 'rotate(180deg)' : 'none' }}
+                      />
+                    </div>
+                  </div>
+
+                  {openAnnId === a.id && (
+                    <div className="ad-ann-body" style={{ padding: '4px 14px 14px 58px', fontSize: 13, lineHeight: 1.55, whiteSpace: 'pre-wrap', color: 'var(--text-2, #475569)' }}>
+                      {a.description || 'No details provided.'}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
