@@ -7,6 +7,9 @@ import ConfirmLogoutModal from '../components/ConfirmLogoutModal'
 import { homeFor } from '../utils/roles'
 import '../styles/admin.css'
 import '../styles/adminshell.css'
+import '../styles/dark.generated.css'
+import ThemeToggle from '../components/ThemeToggle'
+import '../styles/theme.css'
 
 export default function AdminLayout() {
   const navigate = useNavigate()
@@ -67,6 +70,7 @@ export default function AdminLayout() {
 
   return (
     <div className="app-bg">
+      <ThemeToggle />
       <div className="app-window admin-shell">
         <AdminSidebar me={me} onLogout={() => setConfirmingLogout(true)} />
 

@@ -4,5 +4,5 @@ export const C = {
   approved: '#22a447',
   pending: '#dfa51f',
   rejected: '#e5484d',
-  track: '#eef1f5'
+  track: 'var(--chart-track, #eef1f5)'
 }
