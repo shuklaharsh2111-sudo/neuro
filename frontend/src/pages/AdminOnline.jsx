@@ -81,8 +81,8 @@ export default function AdminOnline() {
       </header>
 
       <dl className="att-summary au-summary">
-        <div><dd className="att-summary__good">{s ? s.online : '–'}</dd><dt>Online</dt></div>
-        <div><dd>{s ? s.offline : '–'}</dd><dt>Offline</dt></div>
+        <div><dd className="att-summary__good">{s ? s.online : '–'}</dd><dt>Workforce Logged In</dt></div>
+        <div><dd>{s ? s.offline : '–'}</dd><dt>Workforce Not Logged In</dt></div>
         <div><dd>{s ? s.total : '–'}</dd><dt>Total</dt></div>
       </dl>
 
