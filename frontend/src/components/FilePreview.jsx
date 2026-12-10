@@ -3,8 +3,9 @@ import axios from 'axios'
 import { Download, ExternalLink, FileText, X } from 'lucide-react'
 import '../styles/filepreview.css'
 
+// Files picked for a task that is not saved yet only exist in the browser (meta.localUrl).
 export const fileUrl = (taskId, meta, download = false) =>
-  `/api/tasks/${taskId}/files/${meta.id}${download ? '?download=1' : ''}`
+  meta.localUrl || `/api/tasks/${taskId}/files/${meta.id}${download ? '?download=1' : ''}`
 
 export const fmtSize = (bytes = 0) =>
   bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`
@@ -113,7 +114,12 @@ export default function FilePreview({ taskId, files, startIndex = 0, onClose }) 
             <a className="fp__btn" href={src} target="_blank" rel="noreferrer" title="Open in a new tab">
               <ExternalLink size={15} /> Open
             </a>
-            <a className="fp__btn" href={fileUrl(taskId, file.meta, true)} title="Download">
+            <a
+              className="fp__btn"
+              href={fileUrl(taskId, file.meta, true)}
+              download={file.meta.localUrl ? file.name : undefined}
+              title="Download"
+            >
               <Download size={15} /> Download
             </a>
             <button type="button" className="icon-btn" onClick={onClose} aria-label="Close preview">
@@ -134,7 +140,11 @@ export default function FilePreview({ taskId, files, startIndex = 0, onClose }) 
             <div className="fp__none">
               <FileText size={40} />
               <p>No preview is available for this file type.</p>
-              <a className="fp__btn fp__btn--solid" href={fileUrl(taskId, file.meta, true)}>
+              <a
+                className="fp__btn fp__btn--solid"
+                href={fileUrl(taskId, file.meta, true)}
+                download={file.meta.localUrl ? file.name : undefined}
+              >
                 <Download size={15} /> Download {file.name}
               </a>
             </div>

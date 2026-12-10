@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import axios from 'axios'
 import {
   X,
@@ -208,8 +208,11 @@ function AttachBox({
   const [linkText, setLinkText] = useState('')
   // Inline output preview: images start open, everything else starts closed.
   const [shown, setShown] = useState({})
+  // A file can be previewed once it is stored on the server, or while it is still only in the browser.
+  const canPreview = (item) =>
+    item.kind === 'file' && Boolean(fileMeta[item.label]) && Boolean(taskId || fileMeta[item.label].localUrl)
   const isOpen = (item) => {
-    if (item.kind !== 'file' || !fileMeta[item.label]) return false
+    if (!canPreview(item)) return false
     return shown[item.key] ?? previewKind(fileMeta[item.label]) === 'image'
   }
 
@@ -271,7 +274,7 @@ function AttachBox({
       )}
 
       {(files.length > 0 || links.length > 0) &&
-        (setReviews ? (
+        (setReviews || onPreview ? (
           <ul className="attach-items">
             {[
               ...files.map((name) => ({ key: `f:${name}`, kind: 'file', label: name })),
@@ -281,7 +284,7 @@ function AttachBox({
                 <div className="attach-item__row">
                   {item.kind === 'file' ? <Paperclip size={13} /> : <Link2 size={13} />}
                   {item.kind === 'file' ? (
-                    fileMeta[item.label] && onPreview ? (
+                    canPreview(item) && onPreview ? (
                       <button
                         type="button"
                         className="attach-item__name"
@@ -298,7 +301,7 @@ function AttachBox({
                       {item.label.replace(/^https?:\/\//i, '')}
                     </a>
                   )}
-                  {item.kind === 'file' && fileMeta[item.label] && taskId && (
+                  {canPreview(item) && (
                     <>
                       <span className="attach-item__size">{fmtSize(fileMeta[item.label].size)}</span>
                       <button
@@ -325,6 +328,7 @@ function AttachBox({
                       <a
                         className="attach-item__act"
                         href={fileUrl(taskId, fileMeta[item.label], true)}
+                        download={fileMeta[item.label].localUrl ? item.label : undefined}
                         title="Download"
                         aria-label={`Download ${item.label}`}
                       >
@@ -340,7 +344,7 @@ function AttachBox({
                       onClick={() => {
                         if (item.kind === 'file') setFiles((prev) => prev.filter((n) => n !== item.label))
                         else setLinks((prev) => prev.filter((u) => u !== item.label))
-                        setReviews((prev) => {
+                        setReviews?.((prev) => {
                           const next = { ...prev }
                           delete next[item.key]
                           return next
@@ -351,20 +355,22 @@ function AttachBox({
                     </button>
                   )}
                 </div>
-                <ReviewBar
-                  myRole={myRole}
-                  canReview={canReview}
-                  value={(reviews || {})[item.key]}
-                  onChange={(who, status) =>
-                    setReviews((prev) => {
-                      const cur = { ...(prev[item.key] || {}) }
-                      if (cur[who] === status) delete cur[who]
-                      else cur[who] = status
-                      return { ...prev, [item.key]: cur }
-                    })
-                  }
-                />
-                {fileMeta[item.label] && item.kind === 'file' && taskId && isOpen(item) && (
+                {setReviews && (
+                  <ReviewBar
+                    myRole={myRole}
+                    canReview={canReview}
+                    value={(reviews || {})[item.key]}
+                    onChange={(who, status) =>
+                      setReviews((prev) => {
+                        const cur = { ...(prev[item.key] || {}) }
+                        if (cur[who] === status) delete cur[who]
+                        else cur[who] = status
+                        return { ...prev, [item.key]: cur }
+                      })
+                    }
+                  />
+                )}
+                {isOpen(item) && (
                   <InlinePreview
                     taskId={taskId}
                     meta={fileMeta[item.label]}
@@ -462,6 +468,7 @@ function initialFrom(task) {
     description: task?.description || '',
     references: task?.references?.files || [],
     referenceLinks: task?.references?.links || [],
+    referenceMeta: task?.references?.fileMeta || {},
     deliverables,
     deliverableMeta: alignMeta(task?.deliverableMeta, deliverables.length),
     competitors: padTo(task?.competitors || [], 3),
@@ -490,6 +497,11 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
   const [description, setDescription] = useState(init.description)
   const [references, setReferences] = useState(init.references)
   const [referenceLinks, setReferenceLinks] = useState(init.referenceLinks)
+  const [referenceMeta, setReferenceMeta] = useState(init.referenceMeta) // name -> stored file details
+  const [refStatus, setRefStatus] = useState({ uploading: false, error: '' })
+  // Reference files picked before the task is saved: name -> { file, url }. They are previewed from the
+  // browser and uploaded as soon as the task is created.
+  const pendingRefs = useRef({})
   const [deliverables, setDeliverables] = useState(init.deliverables)
   const [deliverableMeta, setDeliverableMeta] = useState(init.deliverableMeta)
   const [competitors, setCompetitors] = useState(init.competitors)
@@ -585,6 +597,95 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
       }
     }
     setUploading({ index: null, error: '' })
+  }
+
+  // ---- reference files (Brief) ----
+  // Forget the details of reference files that were removed from the list.
+  useEffect(() => {
+    const keep = new Set(references)
+    setReferenceMeta((prev) => {
+      const gone = Object.keys(prev).filter((n) => !keep.has(n))
+      if (!gone.length) return prev
+      const next = { ...prev }
+      gone.forEach((n) => delete next[n])
+      return next
+    })
+    for (const [n, p] of Object.entries(pendingRefs.current)) {
+      if (keep.has(n)) continue
+      URL.revokeObjectURL(p.url)
+      delete pendingRefs.current[n]
+    }
+  }, [references])
+
+  useEffect(
+    () => () => Object.values(pendingRefs.current).forEach((p) => URL.revokeObjectURL(p.url)),
+    []
+  )
+
+  const uploadReferenceFiles = async (picked) => {
+    if (!picked.length) return
+    if (!taskId) {
+      // Not saved yet: keep the files here so they can be previewed now and uploaded on save.
+      const names = [...references]
+      const added = {}
+      for (const file of picked) {
+        const ext = file.name.includes('.') ? file.name.slice(file.name.lastIndexOf('.')) : ''
+        const base = ext ? file.name.slice(0, -ext.length) : file.name
+        let name = file.name
+        for (let n = 2; names.includes(name); n += 1) name = `${base} (${n})${ext}`
+        names.push(name)
+        const url = URL.createObjectURL(file)
+        pendingRefs.current[name] = { file, url }
+        added[name] = { id: `local:${name}`, ext: ext.toLowerCase(), mime: file.type || '', size: file.size, localUrl: url }
+      }
+      setReferences(names)
+      setReferenceMeta((prev) => ({ ...prev, ...added }))
+      return
+    }
+    setRefStatus({ uploading: true, error: '' })
+    for (const file of picked) {
+      const form = new FormData()
+      form.append('file', file)
+      try {
+        const { data } = await axios.post(`/api/tasks/${taskId}/reference-files`, form, { withCredentials: true })
+        const meta = data.task.references?.fileMeta?.[data.name]
+        setReferences((prev) => (prev.includes(data.name) ? prev : [...prev, data.name]))
+        setReferenceMeta((prev) => ({ ...prev, [data.name]: meta }))
+        onSaved?.()
+      } catch (err) {
+        setRefStatus({
+          uploading: false,
+          error: `${file.name}: ${err.response?.data?.message || 'Upload failed. Please try again.'}`,
+        })
+        return
+      }
+    }
+    setRefStatus({ uploading: false, error: '' })
+  }
+
+  // Send the reference files picked before the task existed. Returns the stored details by name.
+  const uploadPendingReferences = async (newTaskId) => {
+    const stored = {}
+    const failed = []
+    for (const [name, { file, url }] of Object.entries(pendingRefs.current)) {
+      const form = new FormData()
+      form.append('file', file, name)
+      try {
+        const { data } = await axios.post(`/api/tasks/${newTaskId}/reference-files`, form, { withCredentials: true })
+        stored[data.name] = data.task.references?.fileMeta?.[data.name]
+        URL.revokeObjectURL(url)
+        delete pendingRefs.current[name]
+      } catch (err) {
+        failed.push(`${name}: ${err.response?.data?.message || 'Upload failed.'}`)
+      }
+    }
+    return { stored, failed }
+  }
+
+  const openReferencePreview = (name) => {
+    const files = references.filter((n) => referenceMeta[n]).map((n) => ({ name: n, meta: referenceMeta[n] }))
+    const index = Math.max(0, files.findIndex((f) => f.name === name))
+    if (files.length) setPreview({ files, index })
   }
 
   const togglePanel = (name) => setPanel((cur) => (cur === name ? null : name))
@@ -703,6 +804,11 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
       )
       setStatus(data.status)
       setLastSaved(JSON.stringify({ s: submissionList(), comments })) // what was just saved
+      if (Object.keys(pendingRefs.current).length) {
+        const { stored, failed } = await uploadPendingReferences(data.id)
+        setReferenceMeta((prev) => ({ ...prev, ...stored }))
+        if (failed.length) setSaveError(`Task saved, but a reference file could not be uploaded. ${failed.join(' ')}`)
+      }
       setTaskId(data.id)
       setStarted(true)
       onSaved?.()
@@ -987,6 +1093,12 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
                     links={referenceLinks}
                     setFiles={setReferences}
                     setLinks={setReferenceLinks}
+                    taskId={taskId}
+                    fileMeta={referenceMeta}
+                    onUploadFiles={uploadReferenceFiles}
+                    uploading={refStatus.uploading}
+                    uploadError={refStatus.error}
+                    onPreview={openReferencePreview}
                     fileLabel="Attach reference files"
                   />
                 </div>
