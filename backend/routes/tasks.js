@@ -60,18 +60,19 @@ function readableName(original) {
   return name.replace(/[\\/\u0000-\u001f]/g, '_').trim().slice(0, 150) || 'file'
 }
 
-// id -> meta for every stored file in a task's submissions.
-function storedFiles(subs) {
+// id -> meta for every stored file of a task: its work submissions and its reference files.
+function storedFiles(task) {
   const out = new Map()
-  for (const s of subs || []) {
+  for (const s of task?.submissions || []) {
     for (const meta of Object.values(s?.fileMeta || {})) if (meta?.id) out.set(meta.id, meta)
   }
+  for (const meta of Object.values(task?.references?.fileMeta || {})) if (meta?.id) out.set(meta.id, meta)
   return out
 }
 
-// Delete files that no submission points to any more (removed, or the task was reset).
-async function removeUnreferenced(taskId, before, afterSubs) {
-  const still = storedFiles(afterSubs)
+// Delete files that nothing points to any more (removed, or the task was reset).
+async function removeUnreferenced(taskId, before, task) {
+  const still = storedFiles(task)
   for (const [id, meta] of before) {
     if (still.has(id)) continue
     await fs.rm(filePath(taskId, meta), { force: true }).catch(() => {})
@@ -263,7 +264,7 @@ function applySubmissionRules(task, next, meta, user) {
     String(task.assignedTo?._id ?? task.assignedTo) === uid ||
     (task.createdBy && String(task.createdBy._id ?? task.createdBy) === uid)
 
-  const known = storedFiles(task.submissions)
+  const known = storedFiles({ submissions: task.submissions })
 
   return next.map((sub, i) => {
     const prev = task.submissions?.[i] || {}
@@ -378,7 +379,11 @@ export const serializeTask = (t) => ({
     .map(personOf)
     .filter(Boolean)
     .filter((p, i, all) => all.findIndex((x) => x.id === p.id) === i),
-  references: { files: t.references?.files || [], links: t.references?.links || [] },
+  references: {
+    files: t.references?.files || [],
+    links: t.references?.links || [],
+    fileMeta: t.references?.fileMeta || {},
+  },
   deliverables: t.deliverables || [],
   deliverableMeta: (t.deliverables || []).map((_, i) => ({
     owner: t.deliverableMeta?.[i]?.owner || '',
@@ -468,12 +473,20 @@ router.patch('/:id', async (req, res) => {
     )
   }
 
-  const filesBefore = storedFiles(task.submissions)
+  const filesBefore = storedFiles(task)
+  // Reference files: keep the stored details only for names that are still listed.
+  // The client can never invent them; they are created by the upload route.
+  if (fields.references) {
+    const prevMeta = task.references?.fileMeta || {}
+    const fileMeta = {}
+    for (const n of fields.references.files) if (prevMeta[n]) fileMeta[n] = prevMeta[n]
+    fields.references = { ...fields.references, fileMeta }
+  }
   task.set(withAssignees(task, fields))
   // Attachments / deliverables changed: let the workflow move the task if needed.
   if ('submissions' in body || 'deliverables' in body) task.status = deriveStatus(task)
   await task.save()
-  if (fields.submissions) await removeUnreferenced(task._id, filesBefore, task.submissions)
+  if (fields.submissions || fields.references) await removeUnreferenced(task._id, filesBefore, task)
   await task.populate('assignedTo members', PEOPLE_FIELDS)
   res.json(serializeTask(task))
 })
@@ -563,6 +576,54 @@ router.post(
   }
 )
 
+// Upload one reference file for the Brief. Anyone who can edit the task's Brief may add them.
+// A name that is already listed without a stored file (older tasks, or a task that was just
+// created with its reference names) is filled in instead of being added twice.
+router.post(
+  '/:id/reference-files',
+  (req, res, next) =>
+    fileUpload.single('file')(req, res, (err) => {
+      if (!err) return next()
+      err.status = 400
+      if (err.code === 'LIMIT_FILE_SIZE') err.message = `File is too large (max ${MAX_UPLOAD_MB} MB)`
+      next(err)
+    }),
+  async (req, res) => {
+    if (!validId(req.params.id)) return res.status(404).json({ message: 'Task not found' })
+    const task = await Task.findOne({ _id: req.params.id, ...visibleTo(req.user) })
+    if (!task) return res.status(404).json({ message: 'Task not found' })
+    if (!req.file) throw bad('Choose a file to upload')
+
+    const original = readableName(req.file.originalname)
+    const ext = path.extname(original).toLowerCase()
+    const mime = FILE_TYPES[ext]
+    if (!mime) throw bad(`This file type is not allowed (${ext || 'no extension'})`)
+
+    const files = [...(task.references?.files || [])]
+    const fileMeta = { ...(task.references?.fileMeta || {}) }
+
+    // Same name twice: "brief.pdf" -> "brief (2).pdf"
+    let name = original
+    if (!(files.includes(name) && !fileMeta[name])) {
+      for (let n = 2; files.includes(name); n += 1) {
+        name = `${path.basename(original, path.extname(original))} (${n})${path.extname(original)}`
+      }
+    }
+
+    const meta = { id: crypto.randomUUID(), ext, mime, size: req.file.size, uploadedAt: new Date() }
+    await fs.mkdir(path.join(UPLOAD_ROOT, String(task._id)), { recursive: true })
+    await fs.writeFile(filePath(task._id, meta), req.file.buffer)
+
+    if (!files.includes(name)) files.push(name)
+    fileMeta[name] = meta
+    task.references = { files, links: task.references?.links || [], fileMeta }
+    task.markModified('references')
+    await task.save()
+    await task.populate('assignedTo members', PEOPLE_FIELDS)
+    res.status(201).json({ name, task: serializeTask(task) })
+  }
+)
+
 // Preview / download a stored work file. ?download=1 forces a download.
 router.get('/:id/files/:fileId', async (req, res) => {
   if (!validId(req.params.id)) return res.status(404).json({ message: 'Task not found' })
@@ -570,6 +631,9 @@ router.get('/:id/files/:fileId', async (req, res) => {
   if (!task) return res.status(404).json({ message: 'Task not found' })
 
   let found = null
+  for (const [name, meta] of Object.entries(task.references?.fileMeta || {})) {
+    if (meta?.id === req.params.fileId && (task.references?.files || []).includes(name)) found = { name, meta }
+  }
   for (const sub of task.submissions || []) {
     for (const [name, meta] of Object.entries(sub?.fileMeta || {})) {
       if (meta?.id === req.params.fileId && (sub.files || []).includes(name)) found = { name, meta }
@@ -621,7 +685,7 @@ router.post('/:id/move', async (req, res) => {
   const to = req.body?.status
   if (!Object.hasOwn(RANK, to)) throw bad('Invalid status')
   const from = task.status
-  const filesBefore = storedFiles(task.submissions)
+  const filesBefore = storedFiles(task)
 
   if (to !== from) {
     if (RANK[to] < RANK[from]) {
@@ -646,7 +710,7 @@ router.post('/:id/move', async (req, res) => {
       task.status = to
     }
     await task.save()
-    await removeUnreferenced(task._id, filesBefore, task.submissions)
+    await removeUnreferenced(task._id, filesBefore, task)
   }
 
   await task.populate('assignedTo members', PEOPLE_FIELDS)

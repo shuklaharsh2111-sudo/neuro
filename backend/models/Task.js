@@ -29,6 +29,9 @@ const taskSchema = new mongoose.Schema(
     references: {
       files: { type: [String], default: [] },
       links: { type: [String], default: [] },
+      // name -> { id, ext, mime, size, uploadedAt } for reference files that were really uploaded
+      // (older tasks only have the names, so this can be empty).
+      fileMeta: { type: mongoose.Schema.Types.Mixed, default: {} },
     },
     deliverables: { type: [String], default: [] },
     // One entry per deliverable (same index): { owner, intern, dueDate }.
