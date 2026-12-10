@@ -3,6 +3,7 @@ import User from '../models/User.js'
 import Session from '../models/Session.js'
 import { protect, hrAccess } from '../middleware/auth.js'
 import upload from '../middleware/upload.js'
+import { isSuperAdminEmail } from '../utils/superAdmin.js'
 import uploadToCloudinary from '../utils/uploadToCloudinary.js'
 import recruitmentRoutes from './recruitment.js'
 import roleSkillRoutes from './roleSkills.js'
@@ -285,7 +286,7 @@ router.post('/users', async (req, res, next) => {
     if (managerError) return res.status(400).json({ message: managerError })
 
     const normalizedEmail = String(email).trim().toLowerCase()
-    if (await User.findOne({ email: normalizedEmail })) {
+    if (isSuperAdminEmail(normalizedEmail) || (await User.findOne({ email: normalizedEmail }))) {
       return res.status(409).json({ message: 'A user with this email already exists' })
     }
 

@@ -424,13 +424,6 @@ const STATUS_LABEL = {
   approved: 'Approved',
 }
 
-const STATUS_HINT = {
-  new: 'Click “Start task” to move it to Work in Progress and begin submitting work.',
-  in_progress: 'Moves to Completed once every deliverable has an attachment.',
-  completed: 'Moves to Approved once QC, Management and the Client approve every attachment.',
-  approved: 'Every attachment has been approved by QC, Management and the Client.',
-}
-
 const EMPTY_SUB = { files: [], links: [], fileMeta: {}, reviews: {}, comments: {} }
 
 const padTo = (list, n) => {
@@ -505,7 +498,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
   const [deliverables, setDeliverables] = useState(init.deliverables)
   const [deliverableMeta, setDeliverableMeta] = useState(init.deliverableMeta)
   const [competitors, setCompetitors] = useState(init.competitors)
-  const [titleError, setTitleError] = useState(false)
+  const [errors, setErrors] = useState({}) // Brief fields that are required but empty
   const [started, setStarted] = useState(false)
   const [taskId, setTaskId] = useState(task?.id ?? null)
   const [savedNote, setSavedNote] = useState('')
@@ -744,13 +737,34 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
     competitors,
   })
 
+  // Required in the Brief: title, due date, members, description and at least one deliverable.
+  // Reference (files + links) and competitors are optional.
+  const validateBrief = () => {
+    const found = {}
+    if (!title.trim()) found.title = 'Please enter a task title.'
+    if (!dueDate) found.dueDate = 'Pick a due date.'
+    if (!members.length) found.members = 'Assign at least one member.'
+    if (!description.trim()) found.description = 'Paste the client’s brief.'
+    if (!deliverables.some((d) => d.trim())) found.deliverables = 'Add at least one deliverable.'
+    return found
+  }
+  const checkBrief = () => {
+    const found = validateBrief()
+    setErrors(found)
+    if (!Object.keys(found).length) return true
+    if (found.dueDate) setPanel('due')
+    else if (found.members) setPanel('members')
+    return false
+  }
+  // Once the person starts fixing the fields, clear each message as soon as its field is filled in.
+  useEffect(() => {
+    if (Object.keys(errors).length) setErrors(validateBrief())
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [title, dueDate, members, description, deliverables])
+
   // Existing task: save the Brief changes (status included).
   const saveChanges = async () => {
-    if (!title.trim()) {
-      setTitleError(true)
-      return
-    }
-    setTitleError(false)
+    if (!checkBrief()) return
     setSaveError('')
     setSavedNote('')
     setSaving(true)
@@ -784,11 +798,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
   // Saves the task to the backend. The work-submission and comment boxes keep saving
   // automatically afterwards (see the effect below).
   const startWork = async () => {
-    if (!title.trim()) {
-      setTitleError(true)
-      return
-    }
-    setTitleError(false)
+    if (!checkBrief()) return
     setSaveError('')
     setSaving(true)
     try {
@@ -874,6 +884,8 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
 
   // Recalculated on every render, so it follows the due date as it changes.
   const autoPriority = getAutoPriority(dueDate)
+  // Shown in the Brief header: gone once the work is completed, like on the task cards.
+  const headerPriority = getAutoPriority(dueDate, status)
   const dueLabel = dueDate
     ? (() => {
         const [y, m, d] = dueDate.split('-').map(Number)
@@ -908,6 +920,20 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
           <section className="modal-box modal-box--wide">
             <h3 className="modal-box__title">
               <FileText size={16} /> Brief
+              <span className="brief-badges">
+                {headerPriority && (
+                  <span
+                    className="auto-priority__badge"
+                    style={{ '--p': headerPriority.color }}
+                    title="Priority (automatic)"
+                  >
+                    <i /> {headerPriority.label}
+                  </span>
+                )}
+                <span className={`status-pill status-pill--${status}`} title="Status">
+                  {STATUS_LABEL[status]}
+                </span>
+              </span>
             </h3>
 
             <div className="brief">
@@ -918,23 +944,18 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
                     value={title}
                     onChange={(e) => {
                       setTitle(e.target.value)
-                      if (e.target.value.trim()) setTitleError(false)
                     }}
-                    placeholder="Task title"
-                    className={titleError ? 'input--error' : ''}
+                    placeholder="Task title *"
+                    className={errors.title ? 'input--error' : ''}
                   />
-                  {titleError && <em className="field__error">Please enter a task title.</em>}
+                  {errors.title && <em className="field__error">{errors.title}</em>}
                 </label>
 
-                {taskId && (
+                {taskId && status === 'new' && (
                   <div className="status-row">
-                    <span className={`status-pill status-pill--${status}`}>{STATUS_LABEL[status]}</span>
-                    {status === 'new' && (
-                      <button type="button" className="btn-start-task" onClick={startTask} disabled={saving}>
-                        <Play size={13} /> Start task
-                      </button>
-                    )}
-                    <span className="status-row__hint">{STATUS_HINT[status]}</span>
+                    <button type="button" className="btn-start-task" onClick={startTask} disabled={saving}>
+                      <Play size={13} /> Start task
+                    </button>
                   </div>
                 )}
 
@@ -942,32 +963,27 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
                 <div className="brief__line">
                   <button
                     type="button"
-                    className={`due-toggle${panel === 'due' ? ' due-toggle--open' : ''}`}
+                    className={`due-toggle${panel === 'due' ? ' due-toggle--open' : ''}${errors.dueDate ? ' due-toggle--error' : ''}`}
                     onClick={() => togglePanel('due')}
                     aria-expanded={panel === 'due'}
                   >
                     <CalendarDays size={16} />
                     <span className="due-toggle__text">
-                      <small>Due date</small>
+                      <small>Due date *</small>
                       <strong>{dueLabel}</strong>
                     </span>
-                    {autoPriority && (
-                      <span className="auto-priority__badge" style={{ '--p': autoPriority.color }}>
-                        <i /> {autoPriority.label}
-                      </span>
-                    )}
                     <ChevronDown size={16} className="due-toggle__chev" />
                   </button>
 
                   <button
                     type="button"
-                    className={`due-toggle${panel === 'members' ? ' due-toggle--open' : ''}`}
+                    className={`due-toggle${panel === 'members' ? ' due-toggle--open' : ''}${errors.members ? ' due-toggle--error' : ''}`}
                     onClick={() => togglePanel('members')}
                     aria-expanded={panel === 'members'}
                   >
                     <UserPlus size={16} />
                     <span className="due-toggle__text">
-                      <small>Members assigned</small>
+                      <small>Members assigned *</small>
                       <strong>
                         {members.length ? members.map((m) => m.name).join(', ') : 'Assign members'}
                       </strong>
@@ -1057,6 +1073,10 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
                   </div>
                 )}
 
+                {(errors.dueDate || errors.members) && (
+                  <em className="field__error">{[errors.dueDate, errors.members].filter(Boolean).join(' ')}</em>
+                )}
+
                 {panel === 'members' && (
                   <div className="due-section member-menu" role="group" aria-label="Members assigned">
                     {teamMembers.map((m) => {
@@ -1075,18 +1095,20 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
 
                 {/* 4. Description (client's exact words) */}
                 <label className="field">
-                  <span>Description (client&rsquo;s exact words)</span>
+                  <span>Description (client&rsquo;s exact words) *</span>
                   <textarea
                     rows={5}
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                     placeholder="Paste the client’s brief exactly as they wrote it"
+                    className={errors.description ? 'input--error' : ''}
                   />
+                  {errors.description && <em className="field__error">{errors.description}</em>}
                 </label>
                 {/* 5. Reference (attachment) */}
                 <div className="field">
                   <span>
-                    <Paperclip size={12} /> Reference (attachment)
+                    <Paperclip size={12} /> Reference (attachment) <small>(optional)</small>
                   </span>
                   <AttachBox
                     files={references}
@@ -1105,7 +1127,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
 
                 {/* 6. List of deliverables */}
                 <div className="field">
-                  <span>List of deliverables</span>
+                  <span>List of deliverables *</span>
                   <DeliverablesTable
                     deliverables={deliverables}
                     setDeliverables={setDeliverables}
@@ -1116,11 +1138,14 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
                     isLead={isLead}
                     onRemove={shiftSubmissions}
                   />
+                  {errors.deliverables && <em className="field__error">{errors.deliverables}</em>}
                 </div>
 
                 {/* 7. Competitors */}
                 <div className="field">
-                  <span>Competitors</span>
+                  <span>
+                    Competitors <small>(optional)</small>
+                  </span>
                   <NumberedList
                     items={competitors}
                     setItems={setCompetitors}

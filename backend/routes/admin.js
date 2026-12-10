@@ -7,6 +7,7 @@ import attendanceRoutes from './adminAttendance.js'
 import companyRoutes from './adminCompanies.js'
 import presenceRoutes from './adminPresence.js'
 import { protect, adminOnly } from '../middleware/auth.js'
+import { isSuperAdminEmail } from '../utils/superAdmin.js'
 import upload from '../middleware/upload.js'
 import uploadToCloudinary from '../utils/uploadToCloudinary.js'
 import {
@@ -116,7 +117,7 @@ router.post('/users', async (req, res, next) => {
 
     const normalizedEmail = email.trim().toLowerCase()
 
-    if (await User.findOne({ email: normalizedEmail })) {
+    if (isSuperAdminEmail(normalizedEmail) || (await User.findOne({ email: normalizedEmail }))) {
       return res.status(409).json({
         message: 'A user with this email already exists',
       })
@@ -201,10 +202,12 @@ router.patch('/users/:id', async (req, res, next) => {
         return res.status(400).json({ message: 'Enter a valid email address' })
       }
 
-      const emailExists = await User.findOne({
-        email: normalizedEmail,
-        _id: { $ne: user._id },
-      })
+      const emailExists =
+        isSuperAdminEmail(normalizedEmail) ||
+        (await User.findOne({
+          email: normalizedEmail,
+          _id: { $ne: user._id },
+        }))
 
       if (emailExists) {
         return res.status(409).json({
