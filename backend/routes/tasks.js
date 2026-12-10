@@ -1,5 +1,10 @@
 import { Router } from 'express'
 import mongoose from 'mongoose'
+import multer from 'multer'
+import crypto from 'crypto'
+import fs from 'fs/promises'
+import path from 'path'
+import { fileURLToPath } from 'url'
 import Task from '../models/Task.js'
 import User from '../models/User.js'
 import Company from '../models/Company.js'
@@ -7,6 +12,71 @@ import { protect } from '../middleware/auth.js'
 
 const router = Router()
 router.use(protect)
+
+// ---------------- File storage ----------------
+// Work-submission files are saved on the server's disk (UPLOAD_DIR, default backend/uploads)
+// and only ever served through the permission-checked route below.
+const UPLOAD_ROOT = process.env.UPLOAD_DIR
+  ? path.resolve(process.env.UPLOAD_DIR)
+  : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../uploads')
+const MAX_UPLOAD_MB = Number(process.env.TASK_UPLOAD_MB) || 25
+
+// Allow-list by extension; the content type we serve is ours, never the browser's.
+const FILE_TYPES = {
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.pdf': 'application/pdf',
+  '.doc': 'application/msword',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.xls': 'application/vnd.ms-excel',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  '.ppt': 'application/vnd.ms-powerpoint',
+  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  '.txt': 'text/plain; charset=utf-8',
+  '.csv': 'text/csv; charset=utf-8',
+  '.mp4': 'video/mp4',
+  '.webm': 'video/webm',
+  '.mov': 'video/quicktime',
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.zip': 'application/zip',
+}
+
+const fileUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_UPLOAD_MB * 1024 * 1024, files: 1 },
+})
+
+const filePath = (taskId, meta) => path.join(UPLOAD_ROOT, String(taskId), `${meta.id}${meta.ext}`)
+
+// Browsers send UTF-8 names that multer may read as latin1.
+function readableName(original) {
+  const raw = String(original || 'file')
+  const fixed = Buffer.from(raw, 'latin1').toString('utf8')
+  const name = fixed.includes('\uFFFD') ? raw : fixed
+  return name.replace(/[\\/\u0000-\u001f]/g, '_').trim().slice(0, 150) || 'file'
+}
+
+// id -> meta for every stored file in a task's submissions.
+function storedFiles(subs) {
+  const out = new Map()
+  for (const s of subs || []) {
+    for (const meta of Object.values(s?.fileMeta || {})) if (meta?.id) out.set(meta.id, meta)
+  }
+  return out
+}
+
+// Delete files that no submission points to any more (removed, or the task was reset).
+async function removeUnreferenced(taskId, before, afterSubs) {
+  const still = storedFiles(afterSubs)
+  for (const [id, meta] of before) {
+    if (still.has(id)) continue
+    await fs.rm(filePath(taskId, meta), { force: true }).catch(() => {})
+  }
+}
 
 const REVIEW_ROLES = ['qc', 'mgmt', 'client']
 const REVIEW_STATES = ['approved', 'rejected', 'revision']
@@ -65,13 +135,54 @@ function cleanSubmissions(v) {
         comments[text(key, 600)] = Array.isArray(arr) ? arr.slice(0, 200).map(cleanComment) : []
       }
     }
+    // The client may only say which stored file a name refers to (by id);
+    // the details are looked up on the server in applySubmissionRules.
+    const fileMeta = {}
+    if (s?.fileMeta && typeof s.fileMeta === 'object') {
+      for (const [name, m] of Object.entries(s.fileMeta).slice(0, 100)) {
+        if (typeof m?.id === 'string') fileMeta[text(name, 600)] = { id: m.id.slice(0, 60) }
+      }
+    }
     return {
       files: list(s?.files),
       links: list(s?.links, 1000),
+      fileMeta,
       reviews: cleanReviews(s?.reviews),
       comments,
     }
   })
+}
+
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/
+
+// Per-deliverable owner / intern / due date. Same order as `deliverables`.
+async function cleanDeliverableMeta(v, count) {
+  const rows = Array.isArray(v) ? v.slice(0, 50) : []
+  const wanted = new Set()
+  for (const r of rows) {
+    for (const k of ['owner', 'intern']) if (validId(r?.[k])) wanted.add(String(r[k]))
+  }
+  const found = wanted.size
+    ? new Set(
+        (await User.find({ _id: { $in: [...wanted] }, isActive: { $ne: false } }).select('_id')).map((u) =>
+          String(u._id)
+        )
+      )
+    : new Set()
+
+  const out = []
+  for (let i = 0; i < count; i += 1) {
+    const r = rows[i] || {}
+    const owner = found.has(String(r.owner)) ? String(r.owner) : ''
+    // An intern only makes sense under an owner.
+    const intern = owner && found.has(String(r.intern)) ? String(r.intern) : ''
+    const dueDate = r.dueDate ? String(r.dueDate) : ''
+    if (dueDate && (!DATE_ONLY.test(dueDate) || Number.isNaN(new Date(`${dueDate}T00:00:00Z`).getTime()))) {
+      throw bad(`Deliverable ${i + 1}: due date must be a valid date`)
+    }
+    out.push({ owner, intern, dueDate })
+  }
+  return out
 }
 
 async function cleanMembers(v) {
@@ -122,6 +233,10 @@ async function readFields(body = {}) {
     f.references = { files: list(body.references?.files), links: list(body.references?.links, 1000) }
   }
   if ('deliverables' in body) f.deliverables = list(body.deliverables)
+  if ('deliverableMeta' in body || 'deliverables' in body) {
+    const count = ('deliverables' in body ? f.deliverables : list(body.deliverables)).length
+    if ('deliverableMeta' in body) f.deliverableMeta = await cleanDeliverableMeta(body.deliverableMeta, count)
+  }
   if ('competitors' in body) f.competitors = list(body.competitors)
   if ('submissions' in body) f.submissions = cleanSubmissions(body.submissions)
   if ('comments' in body) {
@@ -131,6 +246,82 @@ async function readFields(body = {}) {
 }
 
 const idOf = (v) => String(v?._id ?? v)
+
+// ---------------- Work-submission rules ----------------
+//  - Only the deliverable's OWNER can upload (or remove) its attachments.
+//    A deliverable with no owner yet can be handled by the task owner/creator or an admin.
+//  - The owner and the intern never review their own deliverable.
+//  - QC approves first. Management (super admin only) and the Client can act only
+//    after QC has approved that attachment.
+// Anything a person is not allowed to change is kept as it was, so a stale browser
+// tab can never overwrite someone else's upload or approval.
+function applySubmissionRules(task, next, meta, user) {
+  const uid = String(user._id)
+  const isAdmin = user.role === 'admin'
+  const isLead =
+    isAdmin ||
+    String(task.assignedTo?._id ?? task.assignedTo) === uid ||
+    (task.createdBy && String(task.createdBy._id ?? task.createdBy) === uid)
+
+  const known = storedFiles(task.submissions)
+
+  return next.map((sub, i) => {
+    const prev = task.submissions?.[i] || {}
+    const owner = meta?.[i]?.owner ? String(meta[i].owner) : ''
+    const intern = meta?.[i]?.intern ? String(meta[i].intern) : ''
+
+    const canUpload = owner ? owner === uid : isLead
+    const canReview = uid !== owner && uid !== intern
+
+    // New attachments only exist if they were really uploaded (they carry a stored file id).
+    const prevNames = new Set(prev.files || [])
+    const claimedMeta = {}
+    for (const [name, m] of Object.entries(sub.fileMeta || {})) {
+      if (known.has(m.id)) claimedMeta[name] = known.get(m.id)
+    }
+    const files = canUpload
+      ? sub.files.filter((n) => prevNames.has(n) || claimedMeta[n])
+      : prev.files || []
+    const links = canUpload ? sub.links : prev.links || []
+    const fileMeta = {}
+    for (const n of files) {
+      const m = canUpload ? claimedMeta[n] || prev.fileMeta?.[n] : prev.fileMeta?.[n]
+      if (m) fileMeta[n] = m
+    }
+    const keys = [...files.map((n) => `f:${n}`), ...links.map((u) => `l:${u}`)]
+
+    const reviews = {}
+    for (const key of keys) {
+      const before = prev.reviews?.[key] || {}
+      const sent = sub.reviews?.[key] || {}
+      const row = {}
+      for (const role of REVIEW_ROLES) {
+        const mayChange = canReview && (role !== 'mgmt' || isAdmin)
+        const value = mayChange ? sent[role] : before[role]
+        if (value) row[role] = value
+      }
+      // Management and Client only count once QC has approved.
+      if (row.qc !== 'approved') {
+        delete row.mgmt
+        delete row.client
+      }
+      reviews[key] = row
+    }
+
+    return { ...sub, files, links, fileMeta, reviews }
+  })
+}
+
+// Owners and interns must be able to open the task, so they join its members.
+function withAssignees(task, fields) {
+  const meta = fields.deliverableMeta || task.deliverableMeta || []
+  const extra = meta.flatMap((m) => [m?.owner, m?.intern]).filter(Boolean).map(String)
+  if (!extra.length) return fields
+  const members = (fields.members || task.members || []).map(idOf)
+  const ownerId = idOf(task.assignedTo)
+  const merged = [...new Set([...members, ...extra])].filter((id) => id !== ownerId)
+  return { ...fields, members: merged }
+}
 
 // Name + picture for the avatars on a task card (only when the user was populated).
 const personOf = (u) =>
@@ -189,6 +380,11 @@ export const serializeTask = (t) => ({
     .filter((p, i, all) => all.findIndex((x) => x.id === p.id) === i),
   references: { files: t.references?.files || [], links: t.references?.links || [] },
   deliverables: t.deliverables || [],
+  deliverableMeta: (t.deliverables || []).map((_, i) => ({
+    owner: t.deliverableMeta?.[i]?.owner || '',
+    intern: t.deliverableMeta?.[i]?.intern || '',
+    dueDate: t.deliverableMeta?.[i]?.dueDate || '',
+  })),
   competitors: t.competitors || [],
   submissions: t.submissions || [],
   comments: t.comments || [],
@@ -225,8 +421,9 @@ router.post('/', async (req, res) => {
   if (!body.company) throw bad('Choose a brand for this task')
 
   const fields = await readFields(body)
+  const draft = { assignedTo: req.user._id, members: [], deliverableMeta: [] }
   const task = await Task.create({
-    ...fields,
+    ...withAssignees(draft, fields),
     assignedTo: req.user._id,
     createdBy: req.user._id,
   })
@@ -240,10 +437,43 @@ router.patch('/:id', async (req, res) => {
   if (!task) return res.status(404).json({ message: 'Task not found' })
 
   const body = req.body || {}
-  task.set(await readFields(body))
+  const fields = await readFields(body)
+
+  // Only the deliverable's owner, the task owner/creator or an admin may hand a
+  // deliverable to an intern (or take it back).
+  if (fields.deliverableMeta) {
+    const isLead =
+      req.user.role === 'admin' ||
+      idOf(task.assignedTo) === idOf(req.user._id) ||
+      (task.createdBy && idOf(task.createdBy) === idOf(req.user._id))
+    fields.deliverableMeta.forEach((next, i) => {
+      const prev = task.deliverableMeta?.[i] || {}
+      if ((prev.intern || '') === next.intern) return
+      const isDeliverableOwner = prev.owner && String(prev.owner) === idOf(req.user._id)
+      if (!isLead && !isDeliverableOwner) {
+        throw Object.assign(
+          new Error(`Only the owner of deliverable ${i + 1} can assign an intern to it`),
+          { status: 403 }
+        )
+      }
+    })
+  }
+
+  if (fields.submissions) {
+    fields.submissions = applySubmissionRules(
+      task,
+      fields.submissions,
+      fields.deliverableMeta || task.deliverableMeta,
+      req.user
+    )
+  }
+
+  const filesBefore = storedFiles(task.submissions)
+  task.set(withAssignees(task, fields))
   // Attachments / deliverables changed: let the workflow move the task if needed.
   if ('submissions' in body || 'deliverables' in body) task.status = deriveStatus(task)
   await task.save()
+  if (fields.submissions) await removeUnreferenced(task._id, filesBefore, task.submissions)
   await task.populate('assignedTo members', PEOPLE_FIELDS)
   res.json(serializeTask(task))
 })
@@ -261,6 +491,103 @@ router.post('/:id/start', async (req, res) => {
   }
   await task.populate('assignedTo members', PEOPLE_FIELDS)
   res.json(serializeTask(task))
+})
+
+// Upload one work file for a deliverable. Only that deliverable's owner may do this
+// (see applySubmissionRules); the file is stored on the server so everyone on the task can preview it.
+router.post(
+  '/:id/files',
+  (req, res, next) =>
+    fileUpload.single('file')(req, res, (err) => {
+      if (!err) return next()
+      err.status = 400
+      if (err.code === 'LIMIT_FILE_SIZE') err.message = `File is too large (max ${MAX_UPLOAD_MB} MB)`
+      next(err)
+    }),
+  async (req, res) => {
+    if (!validId(req.params.id)) return res.status(404).json({ message: 'Task not found' })
+    const task = await Task.findOne({ _id: req.params.id, ...visibleTo(req.user) })
+    if (!task) return res.status(404).json({ message: 'Task not found' })
+    if (!req.file) throw bad('Choose a file to upload')
+
+    const i = Number(req.body?.deliverable)
+    if (!Number.isInteger(i) || i < 0 || i >= (task.deliverables || []).length) {
+      throw bad('Unknown deliverable')
+    }
+    if (task.status === 'new') throw bad('Start the task before uploading work')
+
+    const uid = String(req.user._id)
+    const owner = task.deliverableMeta?.[i]?.owner ? String(task.deliverableMeta[i].owner) : ''
+    const isLead =
+      req.user.role === 'admin' ||
+      idOf(task.assignedTo) === uid ||
+      (task.createdBy && idOf(task.createdBy) === uid)
+    if (owner ? owner !== uid : !isLead) {
+      return res.status(403).json({ message: 'Only the owner of this deliverable can upload attachments' })
+    }
+
+    const original = readableName(req.file.originalname)
+    const ext = path.extname(original).toLowerCase()
+    const mime = FILE_TYPES[ext]
+    if (!mime) throw bad(`This file type is not allowed (${ext || 'no extension'})`)
+
+    const subs = Array.from({ length: task.deliverables.length }, (_, k) => ({
+      files: [],
+      links: [],
+      fileMeta: {},
+      reviews: {},
+      comments: {},
+      ...(task.submissions?.[k] || {}),
+    }))
+    const sub = subs[i]
+    sub.fileMeta = { ...(sub.fileMeta || {}) }
+
+    // Same name twice in one deliverable: "report.pdf" -> "report (2).pdf"
+    let name = original
+    for (let n = 2; sub.files.includes(name); n += 1) {
+      name = `${path.basename(original, path.extname(original))} (${n})${path.extname(original)}`
+    }
+
+    const meta = { id: crypto.randomUUID(), ext, mime, size: req.file.size, uploadedAt: new Date() }
+    await fs.mkdir(path.join(UPLOAD_ROOT, String(task._id)), { recursive: true })
+    await fs.writeFile(filePath(task._id, meta), req.file.buffer)
+
+    sub.files = [...sub.files, name]
+    sub.fileMeta[name] = meta
+    task.submissions = subs
+    task.markModified('submissions')
+    task.status = deriveStatus(task)
+    await task.save()
+    await task.populate('assignedTo members', PEOPLE_FIELDS)
+    res.status(201).json({ name, task: serializeTask(task) })
+  }
+)
+
+// Preview / download a stored work file. ?download=1 forces a download.
+router.get('/:id/files/:fileId', async (req, res) => {
+  if (!validId(req.params.id)) return res.status(404).json({ message: 'Task not found' })
+  const task = await Task.findOne({ _id: req.params.id, ...visibleTo(req.user) })
+  if (!task) return res.status(404).json({ message: 'Task not found' })
+
+  let found = null
+  for (const sub of task.submissions || []) {
+    for (const [name, meta] of Object.entries(sub?.fileMeta || {})) {
+      if (meta?.id === req.params.fileId && (sub.files || []).includes(name)) found = { name, meta }
+    }
+  }
+  if (!found) return res.status(404).json({ message: 'File not found' })
+
+  const download = req.query.download === '1'
+  res.setHeader('Content-Type', FILE_TYPES[found.meta.ext] || 'application/octet-stream')
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('Cache-Control', 'private, max-age=300')
+  res.setHeader(
+    'Content-Disposition',
+    `${download ? 'attachment' : 'inline'}; filename*=UTF-8''${encodeURIComponent(found.name)}`
+  )
+  res.sendFile(filePath(task._id, found.meta), (err) => {
+    if (err && !res.headersSent) res.status(404).json({ message: 'The file is no longer on the server' })
+  })
 })
 
 // Drag and drop between boxes.
@@ -294,6 +621,7 @@ router.post('/:id/move', async (req, res) => {
   const to = req.body?.status
   if (!Object.hasOwn(RANK, to)) throw bad('Invalid status')
   const from = task.status
+  const filesBefore = storedFiles(task.submissions)
 
   if (to !== from) {
     if (RANK[to] < RANK[from]) {
@@ -318,6 +646,7 @@ router.post('/:id/move', async (req, res) => {
       task.status = to
     }
     await task.save()
+    await removeUnreferenced(task._id, filesBefore, task.submissions)
   }
 
   await task.populate('assignedTo members', PEOPLE_FIELDS)
@@ -333,6 +662,7 @@ router.delete('/:id', async (req, res) => {
       : { _id: req.params.id, $or: [{ assignedTo: req.user._id }, { createdBy: req.user._id }] }
   const task = await Task.findOneAndDelete(filter)
   if (!task) return res.status(404).json({ message: 'Task not found' })
+  await fs.rm(path.join(UPLOAD_ROOT, String(task._id)), { recursive: true, force: true }).catch(() => {})
   res.json({ message: 'Task deleted' })
 })
 

@@ -15,8 +15,14 @@ import {
   ChevronDown,
   Link2,
   Play,
+  Eye,
+  EyeOff,
+  Maximize2,
+  Download,
 } from 'lucide-react'
 import DueCalendar from './DueCalendar'
+import DeliverablesTable, { alignMeta } from './DeliverablesTable'
+import FilePreview, { InlinePreview, fileUrl, fmtSize, previewKind } from './FilePreview'
 import { getAutoPriority } from '../data/dashboardData'
 
 const REMINDER_PRESETS = [
@@ -104,8 +110,12 @@ function reviewSummary(value = {}) {
   return { tone: 'none', text: 'Awaiting review' }
 }
 
-function ReviewBar({ value = {}, onChange, myRole }) {
+// Management and the Client can only act once QC has approved the attachment.
+const needsQc = (role) => role === 'mgmt' || role === 'client'
+
+function ReviewBar({ value = {}, onChange, myRole, canReview = true }) {
   const summary = reviewSummary(value)
+  const waitingForQc = needsQc(myRole) && value.qc !== 'approved'
   const statusText = { approved: 'Approved', rejected: 'Rejected', revision: 'Revision', pending: 'Pending' }
   return (
     <div className="review">
@@ -118,7 +128,7 @@ function ReviewBar({ value = {}, onChange, myRole }) {
       <div className="review__people">
         {REVIEWERS.map((r) => {
           const state = value[r.id] || 'pending'
-          const mine = r.id === myRole
+          const mine = r.id === myRole && canReview
           return (
             <div
               key={r.id}
@@ -128,7 +138,8 @@ function ReviewBar({ value = {}, onChange, myRole }) {
                 {r.label}
                 <small>{mine ? 'You' : statusText[state]}</small>
               </span>
-              {mine && (
+              {mine && waitingForQc && <em className="review__wait">Needs QC approval first</em>}
+              {mine && !waitingForQc && (
                 <div className="review__btns">
                   <button
                     type="button"
@@ -175,46 +186,6 @@ function ReviewBar({ value = {}, onChange, myRole }) {
   )
 }
 
-// Comments on one attachment, written by whichever role is reviewing.
-function ItemComments({ comments = [], onPost, myRole }) {
-  const [text, setText] = useState('')
-  const post = () => {
-    const t = text.trim()
-    if (!t) return
-    onPost(t)
-    setText('')
-  }
-  const label = (id) => REVIEWERS.find((r) => r.id === id)?.label || id
-  return (
-    <div className="item-comments">
-      {comments.map((c) => (
-        <div key={c.id} className="item-comment">
-          <div className="item-comment__meta">
-            <strong>{c.author}</strong> <em>{label(c.role)}</em> <span>{c.time}</span>
-          </div>
-          <p>{c.text}</p>
-        </div>
-      ))}
-      <div className="attach__linkrow">
-        <input
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault()
-              post()
-            }
-          }}
-          placeholder={`Comment as ${label(myRole)}…`}
-        />
-        <button type="button" className="btn-add" onClick={post}>
-          <MessageSquare size={14} /> Comment
-        </button>
-      </div>
-    </div>
-  )
-}
-
 // Attach files and/or paste links. Used for the reference and for every deliverable.
 function AttachBox({
   files,
@@ -224,12 +195,23 @@ function AttachBox({
   fileLabel,
   reviews,
   setReviews,
-  comments,
-  setComments,
   myRole,
-  author,
+  canUpload = true,
+  canReview = true,
+  taskId = null,
+  fileMeta = {},
+  onUploadFiles = null,
+  uploading = false,
+  uploadError = '',
+  onPreview = null,
 }) {
   const [linkText, setLinkText] = useState('')
+  // Inline output preview: images start open, everything else starts closed.
+  const [shown, setShown] = useState({})
+  const isOpen = (item) => {
+    if (item.kind !== 'file' || !fileMeta[item.label]) return false
+    return shown[item.key] ?? previewKind(fileMeta[item.label]) === 'image'
+  }
 
   const addLink = () => {
     const raw = linkText.trim()
@@ -241,37 +223,52 @@ function AttachBox({
 
   return (
     <div className="attach">
-      <label className="upload upload--small">
-        <Paperclip size={15} />
-        <span>{fileLabel}</span>
-        <input
-          type="file"
-          multiple
-          hidden
-          onChange={(e) => {
-            const names = Array.from(e.target.files).map((f) => f.name)
-            setFiles((prev) => [...prev, ...names.filter((n) => !prev.includes(n))])
-            e.target.value = ''
-          }}
-        />
-      </label>
+      {canUpload && (
+        <>
+          <label className="upload upload--small">
+            <Paperclip size={15} />
+            <span>{fileLabel}</span>
+            <input
+              type="file"
+              multiple
+              hidden
+              onChange={(e) => {
+                const picked = Array.from(e.target.files)
+                if (onUploadFiles) {
+                  onUploadFiles(picked) // real upload: the server stores the file so it can be previewed
+                } else {
+                  const names = picked.map((f) => f.name)
+                  setFiles((prev) => [...prev, ...names.filter((n) => !prev.includes(n))])
+                }
+                e.target.value = ''
+              }}
+            />
+          </label>
 
-      <div className="attach__linkrow">
-        <input
-          value={linkText}
-          onChange={(e) => setLinkText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault()
-              addLink()
-            }
-          }}
-          placeholder="Paste a link"
-        />
-        <button type="button" className="btn-add" onClick={addLink}>
-          <Link2 size={14} /> Add link
-        </button>
-      </div>
+          <div className="attach__linkrow">
+            <input
+              value={linkText}
+              onChange={(e) => setLinkText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  addLink()
+                }
+              }}
+              placeholder="Paste a link"
+            />
+            <button type="button" className="btn-add" onClick={addLink}>
+              <Link2 size={14} /> Add link
+            </button>
+          </div>
+        </>
+      )}
+      {uploading && <p className="attach-uploading">Uploading…</p>}
+      {uploadError && (
+        <p className="attach-error" role="alert">
+          {uploadError}
+        </p>
+      )}
 
       {(files.length > 0 || links.length > 0) &&
         (setReviews ? (
@@ -284,36 +281,79 @@ function AttachBox({
                 <div className="attach-item__row">
                   {item.kind === 'file' ? <Paperclip size={13} /> : <Link2 size={13} />}
                   {item.kind === 'file' ? (
-                    <span className="attach-item__name">{item.label}</span>
+                    fileMeta[item.label] && onPreview ? (
+                      <button
+                        type="button"
+                        className="attach-item__name"
+                        title="Preview"
+                        onClick={() => onPreview(item.label)}
+                      >
+                        {item.label}
+                      </button>
+                    ) : (
+                      <span className="attach-item__name">{item.label}</span>
+                    )
                   ) : (
                     <a className="attach-item__name" href={item.label} target="_blank" rel="noreferrer">
                       {item.label.replace(/^https?:\/\//i, '')}
                     </a>
                   )}
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    aria-label={`Remove ${item.label}`}
-                    onClick={() => {
-                      if (item.kind === 'file') setFiles((prev) => prev.filter((n) => n !== item.label))
-                      else setLinks((prev) => prev.filter((u) => u !== item.label))
-                      setReviews((prev) => {
-                        const next = { ...prev }
-                        delete next[item.key]
-                        return next
-                      })
-                      setComments((prev) => {
-                        const next = { ...prev }
-                        delete next[item.key]
-                        return next
-                      })
-                    }}
-                  >
-                    <X size={14} />
-                  </button>
+                  {item.kind === 'file' && fileMeta[item.label] && taskId && (
+                    <>
+                      <span className="attach-item__size">{fmtSize(fileMeta[item.label].size)}</span>
+                      <button
+                        type="button"
+                        className="attach-item__act"
+                        title={isOpen(item) ? 'Hide output preview' : 'Show output preview'}
+                        aria-label={`${isOpen(item) ? 'Hide' : 'Show'} preview of ${item.label}`}
+                        aria-pressed={isOpen(item)}
+                        onClick={() => setShown((prev) => ({ ...prev, [item.key]: !isOpen(item) }))}
+                      >
+                        {isOpen(item) ? <EyeOff size={15} /> : <Eye size={15} />}
+                      </button>
+                      {onPreview && (
+                        <button
+                          type="button"
+                          className="attach-item__act"
+                          title="Open full preview"
+                          aria-label={`Open full preview of ${item.label}`}
+                          onClick={() => onPreview(item.label)}
+                        >
+                          <Maximize2 size={14} />
+                        </button>
+                      )}
+                      <a
+                        className="attach-item__act"
+                        href={fileUrl(taskId, fileMeta[item.label], true)}
+                        title="Download"
+                        aria-label={`Download ${item.label}`}
+                      >
+                        <Download size={15} />
+                      </a>
+                    </>
+                  )}
+                  {canUpload && (
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      aria-label={`Remove ${item.label}`}
+                      onClick={() => {
+                        if (item.kind === 'file') setFiles((prev) => prev.filter((n) => n !== item.label))
+                        else setLinks((prev) => prev.filter((u) => u !== item.label))
+                        setReviews((prev) => {
+                          const next = { ...prev }
+                          delete next[item.key]
+                          return next
+                        })
+                      }}
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
                 </div>
                 <ReviewBar
                   myRole={myRole}
+                  canReview={canReview}
                   value={(reviews || {})[item.key]}
                   onChange={(who, status) =>
                     setReviews((prev) => {
@@ -324,28 +364,14 @@ function AttachBox({
                     })
                   }
                 />
-                <ItemComments
-                  myRole={myRole}
-                  comments={(comments || {})[item.key]}
-                  onPost={(text) =>
-                    setComments((prev) => ({
-                      ...prev,
-                      [item.key]: [
-                        ...(prev[item.key] || []),
-                        {
-                          id: Date.now(),
-                          author,
-                          role: myRole,
-                          text,
-                          time: new Date().toLocaleTimeString('en-IN', {
-                            hour: '2-digit',
-                            minute: '2-digit',
-                          }),
-                        },
-                      ],
-                    }))
-                  }
-                />
+                {fileMeta[item.label] && item.kind === 'file' && taskId && isOpen(item) && (
+                  <InlinePreview
+                    taskId={taskId}
+                    meta={fileMeta[item.label]}
+                    name={item.label}
+                    onExpand={() => onPreview?.(item.label)}
+                  />
+                )}
               </li>
             ))}
           </ul>
@@ -399,7 +425,7 @@ const STATUS_HINT = {
   approved: 'Every attachment has been approved by QC, Management and the Client.',
 }
 
-const EMPTY_SUB = { files: [], links: [], reviews: {}, comments: {} }
+const EMPTY_SUB = { files: [], links: [], fileMeta: {}, reviews: {}, comments: {} }
 
 const padTo = (list, n) => {
   const out = [...list]
@@ -415,6 +441,7 @@ function initialFrom(task) {
     submissions[i] = {
       files: s.files || [],
       links: s.links || [],
+      fileMeta: s.fileMeta || {},
       reviews: s.reviews || {},
       comments: s.comments || {},
     }
@@ -436,6 +463,7 @@ function initialFrom(task) {
     references: task?.references?.files || [],
     referenceLinks: task?.references?.links || [],
     deliverables,
+    deliverableMeta: alignMeta(task?.deliverableMeta, deliverables.length),
     competitors: padTo(task?.competitors || [], 3),
     submissions,
     comments,
@@ -463,6 +491,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
   const [references, setReferences] = useState(init.references)
   const [referenceLinks, setReferenceLinks] = useState(init.referenceLinks)
   const [deliverables, setDeliverables] = useState(init.deliverables)
+  const [deliverableMeta, setDeliverableMeta] = useState(init.deliverableMeta)
   const [competitors, setCompetitors] = useState(init.competitors)
   const [titleError, setTitleError] = useState(false)
   const [started, setStarted] = useState(false)
@@ -475,9 +504,12 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
   // Work submission: attachments and links per deliverable (keyed by deliverable index)
   const [submissions, setSubmissions] = useState(init.submissions)
   // Which role the person using this window reviews as (QC, Management or Client)
-  const [myRole, setMyRole] = useState(
-    REVIEWERS.some((r) => r.id === user.reviewerRole) ? user.reviewerRole : 'qc'
-  )
+  // Management is the super admin only.
+  const reviewerOptions = REVIEWERS.filter((r) => r.id !== 'mgmt' || user.role === 'admin')
+  const [myRole, setMyRole] = useState(() => {
+    if (reviewerOptions.some((r) => r.id === user.reviewerRole)) return user.reviewerRole
+    return user.role === 'admin' ? 'mgmt' : 'qc'
+  })
 
   // Comments
   const [comments, setComments] = useState(init.comments)
@@ -503,12 +535,64 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
 
+  // Task owner / creator / admin may assign interns on any deliverable;
+  // everyone else only on the deliverables they own. (A task not saved yet is yours.)
+  const isLead =
+    !task || user.role === 'admin' || task.assignedTo === user.id || task.createdBy === user.id
+  const nameOf = (id) => teamMembers.find((m) => m.id === id)?.name || ''
+  const todayKey = new Date().toISOString().slice(0, 10)
+
+  // ---- real uploads + preview (Work Submission) ----
+  const [preview, setPreview] = useState(null) // { files: [{name, meta}], index }
+  const [uploading, setUploading] = useState({ index: null, error: '' })
+
+  const openPreview = (i, name) => {
+    const sub = getSub(i)
+    const files = sub.files.filter((n) => sub.fileMeta?.[n]).map((n) => ({ name: n, meta: sub.fileMeta[n] }))
+    const index = Math.max(0, files.findIndex((f) => f.name === name))
+    if (files.length) setPreview({ files, index })
+  }
+
+  const uploadFiles = async (i, picked) => {
+    if (!picked.length || !taskId) return
+    setUploading({ index: i, error: '' })
+    for (const file of picked) {
+      const form = new FormData()
+      form.append('deliverable', String(i))
+      form.append('file', file)
+      try {
+        const { data } = await axios.post(`/api/tasks/${taskId}/files`, form, { withCredentials: true })
+        const real = data.task.submissions?.[i] || {}
+        setSubmissions((prev) => {
+          const cur = prev[i] || { files: [], links: [], fileMeta: {}, reviews: {}, comments: {} }
+          return {
+            ...prev,
+            [i]: {
+              ...cur,
+              files: cur.files.includes(data.name) ? cur.files : [...cur.files, data.name],
+              fileMeta: { ...(cur.fileMeta || {}), [data.name]: real.fileMeta?.[data.name] },
+            },
+          }
+        })
+        setStatus(data.task.status)
+        onSaved?.()
+      } catch (err) {
+        setUploading({
+          index: i,
+          error: `${file.name}: ${err.response?.data?.message || 'Upload failed. Please try again.'}`,
+        })
+        return
+      }
+    }
+    setUploading({ index: null, error: '' })
+  }
+
   const togglePanel = (name) => setPanel((cur) => (cur === name ? null : name))
 
-  const getSub = (i) => submissions[i] || { files: [], links: [], reviews: {}, comments: {} }
+  const getSub = (i) => submissions[i] || { files: [], links: [], fileMeta: {}, reviews: {}, comments: {} }
   const setSubField = (i, field) => (updater) =>
     setSubmissions((prev) => {
-      const cur = prev[i] || { files: [], links: [], reviews: {}, comments: {} }
+      const cur = prev[i] || { files: [], links: [], fileMeta: {}, reviews: {}, comments: {} }
       const next = typeof updater === 'function' ? updater(cur[field]) : updater
       return { ...prev, [i]: { ...cur, [field]: next } }
     })
@@ -555,6 +639,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
     members: members.map((m) => m.id),
     references: { files: references, links: referenceLinks },
     deliverables,
+    deliverableMeta: alignMeta(deliverableMeta, deliverables.length),
     competitors,
   })
 
@@ -643,7 +728,34 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
           { withCredentials: true }
         )
         setStatus(data.status) // attachments / approvals can move the task to Completed or Approved
-        setLastSaved(extrasSnapshot)
+        // The server ignores uploads/approvals this person is not allowed to make.
+        // If it changed anything, show what it really saved.
+        const norm = (x = {}) => ({
+          files: x.files || [],
+          links: x.links || [],
+          reviews: Object.fromEntries(
+            Object.entries(x.reviews || {}).map(([k, v]) => [k, ['qc', 'mgmt', 'client'].filter((r) => v?.[r]).map((r) => `${r}:${v[r]}`)])
+          ),
+        })
+        const sent = JSON.stringify(s.map(norm))
+        const real = (data.submissions || []).slice(0, s.length)
+        while (real.length < s.length) real.push({})
+        if (JSON.stringify(real.map(norm)) !== sent) {
+          const map = {}
+          real.forEach((sub, i) => {
+            map[i] = {
+              files: sub.files || [],
+              links: sub.links || [],
+              fileMeta: sub.fileMeta || {},
+              reviews: sub.reviews || {},
+              comments: sub.comments || {},
+            }
+          })
+          setSubmissions(map)
+          setLastSaved(JSON.stringify({ s: real.map((_, i) => map[i]), comments: savedComments }))
+        } else {
+          setLastSaved(extrasSnapshot)
+        }
         setSaveError('')
         onSaved?.()
       } catch (err) {
@@ -882,12 +994,14 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
                 {/* 6. List of deliverables */}
                 <div className="field">
                   <span>List of deliverables</span>
-                  <NumberedList
-                    items={deliverables}
-                    setItems={setDeliverables}
-                    placeholder="Deliverable"
-                    minRows={1}
-                    addLabel="Add deliverable"
+                  <DeliverablesTable
+                    deliverables={deliverables}
+                    setDeliverables={setDeliverables}
+                    meta={deliverableMeta}
+                    setMeta={setDeliverableMeta}
+                    people={teamMembers}
+                    currentUserId={user.id}
+                    isLead={isLead}
                     onRemove={shiftSubmissions}
                   />
                 </div>
@@ -951,7 +1065,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
             <label className="field role-picker">
               <span>Reviewing as</span>
               <select value={myRole} onChange={(e) => setMyRole(e.target.value)}>
-                {REVIEWERS.map((r) => (
+                {reviewerOptions.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.label}
                   </option>
@@ -961,6 +1075,10 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
             <div className="deliverable-subs">
               {deliverables.map((d, i) => {
                 const sub = getSub(i)
+                const meta = deliverableMeta[i] || {}
+                // Only the owner uploads; the owner/intern never review their own work.
+                const canUpload = meta.owner ? meta.owner === user.id : isLead
+                const canReview = user.id !== meta.owner && user.id !== meta.intern
                 const total = sub.files.length + sub.links.length
                 const approvedAll = [
                   ...sub.files.map((n) => `f:${n}`),
@@ -982,6 +1100,32 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
                         </small>
                       )}
                     </h4>
+                    {(() => {
+                      const m = deliverableMeta[i] || {}
+                      if (!m.owner && !m.intern && !m.dueDate) return null
+                      return (
+                        <p className="dlv-meta">
+                          {m.owner && <span>Owner: <b>{nameOf(m.owner) || 'Former member'}</b></span>}
+                          {m.intern && <span>Intern: <b>{nameOf(m.intern) || 'Former member'}</b></span>}
+                          {m.dueDate && (
+                            <span className={m.dueDate < todayKey && (total === 0 || approvedAll !== total) ? 'dlv-meta__due--late' : ''}>
+                              Due: <b>{m.dueDate}</b>
+                            </span>
+                          )}
+                        </p>
+                      )
+                    })()}
+                    {!canUpload && (
+                      <p className="dlv-note">
+                        {meta.owner
+                          ? `Only ${nameOf(meta.owner) || 'the owner'} (owner) can upload here.`
+                          : 'Assign an owner in the Brief to let them upload.'}
+                      </p>
+                    )}
+                    {canUpload && meta.owner && (
+                      <p className="dlv-note">You are the owner: you upload, QC → Management & Client approve.</p>
+                    )}
+                    {!canReview && <p className="dlv-note">You can’t review your own deliverable.</p>}
                     <AttachBox
                       files={sub.files}
                       links={sub.links}
@@ -989,10 +1133,15 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
                       setLinks={setSubField(i, 'links')}
                       reviews={sub.reviews}
                       setReviews={setSubField(i, 'reviews')}
-                      comments={sub.comments}
-                      setComments={setSubField(i, 'comments')}
                       myRole={myRole}
-                      author={user.name}
+                      canUpload={canUpload}
+                      canReview={canReview}
+                      taskId={taskId}
+                      fileMeta={sub.fileMeta || {}}
+                      onUploadFiles={(picked) => uploadFiles(i, picked)}
+                      uploading={uploading.index === i && !uploading.error}
+                      uploadError={uploading.index === i ? uploading.error : ''}
+                      onPreview={(name) => openPreview(i, name)}
                       fileLabel="Attach files"
                     />
                   </div>
@@ -1032,6 +1181,15 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
           )}
         </div>
       </div>
+
+      {preview && (
+        <FilePreview
+          taskId={taskId}
+          files={preview.files}
+          startIndex={preview.index}
+          onClose={() => setPreview(null)}
+        />
+      )}
     </div>
   )
 }
