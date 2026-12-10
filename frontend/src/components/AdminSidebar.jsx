@@ -9,7 +9,7 @@ import PanelSidebar from './PanelSidebar'
 
 // HR has its own panel (/hr), so it is not listed here.
 const NAV = [
-  { to: '/admin', label: 'Users', icon: Users, end: true },
+  { to: '/admin', label: 'Workforce', icon: Users, end: true },
   { to: '/admin/attendance', label: 'Attendance', icon: CalendarCheck },
   { to: '/admin/online', label: 'Online', icon: Wifi },
   { to: '/admin/companies', label: 'Companies', icon: Building2 },
