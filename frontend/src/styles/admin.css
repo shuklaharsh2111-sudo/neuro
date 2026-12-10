@@ -513,6 +513,7 @@
 .badge--left { color: #475569; background: #eef1f5; }
 .badge--absent { color: #b42318; background: #fdecec; }
 .badge--late { color: #92400e; background: #fef3c7; }
+.badge--half { color: #1d4ed8; background: #e0ecff; }
 
 .att-tabs {
   margin: 4px 0 16px;
@@ -825,8 +826,10 @@
 .att-page .badge--left   { color: #9ca3af; background: transparent; }
 .att-page .badge--absent { color: #dc2626; background: transparent; }
 .att-page .badge--late   { margin-left: 10px; color: #b45309; background: transparent; }
+.att-page .badge--half   { margin-left: 10px; color: #2563eb; background: transparent; }
 .att-page td .muted { color: #9ca3af; }
 .att-page .att-bad { color: var(--red); font-weight: 500; }
+.att-page .att-warn { color: #b45309; font-weight: 500; }
 
 /* monthly expand detail */
 .att-page .row--open > td { background: transparent; }

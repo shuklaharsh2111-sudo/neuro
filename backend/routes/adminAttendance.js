@@ -3,6 +3,7 @@ import User from '../models/User.js'
 import Session from '../models/Session.js'
 import {
   MONTH_RE,
+  halfDayAfter,
   isRealDate,
   lateAfter,
   localParts,
@@ -12,7 +13,8 @@ import {
   windowFor,
 } from '../utils/attendanceTime.js'
 
-// Mounted under /api/admin/attendance (after protect + adminOnly).
+// Mounted under /api/admin/attendance (admins) and /api/hr/attendance (HR + admins);
+// the role check happens where it is mounted.
 const router = Router()
 
 const ROLES = ['user', 'hr', 'admin']
@@ -43,6 +45,7 @@ router.get('/today', async (req, res) => {
   const nowMs = now.getTime()
   const today = localParts(now).dayKey
   const late = lateAfter()
+  const half = halfDayAfter()
 
   const [users, sessions] = await Promise.all([
     User.find(activeUsers).select('name email role').sort({ name: 1 }),
@@ -77,6 +80,7 @@ router.get('/today', async (req, res) => {
       role: u.role,
       state: online ? 'online' : list.length ? 'left' : 'absent',
       late: !!first && localParts(first).minutes > late.minutes,
+      halfDay: !!first && localParts(first).minutes >= half.minutes,
       sessions: list.length,
       first,
       lastOut: online ? null : lastOut,
@@ -84,7 +88,14 @@ router.get('/today', async (req, res) => {
     }
   })
 
-  res.json({ date: today, timeZone: timeZone(), lateAfter: late.label, updatedAt: now, people })
+  res.json({
+    date: today,
+    timeZone: timeZone(),
+    lateAfter: late.label,
+    halfDayAfter: half.label,
+    updatedAt: now,
+    people,
+  })
 })
 
 // Every login/logout on one day (?date=YYYY-MM-DD, optional ?role=).
@@ -136,6 +147,7 @@ router.get('/monthly', async (req, res) => {
   const nowMs = now.getTime()
   const today = localParts(now).dayKey
   const days = monthDays(month)
+  const half = halfDayAfter()
 
   const [users, sessions, firstEver] = await Promise.all([
     User.find({ ...activeUsers, ...roleFilter }).select('name email role createdAt').sort({ name: 1 }),
@@ -188,12 +200,17 @@ router.get('/monthly', async (req, res) => {
       }
       if (stillActive) lastLogout = null
 
-      loginMins.push(localParts(firstLogin).minutes)
+      const firstMinutes = localParts(firstLogin).minutes
+      loginMins.push(firstMinutes)
       if (lastLogout) logoutMins.push(localParts(lastLogout).minutes)
-      daily.push({ date: d, status: 'present', firstLogin, lastLogout })
+      // First login at/after the cut-off (12:00 PM) is only half a day.
+      const status = firstMinutes >= half.minutes ? 'half' : 'present'
+      daily.push({ date: d, status, firstLogin, lastLogout })
     }
 
-    const workingDays = daily.filter((x) => x.status === 'present').length
+    const fullDays = daily.filter((x) => x.status === 'present').length
+    const halfDays = daily.filter((x) => x.status === 'half').length
+    const absentDays = daily.filter((x) => x.status === 'absent').length
     return {
       id: u._id,
       name: u.name,
@@ -201,13 +218,15 @@ router.get('/monthly', async (req, res) => {
       role: u.role,
       login: avg(loginMins),
       logout: avg(logoutMins),
-      workingDays,
-      absentDays: daily.length - workingDays,
+      fullDays,
+      halfDays,
+      workingDays: fullDays + halfDays * 0.5,
+      absentDays,
       daily,
     }
   })
 
-  res.json({ month, timeZone: timeZone(), rows })
+  res.json({ month, timeZone: timeZone(), halfDayAfter: half.label, rows })
 })
 
 export default router

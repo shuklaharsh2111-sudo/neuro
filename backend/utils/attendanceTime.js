@@ -44,11 +44,18 @@ export function localParts(date) {
   }
 }
 
-export function lateAfter() {
-  const m = /^([01]?\d|2[0-3]):([0-5]\d)$/.exec(process.env.LATE_AFTER || '10:30')
-  const [h, min] = m ? [Number(m[1]), Number(m[2])] : [10, 30]
+function cutoff(envName, fallback) {
+  const re = /^([01]?\d|2[0-3]):([0-5]\d)$/
+  const m = re.exec(process.env[envName] || fallback) || re.exec(fallback)
+  const h = Number(m[1])
+  const min = Number(m[2])
   return { label: `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`, minutes: h * 60 + min }
 }
+
+export const lateAfter = () => cutoff('LATE_AFTER', '10:30')
+
+// A first login at or after this time (default 12:00 PM) counts as a half day.
+export const halfDayAfter = () => cutoff('HALF_DAY_AFTER', '12:00')
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 export const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/

@@ -357,6 +357,10 @@ html[data-theme='dark'] .badge--late {
   color: #edab83;
   background: #473d16;
 }
+html[data-theme='dark'] .badge--half {
+  color: #9cc0ff;
+  background: #1c2a45;
+}
 html[data-theme='dark'] .select {
   background: #1b1d22;
   border: 1px solid #393c41;
@@ -423,6 +427,12 @@ html[data-theme='dark'] .att-page .badge--left {
   color: #9098a5;
 }
 html[data-theme='dark'] .att-page .badge--late {
+  color: #f2b07d;
+}
+html[data-theme='dark'] .att-page .badge--half {
+  color: #8db4ff;
+}
+html[data-theme='dark'] .att-page .att-warn {
   color: #f2b07d;
 }
 html[data-theme='dark'] .att-page td .muted {

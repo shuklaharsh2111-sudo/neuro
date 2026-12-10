@@ -6,7 +6,8 @@ import upload from '../middleware/upload.js'
 import uploadToCloudinary from '../utils/uploadToCloudinary.js'
 import recruitmentRoutes from './recruitment.js'
 import roleSkillRoutes from './roleSkills.js'
-import { lateAfter, localParts, monthDays, weekday, windowFor } from '../utils/attendanceTime.js'
+import attendanceRoutes from './adminAttendance.js'
+import { halfDayAfter, lateAfter, localParts, monthDays, weekday, windowFor } from '../utils/attendanceTime.js'
 import {
   EMAIL_RE,
   PROFILE_SECTIONS,
@@ -31,6 +32,7 @@ router.use(protect, hrAccess)
 
 // Recruitment: candidates read from resumes (Python reader) and the base skills they are scored against.
 router.use('/recruitment', recruitmentRoutes)
+router.use('/attendance', attendanceRoutes)
 router.use('/role-skills', roleSkillRoutes)
 
 const isAdmin = (req) => req.user.role === 'admin'
@@ -97,6 +99,7 @@ router.get('/dashboard', async (req, res, next) => {
     const nowMs = now.getTime()
     const today = localParts(now).dayKey
     const late = lateAfter()
+    const half = halfDayAfter()
     const trendDays = Array.from({ length: 7 }, (_, i) => shiftDay(today, i - 6))
     const month = today.slice(0, 7)
     const monthDayKeys = monthDays(month)
@@ -138,7 +141,7 @@ router.get('/dashboard', async (req, res, next) => {
       roleCounts[user.role] = (roleCounts[user.role] || 0) + 1
 
       const list = byUser.get(String(user._id)) || []
-      const presentDays = new Set()
+      const firstByDay = new Map() // dayKey -> earliest login minute of that day
       let firstLogin = null
       let online = false
       let loggedInToday = false
@@ -146,7 +149,10 @@ router.get('/dashboard', async (req, res, next) => {
       for (const session of list) {
         const dayKey = localParts(session.loginAt).dayKey
         if (trendCounts.has(dayKey)) trendCounts.get(dayKey).add(String(user._id))
-        if (dayKey.startsWith(`${month}-`)) presentDays.add(dayKey)
+        if (dayKey.startsWith(`${month}-`)) {
+          const mins = localParts(session.loginAt).minutes
+          if (!firstByDay.has(dayKey) || mins < firstByDay.get(dayKey)) firstByDay.set(dayKey, mins)
+        }
         if (dayKey !== today) continue
 
         loggedInToday = true
@@ -168,7 +174,10 @@ router.get('/dashboard', async (req, res, next) => {
       for (const dayKey of monthDayKeys) {
         if (dayKey > today || weekday(dayKey) === 0 || dayKey < startDay) continue
         totalMonth += 1
-        if (presentDays.has(dayKey)) presentMonth += 1
+        if (firstByDay.has(dayKey)) {
+          // login at/after the half-day cut-off (12:00 PM) counts as 0.5
+          presentMonth += firstByDay.get(dayKey) >= half.minutes ? 0.5 : 1
+        }
       }
 
       monthlyAttendance[String(user._id)] = { present: presentMonth, total: totalMonth }

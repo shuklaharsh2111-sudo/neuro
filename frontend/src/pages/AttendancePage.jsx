@@ -7,6 +7,7 @@ import { roleLabel } from '../utils/roles'
 const roleName = roleLabel
 
 const api = { withCredentials: true }
+const ADMIN_BASE = '/api/admin/attendance'
 const REFRESH_MS = 30000
 const ROLES = ['user', 'hr', 'admin']
 
@@ -55,6 +56,15 @@ const formatDay = (value) =>
   new Date(`${value}T12:00:00`).toLocaleDateString('en-IN', {
     day: '2-digit', month: 'short', year: 'numeric', weekday: 'short',
   })
+
+// '12:00' -> '12:00 PM'
+const fmtCutoff = (label) => {
+  const [h, m] = (label || '12:00').split(':').map(Number)
+  return `${h % 12 || 12}:${pad(m)} ${h >= 12 ? 'PM' : 'AM'}`
+}
+
+// Half days count as 0.5, so show 4.5 but not 4.0
+const fmtDays = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(1))
 
 const longDay = (value) =>
   new Date(`${value}T12:00:00`).toLocaleDateString('en-IN', {
@@ -126,7 +136,8 @@ const TABS = [
   ['monthly', 'Monthly'],
 ]
 
-export default function AttendancePage() {
+// `base` is the API root: admins use /api/admin/attendance, HR uses /api/hr/attendance.
+export default function AttendancePage({ base = ADMIN_BASE }) {
   const [tab, setTab] = useState('current')
 
   return (
@@ -150,16 +161,16 @@ export default function AttendancePage() {
         ))}
       </div>
 
-      {tab === 'current' && <CurrentDay />}
-      {tab === 'history' && <DayHistory />}
-      {tab === 'monthly' && <MonthlyAttendance />}
+      {tab === 'current' && <CurrentDay base={base} />}
+      {tab === 'history' && <DayHistory base={base} />}
+      {tab === 'monthly' && <MonthlyAttendance base={base} />}
     </div>
   )
 }
 
 /* ---------------------------- Current day ---------------------------- */
 
-function CurrentDay() {
+function CurrentDay({ base }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -172,7 +183,7 @@ function CurrentDay() {
     let cancelled = false
     const load = () =>
       axios
-        .get('/api/admin/attendance/today', api)
+        .get(`${base}/today`, api)
         .then(({ data }) => {
           if (cancelled) return
           setData(data)
@@ -188,7 +199,7 @@ function CurrentDay() {
       clearTimeout(first)
       clearInterval(timer)
     }
-  }, [reloadKey])
+  }, [base, reloadKey])
 
   const rows = useMemo(() => data?.people || [], [data])
 
@@ -196,7 +207,8 @@ function CurrentDay() {
     present: rows.filter((r) => r.state !== 'absent').length,
     online: rows.filter((r) => r.state === 'online').length,
     left: rows.filter((r) => r.state === 'left').length,
-    late: rows.filter((r) => r.late).length,
+    late: rows.filter((r) => r.late && !r.halfDay).length,
+    half: rows.filter((r) => r.halfDay).length,
     absent: rows.filter((r) => r.state === 'absent').length,
   }), [rows])
 
@@ -205,7 +217,8 @@ function CurrentDay() {
     return rows.filter((r) => {
       if (q && !r.name.toLowerCase().includes(q) && !r.email.toLowerCase().includes(q)) return false
       if (role && r.role !== role) return false
-      if (status === 'late') return r.late
+      if (status === 'late') return r.late && !r.halfDay
+      if (status === 'half') return r.halfDay
       if (status !== 'all' && r.state !== status) return false
       return true
     })
@@ -216,6 +229,7 @@ function CurrentDay() {
     ['online', 'Online', counts.online],
     ['left', 'Signed out', counts.left],
     ['late', 'Late', counts.late],
+    ['half', 'Half day', counts.half],
     ['absent', 'Not in yet', counts.absent],
   ]
 
@@ -238,6 +252,7 @@ function CurrentDay() {
           ['Present', dash(counts.present), null, 'Logged in at least once today'],
           ['Online', dash(counts.online), 'good', 'Active in the last 5 min'],
           [`Late after ${data?.lateAfter || '10:30'}`, dash(counts.late), counts.late ? 'warn' : null, 'First login after cut-off'],
+          [`Half day (${fmtCutoff(data?.halfDayAfter)}+)`, dash(counts.half), counts.half ? 'warn' : null, 'First login at or after the half-day cut-off'],
           ['Not in yet', dash(counts.absent), counts.absent ? 'bad' : null, counts.absent ? 'No login today' : 'Everyone is in'],
         ]}
       />
@@ -277,7 +292,7 @@ function CurrentDay() {
                 </td>
                 <td>
                   {fmtTime(r.first, tz)}
-                  {r.late && <Pill tone="late">Late</Pill>}
+                  {r.halfDay ? <Pill tone="half">Half day</Pill> : r.late && <Pill tone="late">Late</Pill>}
                 </td>
                 <td>{r.state === 'online' ? <span className="muted">Active</span> : fmtTime(r.lastOut, tz)}</td>
                 <td>{fmtMins(r.totalMinutes)}</td>
@@ -292,7 +307,7 @@ function CurrentDay() {
 
 /* ------------------------------ History ------------------------------ */
 
-function DayHistory() {
+function DayHistory({ base }) {
   const [date, setDateRaw] = useState(daysAgo(1))
   const [role, setRoleRaw] = useState('')
   const [query, setQuery] = useState('')
@@ -314,7 +329,7 @@ function DayHistory() {
     let cancelled = false
     const t = setTimeout(() => {
       axios
-        .get('/api/admin/attendance/history', { ...api, params: { date, role: role || undefined } })
+        .get(`${base}/history`, { ...api, params: { date, role: role || undefined } })
         .then(({ data }) => {
           if (cancelled) return
           setData(data)
@@ -327,7 +342,7 @@ function DayHistory() {
       cancelled = true
       clearTimeout(t)
     }
-  }, [date, role, reloadKey])
+  }, [base, date, role, reloadKey])
 
   const records = useMemo(() => data?.records || [], [data])
   const shown = useMemo(() => {
@@ -425,7 +440,7 @@ function DayHistory() {
 
 /* --------------------------- Monthly attendance --------------------------- */
 
-function MonthlyAttendance() {
+function MonthlyAttendance({ base }) {
   const [month, setMonthRaw] = useState(currentMonth())
   const [role, setRoleRaw] = useState('')
   const [query, setQuery] = useState('')
@@ -442,7 +457,7 @@ function MonthlyAttendance() {
     let cancelled = false
     const t = setTimeout(() => {
       axios
-        .get('/api/admin/attendance/monthly', { ...api, params: { month, role: role || undefined } })
+        .get(`${base}/monthly`, { ...api, params: { month, role: role || undefined } })
         .then(({ data }) => {
           if (cancelled) return
           setData(data)
@@ -456,7 +471,7 @@ function MonthlyAttendance() {
       cancelled = true
       clearTimeout(t)
     }
-  }, [month, role, reloadKey])
+  }, [base, month, role, reloadKey])
 
   const rows = useMemo(() => data?.rows || [], [data])
   const shown = useMemo(() => {
@@ -469,6 +484,7 @@ function MonthlyAttendance() {
   const totals = useMemo(() => ({
     employees: shown.length,
     working: shown.reduce((sum, r) => sum + r.workingDays, 0),
+    half: shown.reduce((sum, r) => sum + r.halfDays, 0),
     absent: shown.reduce((sum, r) => sum + r.absentDays, 0),
   }), [shown])
 
@@ -481,7 +497,7 @@ function MonthlyAttendance() {
     <>
       <SubHead
         title={`${monthLabel} Attendance`}
-        note="Mon–Sat counted · any login makes a working day"
+        note={`Mon–Sat counted · first login before ${fmtCutoff(data?.halfDayAfter)} = full day, after = half day`}
         busy={loading}
         onRefresh={() => { setLoading(true); setReloadKey((k) => k + 1) }}
       />
@@ -506,7 +522,8 @@ function MonthlyAttendance() {
       <Summary
         items={[
           ['Employees', totals.employees, null, 'Active accounts'],
-          ['Working days', totals.working, null, 'Days with a login'],
+          ['Working days', fmtDays(totals.working), null, 'Full days + half days counted as 0.5'],
+          ['Half days', totals.half, totals.half ? 'warn' : null, 'First login at or after the half-day cut-off'],
           ['Absent days', totals.absent, totals.absent ? 'bad' : null, 'Working days with no login'],
         ]}
       />
@@ -515,12 +532,12 @@ function MonthlyAttendance() {
         <table className="user-table">
           <thead>
             <tr>
-              <th>Employee</th><th>Role</th><th>Avg. Login</th><th>Avg. Logout</th><th>Working Days</th><th>Absent Days</th>
+              <th>Employee</th><th>Role</th><th>Avg. Login</th><th>Avg. Logout</th><th>Working Days</th><th>Half Days</th><th>Absent Days</th>
             </tr>
           </thead>
           <tbody>
-            {loading && !data && <EmptyRow cols={6}>Loading monthly attendance…</EmptyRow>}
-            {data && shown.length === 0 && <EmptyRow cols={6}>No employees found.</EmptyRow>}
+            {loading && !data && <EmptyRow cols={7}>Loading monthly attendance…</EmptyRow>}
+            {data && shown.length === 0 && <EmptyRow cols={7}>No employees found.</EmptyRow>}
             {shown.map((r) => {
               const expanded = expandedId === r.id
               return (
@@ -540,13 +557,14 @@ function MonthlyAttendance() {
                     <td className="muted">{roleName(r.role)}</td>
                     <td>{formatAverageTime(r.login)}</td>
                     <td>{formatAverageTime(r.logout)}</td>
-                    <td>{r.workingDays}</td>
+                    <td>{fmtDays(r.workingDays)}</td>
+                    <td className={r.halfDays > 0 ? 'att-warn' : 'muted'}>{r.halfDays}</td>
                     <td className={r.absentDays > 0 ? 'att-bad' : 'muted'}>{r.absentDays}</td>
                   </tr>
 
                   {expanded && (
                     <tr className="row--detail">
-                      <td colSpan={6}>
+                      <td colSpan={7}>
                         <div className="att-detail">
                           <strong>{r.name} · {monthLabel}</strong>
                           <div className="table-wrap">
@@ -560,8 +578,8 @@ function MonthlyAttendance() {
                                   <tr key={d.date}>
                                     <td>{formatDay(d.date)}</td>
                                     <td>
-                                      <Pill tone={d.status === 'present' ? 'online' : 'absent'}>
-                                        {d.status === 'present' ? 'Present' : 'Absent'}
+                                      <Pill tone={d.status === 'present' ? 'online' : d.status === 'half' ? 'half' : 'absent'}>
+                                        {d.status === 'present' ? 'Present' : d.status === 'half' ? 'Half day' : 'Absent'}
                                       </Pill>
                                     </td>
                                     <td>{fmtTime(d.firstLogin, tz)}</td>

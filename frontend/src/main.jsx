@@ -33,6 +33,7 @@ createRoot(document.getElementById('root')).render(
         <Route path="/hr" element={<HrLayout />}>
           <Route index element={<HrDashboard />} />
           <Route path="employees" element={<HrEmployees />} />
+          <Route path="attendance" element={<AttendancePage base="/api/hr/attendance" />} />
           <Route path="recruitment" element={<HrRecruitment />} />
           <Route path="base-skills" element={<HrBaseSkills />} />
         </Route>
