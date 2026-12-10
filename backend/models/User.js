@@ -27,6 +27,11 @@ const assetSchema = new mongoose.Schema(
     returnDate: { type: Date, default: null },
     condition: { type: String, default: '' },
     conditionImage: { type: String, default: '' },
+    ownershipType: { type: String, enum: ['Company Owned', 'Rented'], default: 'Company Owned', },
+    ctcAmount: { type: Number, default: 0, },
+    basicRent: { type: Number, default: 0, },
+    gstAmount: { type: Number, default: 0, },
+    totalRent: { type: Number, default: 0, },
   },
   { _id: true }
 )
@@ -58,6 +63,7 @@ const userSchema = new mongoose.Schema(
       type: { type: String, enum: ['Full-time', 'Internship', ''], default: '' },
       department: { type: String, default: '' },
       designation: { type: String, default: '' },
+      previousDesignation: { type: String, default: '' },
       joiningDate: { type: Date, default: null },
       status: {
         type: String,

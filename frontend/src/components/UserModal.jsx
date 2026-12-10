@@ -42,8 +42,8 @@ const documentTypes = [
   'Updated Resume', 'Aadhar Card', 'PAN Card', 'Address Proof',
   'Educational Certificates', 'Three Months Payslip',
   'Experience/Relieving Letter', 'Signed Offer Letter',
-  'Signed Employment Agreement', 'NDA', 'Medical Certificate',
-  'Signed HR Manual', 'Cancelled Cheque/Bank Proof',
+  'Signed Employment Agreement', 'Signed NDA', 'Medical Certificate',
+  'Signed HR Manual', 'Background Verification (BGV) Report',
 ]
 
 const emptyForm = {
@@ -336,6 +336,7 @@ function buildForm(user) {
 
 export default function UserModal({ user, users = [], me = null, mode = 'hr', onClose, onSaved }) {
   const [form, setForm] = useState(() => buildForm(user))
+  const [sameAddress, setSameAddress] = useState(false)
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
@@ -387,13 +388,31 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
     return date.toISOString().slice(0, 10)
   }
 
+  const calculateNextAppraisalDate = (joiningDate) => {
+    if (!joiningDate) return ''
+    const date = new Date(`${joiningDate}T00:00:00`)
+    date.setFullYear(date.getFullYear() + 1)
+    let appraisalYear = date.getFullYear()
+    const aprilFirst = new Date(`${appraisalYear}-04-01T00:00:00`)
+    if (aprilFirst < date) {
+      appraisalYear += 1
+    }
+    return `${appraisalYear}-04-01`
+  }
+
   const handleJoiningDate = (value) => {
+    const appraisalDate = calculateNextAppraisalDate(value)
     setForm(prev => ({
       ...prev,
       employment: {
         ...prev.employment,
         joiningDate: value,
-        probationEndDate: calculateProbation(value, prev.employment.probationMonths),
+        probationEndDate: calculateProbation(value, 6),
+      },
+      payroll: {
+        ...prev.payroll,
+        salaryRevisionDate: appraisalDate,
+        nextAppraisalDate: appraisalDate,
       },
     }))
   }
@@ -493,7 +512,12 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
           returnDate: '',
           condition: 'Good',
           conditionImage: '',
-        },
+          ownershipType: 'Company Owned',
+          ctcAmount: '',
+          basicRent: '',
+          gstAmount: '',
+          totalRent: '',
+        }
       ],
     }))
   }
@@ -643,7 +667,8 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
           <Section title="01 · Basic Information" icon={UserRound}>
             <Input label="Employee ID" value={form.employeeId} onChange={value => setForm(prev => ({ ...prev, employeeId: value }))} placeholder="Auto-generated if empty" />
             <Input label="Full Name" value={form.name} required onChange={value => setForm(prev => ({ ...prev, name: value }))} />
-
+            <Select label="Gender" value={form.personal.gender} options={['Female', 'Male', 'Other']} onChange={value => updatePersonal('gender', value)} />
+            <Input label="Date of Birth" type="date" value={form.personal.dob} onChange={value => updatePersonal('dob', value)} />
             {!isEdit && (
               <Input label="Neuro Password" type="password" value={form.password} required onChange={value => setForm(prev => ({ ...prev, password: value }))} placeholder="Minimum 6 characters" />
             )}
@@ -668,13 +693,27 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                 {form.avatar && <img src={form.avatar} alt="Employee" className="hr-avatar-preview" />}
               </div>
             </Field>
-            <Input label="Date of Birth" type="date" value={form.personal.dob} onChange={value => updatePersonal('dob', value)} />
-            <Select label="Gender" value={form.personal.gender} options={['Female', 'Male', 'Other']} onChange={value => updatePersonal('gender', value)} />
+
+
             <Input label="Personal Mobile" value={form.personal.personalMobile} onChange={value => updatePersonal('personalMobile', value)} />
             <Input label="Personal Email" type="email" value={form.personal.personalEmail} onChange={value => updatePersonal('personalEmail', value)} />
-            <Textarea label="Current Address" value={form.personal.currentAddress} onChange={value => updatePersonal('currentAddress', value)} />
+            <Input label="Current Address" value={form.personal.currentAddress} onChange={value => updatePersonal('currentAddress', value)} />
             <Textarea label="Permanent Address" value={form.personal.permanentAddress} onChange={value => updatePersonal('permanentAddress', value)} />
-            <Input label="Emergency Contact Name" value={form.personal.emergencyContact.name} onChange={value => updateEmergency('name', value)} />
+            <label className="hr-checkbox" style={{ gridColumn: '1 / -1', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={sameAddress}
+                onChange={e => {
+                  const checked = e.target.checked
+                  setSameAddress(checked)
+                  if (checked) {
+                    updatePersonal('permanentAddress', form.personal.currentAddress)
+                  }
+                }}
+              />
+              Same as Current Address
+            </label>
+            {/*<Input label="Emergency Contact Name" value={form.personal.emergencyContact.name} onChange={value => updateEmergency('name', value)} />*/}
             <Input label="Emergency Relationship" value={form.personal.emergencyContact.relationship} onChange={value => updateEmergency('relationship', value)} />
             <Input label="Emergency Mobile" value={form.personal.emergencyContact.mobile} onChange={value => updateEmergency('mobile', value)} />
           </Section>
@@ -685,7 +724,7 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
             <Input label="Designation" required={!isAdminMode} value={form.employment.designation} onChange={value => updateEmployment('designation', value)} />
             <Input label="Joining Date" required={!isAdminMode} type="date" value={form.employment.joiningDate} onChange={handleJoiningDate} />
             {/*<Select label="Employment Status" value={form.employment.status} options={['Probation', 'Confirmed', 'Notice Period', 'Resigned', 'Terminated', 'Absconded']} onChange={value => updateEmployment('status', value)} />*/}
-            <Input label="Probation Duration (Months)" type="number" value={form.employment.probationMonths} onChange={handleProbationMonths} />
+            <Input label="Probation Duration (Months)" type="number" value={6} readOnly />
             <Input label="Probation End Date" type="date" value={form.employment.probationEndDate} onChange={value => updateEmployment('probationEndDate', value)} />
             <Field label="Reporting Manager">
               <select value={form.employment.reportingManager} onChange={e => updateEmployment('reportingManager', e.target.value)}>
@@ -700,6 +739,12 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
               </select>
             </Field>
             <Input label="Work Location" value={form.employment.workLocation} onChange={value => updateEmployment('workLocation', value)} />
+            <Input
+              label="Previous Designation"
+              value={form.employment.previousDesignation || ''}
+              onChange={value => update('employment', 'previousDesignation', value)}
+              placeholder="Enter previous designation"
+            />
             {/*<Field label="Direct Manager (Legacy)">
               <select value={form.manager || ''} onChange={e => setForm(prev => ({ ...prev, manager: e.target.value }))}>
                 <option value="">No manager</option>
@@ -711,9 +756,9 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
           <Section title="03 · Roles & Responsibilities" icon={ClipboardList}>
             {/*<Textarea label="Primary Role" rows={4} value={form.responsibilities.primaryRole} onChange={value => updateResponsibilities('primaryRole', value)} />
             <Textarea label="Department Responsibilities" rows={4} value={form.responsibilities.departmentResponsibilities} onChange={value => updateResponsibilities('departmentResponsibilities', value)} />*/}
-            <ArrayEditor label="KRS" value={form.responsibilities.keyResponsibilities} onChange={value => updateArraySection('responsibilities', 'keyResponsibilities', value)} />
+            <ArrayEditor label="KRAs" value={form.responsibilities.keyResponsibilities} onChange={value => updateArraySection('responsibilities', 'keyResponsibilities', value)} />
             <ArrayEditor label="KPIs" value={form.responsibilities.kpis} onChange={value => updateArraySection('responsibilities', 'kpis', value)} />
-            <MultiSelect label="Skills" options={skillsList} value={form.responsibilities.skills} onChange={value => updateResponsibilities('skills', value)} />
+            <MultiSelect label="Skills Required" options={skillsList} value={form.responsibilities.skills} onChange={value => updateResponsibilities('skills', value)} />
             <MultiSelect label="Software & Tools" options={toolsList} value={form.responsibilities.softwareTools} onChange={value => updateResponsibilities('softwareTools', value)} />
             <ArrayEditor label="Assigned Brands / Accounts" value={form.responsibilities.assignedBrands} onChange={value => updateResponsibilities('assignedBrands', value)} placeholder="Enter brand or account name" />
           </Section>
@@ -731,7 +776,7 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
 
           <Section title="05 · Statutory & Banking Details" icon={Wallet}>
             <Input label="PAN Number" value={form.statutory.pan} onChange={value => updateStatutory('pan', value.toUpperCase())} />
-            <Input label="Aadhaar Details / Reference" value={form.statutory.aadhaar} onChange={value => updateStatutory('aadhaar', value)} />
+            <Input label="Aadhaar No." value={form.statutory.aadhaar} onChange={value => updateStatutory('aadhaar', value)} />
             <Input label="Bank Account Holder" value={form.statutory.bankAccountHolder} onChange={value => updateStatutory('bankAccountHolder', value)} />
             <Input label="Bank Name" value={form.statutory.bankName} onChange={value => updateStatutory('bankName', value)} />
             <Input label="Bank Account Number" value={form.statutory.accountNumber} onChange={value => updateStatutory('accountNumber', value)} />
@@ -750,15 +795,16 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                   <div className="hr-document-upload">
                     <input
                       type="file"
-                      accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp"
+                      accept=".pdf,application/pdf"
                       onChange={e => handleDocumentUpload(category, e.target.files?.[0])}
                     />
+                    <small>Upload documents in PDF format only.</small>
                     {doc && <small className="hr-uploaded-file">Uploaded: {doc.name}</small>}
                   </div>
                 </Field>
               )
             })}
-            <Select label="Background Verification" value={form.verification.status} options={['Pending', 'In Progress', 'Verified', 'Rejected']} onChange={value => updateVerification('status', value)} />
+            <Select label="Background Verification" value={form.verification.status} options={['Pending', 'In Progress', 'Verify +', 'Verified -']} onChange={value => updateVerification('status', value)} />
             <Field label="Verified By">
               <select value={form.verification.verifiedBy || ''} onChange={e => updateVerification('verifiedBy', e.target.value)}>
                 <option value="">Select verifier</option>
@@ -789,11 +835,71 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                     <Input label="Issue Date" type="date" value={asset.issueDate} onChange={value => updateAsset(index, 'issueDate', value)} />
                     <Input label="Return Date" type="date" value={asset.returnDate} onChange={value => updateAsset(index, 'returnDate', value)} />
                     <Select label="Condition" value={asset.condition} options={['New', 'Good', 'Fair', 'Damaged']} onChange={value => updateAsset(index, 'condition', value)} />
+                    <Select
+                      label="Ownership Type"
+                      value={asset.ownershipType || 'Company Owned'}
+                      options={['Company Owned', 'Rented']}
+                      onChange={value => updateAsset(index, 'ownershipType', value)}
+                    />
+
+                    <Input
+                      label="CTC / Asset Cost (₹)"
+                      type="number"
+                      value={asset.ctcAmount}
+                      onChange={value => updateAsset(index, 'ctcAmount', value)}
+                      placeholder="Enter asset cost"
+                    />
+
+                    {asset.ownershipType === 'Rented' && (
+                      <>
+                        <Input
+                          label="Basic Rent (₹)"
+                          type="number"
+                          value={asset.basicRent}
+                          onChange={value => updateAsset(index, 'basicRent', value)}
+                          placeholder="Rent excluding GST"
+                        />
+
+                        <Input
+                          label="GST Amount (₹)"
+                          type="number"
+                          value={asset.gstAmount}
+                          onChange={value => updateAsset(index, 'gstAmount', value)}
+                          placeholder="Enter GST amount"
+                        />
+
+                        <Input
+                          label="Total Rent Amount (₹)"
+                          type="number"
+                          value={
+                            (Number(asset.basicRent) || 0) +
+                            (Number(asset.gstAmount) || 0)
+                          }
+                          readOnly
+                        />
+                      </>
+                    )}
                   </div>
                 </div>
               ))}
             </div>
-            <Input label="Official Email Access" value={form.systemAccess.officialEmail} onChange={value => updateSystemAccess('officialEmail', value)} />
+            <Field label="Official Email Address">
+              <div style={{ display: 'flex', alignItems: 'center' }}>
+                <input
+                  type="text"
+                  value={(form.systemAccess.officialEmail || '').replace(/@getunstoppable\.co\.in$/i, '')}
+                  onChange={e => {
+                    const username = e.target.value.replace(/@.*/, '').trim()
+                    updateSystemAccess('officialEmail', username ? `${username}@getunstoppable.co.in` : '')
+                  }}
+                  placeholder="Enter username"
+                  style={{ flex: 1, minWidth: 0 }}
+                />
+                <span style={{ whiteSpace: 'nowrap', padding: '0 10px' }}>
+                  @getunstoppable.co.in
+                </span>
+              </div>
+            </Field>
             {/*<Textarea label="Social Media / Brand Access" value={form.systemAccess.socialsAccess.join(', ')} onChange={value => updateSystemAccess('socialsAccess', value.split(',').map(item => item.trim()).filter(Boolean))} /> */}
           </Section>
 

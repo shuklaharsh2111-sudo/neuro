@@ -282,6 +282,11 @@
   transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
 
+.hr-form-grid > .hr-checkbox {
+  grid-column: auto;
+  justify-self: start;
+}
+
 .hr-checkbox:hover {
   background: var(--hover);
 }
