@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import axios from 'axios'
 import Sidebar from './components/Sidebar'
+import { homeFor } from './utils/roles'
 import StatCard from './components/StatCard'
 import CompanyLogos from './components/CompanyLogos'
 import AnnouncementFeed from './components/AnnouncementFeed'
@@ -68,6 +69,13 @@ function App() {
     return () => clearInterval(timer)
   }, [navigate])
 
+  // Admins never use the employee portal: send them straight to the admin panel.
+  const role = data?.user?.role
+  useEffect(() => {
+    if (role === 'admin') navigate(homeFor(role), { replace: true })
+  }, [role, navigate])
+
+  if (role === 'admin') return null
   if (error) return <div className="loading">{error}</div>
   if (!data) return <div className="loading">Loading dashboard…</div>
 
