@@ -4,7 +4,8 @@ import User from '../models/User.js'
 import Session from '../models/Session.js'
 import multer from 'multer'
 import cloudinary from '../config/cloudinary.js'
-import { protect, sessionIdFromRequest } from '../middleware/auth.js'
+import { protect, protectAllowSuper, sessionIdFromRequest } from '../middleware/auth.js'
+import { checkSuperAdminLogin, isSuperAdminEmail, superAdminConfig, superAdminUser } from '../utils/superAdmin.js'
 
 const router = Router()
 
@@ -38,7 +39,7 @@ router.post('/register', async (req, res) => {
   if (!name || !email || !password) {
     return res.status(400).json({ message: 'Name, email and password are required' })
   }
-  if (await User.findOne({ email })) {
+  if (isSuperAdminEmail(email) || (await User.findOne({ email }))) {
     return res.status(409).json({ message: 'Email already registered' })
   }
   const user = await User.create({ name, email, password })
@@ -85,6 +86,25 @@ router.post('/login', async (req, res) => {
     })
   }
 
+  // Super admin: checked against the server's .env, no database record and no attendance session.
+  if (superAdminConfig() && cleanEmail === superAdminConfig().email) {
+    if (!checkSuperAdminLogin(cleanEmail, String(password))) {
+      const cur = recentFails(key) || { count: 0, first: Date.now() }
+      cur.count += 1
+      fails.set(key, cur)
+      return res.status(401).json({ message: 'Invalid email or password' })
+    }
+    fails.delete(key)
+    const token = jwt.sign({ sa: true }, process.env.JWT_SECRET, { expiresIn: '12h' })
+    res.cookie('token', token, {
+      httpOnly: true,
+      sameSite: 'lax',
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: 12 * 60 * 60 * 1000,
+    })
+    return res.json({ token, user: publicUser(superAdminUser()) })
+  }
+
   const user = await User.findOne({ email: cleanEmail }).select('+password')
   if (!user || !(await user.matchPassword(String(password)))) {
     const cur = recentFails(key) || { count: 0, first: Date.now() }
@@ -108,7 +128,7 @@ router.post('/logout', async (req, res) => {
   res.json({ message: 'Logged out' })
 })
 
-router.get('/me', protect, (req, res) => {
+router.get('/me', protectAllowSuper, (req, res) => {
   res.json(publicUser(req.user))
 })
 

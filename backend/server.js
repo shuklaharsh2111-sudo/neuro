@@ -12,6 +12,8 @@ import companyRoutes from './routes/companies.js'
 import adminRoutes from './routes/admin.js'
 import hrRoutes from './routes/hr.js'
 import announcementRoutes from './routes/announcements.js'
+import superAdminRoutes from './routes/superAdmin.js'
+import { superAdminConfig, warnIfWeak } from './utils/superAdmin.js'
 
 const app = express()
 
@@ -33,6 +35,7 @@ app.use('/api/companies', companyRoutes)
 app.use('/api/admin', adminRoutes)
 app.use('/api/hr', hrRoutes)
 app.use('/api/announcements', announcementRoutes)
+app.use('/api/superadmin', superAdminRoutes)
 
 app.use(express.static(frontendPath))
 
@@ -57,6 +60,8 @@ const PORT = process.env.PORT || 5000
 
 try {
   await connectDB()
+  if (superAdminConfig()) warnIfWeak()
+  else console.log('Super admin is off: set SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD in .env to turn it on.')
   app.listen(PORT, () => {
     console.log(`Server running on port ${PORT}`)
     console.log(`Frontend served from: ${frontendPath}`)

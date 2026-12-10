@@ -16,6 +16,7 @@ import HrDashboard from './pages/hr/HrDashboard.jsx'
 import HrEmployees from './pages/hr/HrEmployees.jsx'
 import HrRecruitment from './pages/hr/HrRecruitment.jsx'
 import HrBaseSkills from './pages/hr/HrBaseSkills.jsx'
+import SuperAdminPanel from './pages/SuperAdminPanel.jsx'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
@@ -30,6 +31,7 @@ createRoot(document.getElementById('root')).render(
           <Route path="companies" element={<AdminCompanies />} />
           <Route path="announcements" element={<AdminAnnouncements />} />
         </Route>
+        <Route path="/superadmin" element={<SuperAdminPanel />} />
         <Route path="/hr" element={<HrLayout />}>
           <Route index element={<HrDashboard />} />
           <Route path="employees" element={<HrEmployees />} />

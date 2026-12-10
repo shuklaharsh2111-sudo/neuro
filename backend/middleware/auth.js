@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken'
 import mongoose from 'mongoose'
 import User from '../models/User.js'
 import Session from '../models/Session.js'
+import { superAdminUser } from '../utils/superAdmin.js'
 
 function readToken(req) {
   if (req.cookies?.token) return req.cookies.token
@@ -32,11 +33,15 @@ export function sessionIdFromRequest(req) {
   }
 }
 
-async function userFromToken(req) {
+// Super admin tokens only work where `allowSuper` is true (the super admin panel and /auth/me).
+// Everywhere else they are refused, because the super admin has no user document.
+async function userFromToken(req, allowSuper = false) {
   const token = readToken(req)
   if (!token) return null
   try {
-    const { id, sid } = jwt.verify(token, process.env.JWT_SECRET)
+    const payload = jwt.verify(token, process.env.JWT_SECRET)
+    if (payload.sa) return allowSuper ? superAdminUser() : null
+    const { id, sid } = payload
     const user = await User.findById(id)
     if (!user || user.isActive === false) return null
     if (sid && mongoose.isValidObjectId(sid)) touchSession(String(sid))
@@ -50,6 +55,21 @@ export async function protect(req, res, next) {
   const user = await userFromToken(req)
   if (!user) return res.status(401).json({ message: 'Not authenticated' })
   req.user = user
+  next()
+}
+
+export async function protectAllowSuper(req, res, next) {
+  const user = await userFromToken(req, true)
+  if (!user) return res.status(401).json({ message: 'Not authenticated' })
+  req.user = user
+  next()
+}
+
+// Must run after `protectAllowSuper`.
+export function superAdminOnly(req, res, next) {
+  if (!req.user?.isSuperAdmin) {
+    return res.status(403).json({ message: 'Super admin access required' })
+  }
   next()
 }
 
