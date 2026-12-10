@@ -11,7 +11,7 @@ import '../../styles/adminshell.css'
 import '../../styles/adminusers.css'
 import '../../styles/hr.css'
 import '../../styles/dark.generated.css'
-import ThemeToggle from '../../components/ThemeToggle'
+import TopNavbar from '../../components/TopNavbar'
 import '../../styles/theme.css'
 
 // Shell for every /hr page: checks the session once, then shows the HR sidebar.
@@ -88,7 +88,6 @@ export default function HrLayout() {
 
   return (
     <div className="app-bg">
-      <ThemeToggle />
       <div className="app-window admin-shell">
         <HrSidebar
           me={me}
@@ -96,9 +95,12 @@ export default function HrLayout() {
           onMeChange={patch => setMe(prev => ({ ...prev, ...patch }))}
         />
 
-        <main className="content admin-content">
-          <Outlet context={{ me, users, loading, error, notice, openAdd, openEdit }} />
-        </main>
+        <div className="panel-column">
+          <TopNavbar user={me} />
+          <main className="content admin-content">
+            <Outlet context={{ me, users, loading, error, notice, openAdd, openEdit }} />
+          </main>
+        </div>
       </div>
 
       {confirmingLogout && (

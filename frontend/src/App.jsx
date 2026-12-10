@@ -9,15 +9,8 @@ import AnnouncementFeed from './components/AnnouncementFeed'
 import { decorateCompany } from './data/dashboardData'
 import './App.css'
 import './styles/dark.generated.css'
-import ThemeToggle from './components/ThemeToggle'
+import TopNavbar from './components/TopNavbar'
 import './styles/theme.css'
-
-function getGreeting() {
-  const hour = new Date().getHours()
-  if (hour < 12) return 'Good Morning'
-  if (hour < 17) return 'Good Afternoon'
-  return 'Good Evening'
-}
 
 function App() {
   const navigate = useNavigate()
@@ -80,16 +73,9 @@ function App() {
   if (!data) return <div className="loading">Loading dashboard…</div>
 
   const { user, stats } = data
-  const firstName = user.name.split(' ')[0]
   const approved = stats.approved ?? 0
   const total = stats.total ?? stats.new + stats.inProgress + stats.completed + approved
   const donePct = total ? Math.round((stats.completed / total) * 100) : 0
-  const today = new Date().toLocaleDateString('en-IN', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  })
 
   const cards = [
     {
@@ -129,18 +115,12 @@ function App() {
 
   return (
     <div className="app-bg">
-      <ThemeToggle />
       <div className="app-window">
         <Sidebar user={user} />
 
-        <main className="content">
-          <header className="content__header">
-            <h1>
-              {getGreeting()}, {firstName} 👋
-            </h1>
-            <p className="content__date">{today}</p>
-          </header>
-
+        <div className="panel-column">
+          <TopNavbar user={user} />
+          <main className="content">
           <AnnouncementFeed />
 
           <div className="dashboard-divider" />
@@ -160,7 +140,8 @@ function App() {
             <h2 className="section-title">Active Brands</h2>
             <CompanyLogos user={user} companies={companies} tasks={tasks} onTaskSaved={load} />
           </section>
-        </main>
+          </main>
+        </div>
       </div>
     </div>
   )

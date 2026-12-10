@@ -1,0 +1,136 @@
+/* Common top navigation bar + the column that holds it (all panels) */
+.app-window > .panel-column {
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  min-width: 0;
+  min-height: 0;
+}
+
+.panel-column > .content {
+  grid-column: auto;
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+}
+
+/* admin / HR pages keep their roomier padding */
+.panel-column > .admin-content {
+  padding: 24px 32px 36px;
+  background: transparent;
+}
+
+/* the switch lives in the bar now, so headers no longer dodge a corner button */
+.panel-column .content__header,
+.panel-column .admin-header {
+  padding-right: 0;
+}
+
+.top-navbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 60px;
+  padding: 0 24px;
+  background: var(--glass);
+  border-bottom: 1px solid var(--border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+
+.top-navbar__greeting {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text-h);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.top-navbar__right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 0 0 auto;
+}
+
+.top-navbar__clock {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.25;
+}
+
+.top-navbar__date {
+  font-size: 12px;
+  color: var(--text);
+}
+
+.top-navbar__time {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+}
+
+/* inline variant of the theme switch (sits in the bar, not the corner) */
+.theme-toggle.theme-toggle--inline {
+  position: static;
+  top: auto;
+  right: auto;
+}
+
+.top-navbar__user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-left: 14px;
+  border-left: 1px solid var(--border);
+}
+
+.top-navbar__avatar {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #4c4fc9, #7b6ad8);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.top-navbar__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.top-navbar__name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-h);
+  white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+  .top-navbar {
+    padding: 0 14px;
+  }
+  .top-navbar__name,
+  .top-navbar__date {
+    display: none;
+  }
+  .top-navbar__greeting {
+    font-size: 16px;
+  }
+  .panel-column > .admin-content {
+    padding: 20px 18px 28px;
+  }
+}

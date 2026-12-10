@@ -3,12 +3,11 @@ import { useEffect, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import AdminSidebar from '../components/AdminSidebar'
-import AdminTopbar from '../components/AdminTopbar'
+import TopNavbar from '../components/TopNavbar'
 import ConfirmLogoutModal from '../components/ConfirmLogoutModal'
 import { homeFor } from '../utils/roles'
 import '../styles/admin.css'
 import '../styles/adminshell.css'
-import '../styles/admintopbar.css'
 import '../styles/dark.generated.css'
 import '../styles/theme.css'
 
@@ -78,8 +77,8 @@ export default function AdminLayout() {
           onMeChange={patch => setMe(prev => ({ ...prev, ...patch }))}
         />
 
-        <div className="admin-column">
-          <AdminTopbar me={me} />
+        <div className="panel-column">
+          <TopNavbar user={me} />
           <main className="content admin-content">
             <Outlet context={{ me }} />
           </main>
