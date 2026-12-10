@@ -87,6 +87,15 @@ const REMINDER_UNITS = ['minutes', 'hours', 'days', 'weeks', 'months']
 const bad = (message) => Object.assign(new Error(message), { status: 400 })
 const validId = (id) => mongoose.isValidObjectId(id)
 
+// The Brief needs a due date, a description, at least one member and one deliverable
+// (the title is checked in readFields). References and competitors stay optional.
+function requireBrief(f) {
+  if (!f.dueDate) throw bad('Due date is required')
+  if (!f.description?.trim()) throw bad('Description is required')
+  if (!f.members?.length) throw bad('Assign at least one member')
+  if (!f.deliverables?.some((d) => d.trim())) throw bad('Add at least one deliverable')
+}
+
 // A user sees tasks they own, created, or were added to.
 const visibleTo = (user) => ({
   $or: [{ assignedTo: user._id }, { createdBy: user._id }, { members: user._id }],
@@ -426,6 +435,7 @@ router.post('/', async (req, res) => {
   if (!body.company) throw bad('Choose a brand for this task')
 
   const fields = await readFields(body)
+  requireBrief(fields)
   const draft = { assignedTo: req.user._id, members: [], deliverableMeta: [] }
   const task = await Task.create({
     ...withAssignees(draft, fields),
@@ -443,6 +453,8 @@ router.patch('/:id', async (req, res) => {
 
   const body = req.body || {}
   const fields = await readFields(body)
+  // Saving the whole Brief again must keep it complete (autosaves of work and comments don't touch it).
+  if (['title', 'description', 'dueDate', 'members', 'deliverables'].every((k) => k in body)) requireBrief(fields)
 
   // Only the deliverable's owner, the task owner/creator or an admin may hand a
   // deliverable to an intern (or take it back).

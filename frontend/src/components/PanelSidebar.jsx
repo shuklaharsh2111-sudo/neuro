@@ -27,7 +27,8 @@ export default function PanelSidebar({
   navLabel,
   fallbackTitle,
   onLogout,
-  onMeChange
+  onMeChange,
+  showSettings = true
 }) {
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -110,16 +111,18 @@ export default function PanelSidebar({
       <div className="sidebar__spacer" />
 
       <div className="sidebar__bottom">
-        <button
-          type="button"
-          className="sidebar__settings"
-          onClick={() => setSettingsOpen(true)}
-          title={collapsed ? 'Settings' : undefined}
-          aria-label="Settings"
-        >
-          <Settings size={17} />
-          <span>Settings</span>
-        </button>
+        {showSettings && (
+          <button
+            type="button"
+            className="sidebar__settings"
+            onClick={() => setSettingsOpen(true)}
+            title={collapsed ? 'Settings' : undefined}
+            aria-label="Settings"
+          >
+            <Settings size={17} />
+            <span>Settings</span>
+          </button>
+        )}
 
         <button type="button" className="sidebar__logout" onClick={onLogout} title={collapsed ? 'Logout' : undefined} aria-label="Logout">
           <LogOut size={17} />
@@ -131,7 +134,7 @@ export default function PanelSidebar({
         </p>
       </div>
 
-      {settingsOpen && (
+      {showSettings && settingsOpen && (
         <SettingsModal
           me={me}
           onClose={() => setSettingsOpen(false)}
