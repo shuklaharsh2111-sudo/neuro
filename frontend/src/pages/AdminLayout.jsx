@@ -3,12 +3,13 @@ import { useEffect, useState } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import AdminSidebar from '../components/AdminSidebar'
+import AdminTopbar from '../components/AdminTopbar'
 import ConfirmLogoutModal from '../components/ConfirmLogoutModal'
 import { homeFor } from '../utils/roles'
 import '../styles/admin.css'
 import '../styles/adminshell.css'
+import '../styles/admintopbar.css'
 import '../styles/dark.generated.css'
-import ThemeToggle from '../components/ThemeToggle'
 import '../styles/theme.css'
 
 export default function AdminLayout() {
@@ -70,7 +71,6 @@ export default function AdminLayout() {
 
   return (
     <div className="app-bg">
-      <ThemeToggle />
       <div className="app-window admin-shell">
         <AdminSidebar
           me={me}
@@ -78,9 +78,12 @@ export default function AdminLayout() {
           onMeChange={patch => setMe(prev => ({ ...prev, ...patch }))}
         />
 
-        <main className="content admin-content">
-          <Outlet context={{ me }} />
-        </main>
+        <div className="admin-column">
+          <AdminTopbar me={me} />
+          <main className="content admin-content">
+            <Outlet context={{ me }} />
+          </main>
+        </div>
       </div>
 
       {confirmingLogout && (
