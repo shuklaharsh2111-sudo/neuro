@@ -22,6 +22,7 @@ router.get('/', protect, async (req, res) => {
 
   res.json({
     user: {
+      id: String(me._id),
       name: me.name,
       avatar: me.avatar,
       role: me.role,

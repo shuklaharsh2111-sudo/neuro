@@ -273,7 +273,7 @@ function CurrentDay({ base }) {
         <table className="user-table">
           <thead>
             <tr>
-              <th>Employee</th><th>Role</th><th>Status</th><th>First login</th><th>Last logout</th><th>Time today</th>
+              <th>Employee</th><th>Role</th><th>Status</th><th>First login</th><th>Last logout</th><th>Working hours</th>
             </tr>
           </thead>
           <tbody>
@@ -315,6 +315,7 @@ function DayHistory({ base }) {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
+  const [expandedId, setExpandedId] = useState('')
   const today = daysAgo(0)
 
   const setDate = (v) => { if (v) { setLoading(true); setDateRaw(v) } }
@@ -344,18 +345,18 @@ function DayHistory({ base }) {
     }
   }, [base, date, role, reloadKey])
 
-  const records = useMemo(() => data?.records || [], [data])
+  const people = useMemo(() => data?.people || [], [data])
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase()
     return q
-      ? records.filter((r) => r.name.toLowerCase().includes(q) || r.email.toLowerCase().includes(q))
-      : records
-  }, [records, query])
+      ? people.filter((r) => r.name.toLowerCase().includes(q) || r.email.toLowerCase().includes(q))
+      : people
+  }, [people, query])
 
   const stats = useMemo(() => ({
-    sessions: shown.length,
-    people: new Set(shown.map((r) => String(r.userId))).size,
-    open: shown.filter((r) => !r.logoutAt).length,
+    sessions: shown.reduce((sum, p) => sum + p.sessions.length, 0),
+    people: shown.length,
+    open: shown.reduce((sum, p) => sum + p.sessions.filter((s) => !s.logoutAt).length, 0),
   }), [shown])
 
   const tz = data?.timeZone
@@ -364,7 +365,7 @@ function DayHistory({ base }) {
     <>
       <SubHead
         title={longDay(date)}
-        note="Every login and logout on this day"
+        note="Sessions merged per person · time between logout and next login is not counted"
         busy={loading}
         onRefresh={() => { setLoading(true); setReloadKey((k) => k + 1) }}
       />
@@ -407,30 +408,79 @@ function DayHistory({ base }) {
       <div className="table-wrap">
         <table className="user-table">
           <thead>
-            <tr><th>Employee</th><th>Role</th><th>Login</th><th>Logout</th><th>Duration</th></tr>
+            <tr>
+              <th>Employee</th><th>Role</th><th>First login</th><th>Last logout</th><th>Working hours</th>
+            </tr>
           </thead>
           <tbody>
             {loading && !data && <EmptyRow cols={5}>Loading…</EmptyRow>}
             {data && shown.length === 0 && <EmptyRow cols={5}>No sessions on this day.</EmptyRow>}
-            {shown.map((r) => (
-              <tr key={r.id}>
-                <td><Person name={r.name} sub={r.email} /></td>
-                <td className="muted">{roleName(r.role)}</td>
-                <td>{fmtTime(r.loginAt, tz)}</td>
-                <td>
-                  {r.active ? (
-                    <span className="muted">Active</span>
-                  ) : r.timedOut ? (
-                    <span title="Closed without signing out; time is the last activity">
-                      {fmtTime(r.endedAt, tz)} <Pill tone="left">No sign-out</Pill>
-                    </span>
-                  ) : (
-                    fmtTime(r.logoutAt, tz)
+            {shown.map((p) => {
+              const id = String(p.userId)
+              const expanded = expandedId === id
+              const many = p.sessions.length > 1
+              return (
+                <Fragment key={id}>
+                  <tr className={expanded ? 'row--open' : ''}>
+                    <td>
+                      {many ? (
+                        <button
+                          type="button"
+                          className="expand-btn"
+                          aria-expanded={expanded}
+                          onClick={() => setExpandedId(expanded ? '' : id)}
+                        >
+                          {expanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                          <Person name={p.name} sub={`${p.sessions.length} sessions merged`} />
+                        </button>
+                      ) : (
+                        <Person name={p.name} sub={p.email} />
+                      )}
+                    </td>
+                    <td className="muted">{roleName(p.role)}</td>
+                    <td>{fmtTime(p.firstLogin, tz)}</td>
+                    <td>{p.active ? <span className="muted">Active</span> : fmtTime(p.lastLogout, tz)}</td>
+                    <td>{fmtMins(p.totalMinutes)}</td>
+                  </tr>
+
+                  {expanded && (
+                    <tr className="row--detail">
+                      <td colSpan={5}>
+                        <div className="att-detail">
+                          <strong>{p.name} · logged-in sessions</strong>
+                          <div className="table-wrap">
+                            <table className="user-table">
+                              <thead>
+                                <tr><th>Login</th><th>Logout</th><th>Time</th></tr>
+                              </thead>
+                              <tbody>
+                                {p.sessions.map((r) => (
+                                  <tr key={r.id}>
+                                    <td>{fmtTime(r.loginAt, tz)}</td>
+                                    <td>
+                                      {r.active ? (
+                                        <span className="muted">Active</span>
+                                      ) : r.timedOut ? (
+                                        <span title="Closed without signing out; time is the last activity">
+                                          {fmtTime(r.endedAt, tz)} <Pill tone="left">No sign-out</Pill>
+                                        </span>
+                                      ) : (
+                                        fmtTime(r.logoutAt, tz)
+                                      )}
+                                    </td>
+                                    <td>{fmtDuration(r.loginAt, r.endedAt)}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
                   )}
-                </td>
-                <td>{fmtDuration(r.loginAt, r.endedAt)}</td>
-              </tr>
-            ))}
+                </Fragment>
+              )
+            })}
           </tbody>
         </table>
       </div>
@@ -570,10 +620,10 @@ function MonthlyAttendance({ base }) {
                           <div className="table-wrap">
                             <table className="user-table">
                               <thead>
-                                <tr><th>Date</th><th>Status</th><th>First Login</th><th>Last Logout</th></tr>
+                                <tr><th>Date</th><th>Status</th><th>First Login</th><th>Last Logout</th><th>Working hours</th></tr>
                               </thead>
                               <tbody>
-                                {r.daily.length === 0 && <EmptyRow cols={4}>No working days in this period.</EmptyRow>}
+                                {r.daily.length === 0 && <EmptyRow cols={5}>No working days in this period.</EmptyRow>}
                                 {r.daily.map((d) => (
                                   <tr key={d.date}>
                                     <td>{formatDay(d.date)}</td>
@@ -584,6 +634,7 @@ function MonthlyAttendance({ base }) {
                                     </td>
                                     <td>{fmtTime(d.firstLogin, tz)}</td>
                                     <td>{fmtTime(d.lastLogout, tz)}</td>
+                                    <td>{fmtMins(d.minutes)}</td>
                                   </tr>
                                 ))}
                               </tbody>

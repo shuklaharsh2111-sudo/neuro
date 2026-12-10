@@ -28,6 +28,30 @@ function sessionState(s, nowMs) {
   return { active, endedAt: endedAt ? new Date(endedAt) : null }
 }
 
+// Working time = time spent logged in. Sessions on the same day are merged:
+// overlapping sessions (two tabs/devices) count once, and the gap between a
+// logout and the next login is not counted.
+function workedMinutes(intervals) {
+  const sorted = intervals
+    .map(([start, end]) => [new Date(start).getTime(), new Date(end).getTime()])
+    .filter(([start, end]) => end > start)
+    .sort((a, b) => a[0] - b[0])
+  let total = 0
+  let curStart = null
+  let curEnd = null
+  for (const [start, end] of sorted) {
+    if (curEnd === null || start > curEnd) {
+      if (curEnd !== null) total += curEnd - curStart
+      curStart = start
+      curEnd = end
+    } else if (end > curEnd) {
+      curEnd = end
+    }
+  }
+  if (curEnd !== null) total += curEnd - curStart
+  return Math.round(total / 60000)
+}
+
 function parseRole(req, res) {
   const { role } = req.query
   if (role && !ROLES.includes(String(role))) {
@@ -64,14 +88,14 @@ router.get('/today', async (req, res) => {
     const list = (byUser.get(String(u._id)) || []).sort((a, b) => a.loginAt - b.loginAt)
     let online = false
     let lastOut = null
-    let total = 0
+    const intervals = []
     for (const s of list) {
       const { active, endedAt } = sessionState(s, nowMs)
       if (active) online = true
       if (endedAt && (!lastOut || endedAt > lastOut)) lastOut = endedAt
-      const end = endedAt || now
-      total += Math.max(0, Math.round((end - s.loginAt) / 60000))
+      intervals.push([s.loginAt, endedAt || now])
     }
+    const total = workedMinutes(intervals)
     const first = list[0]?.loginAt || null
     return {
       id: u._id,
@@ -131,7 +155,37 @@ router.get('/history', async (req, res) => {
       }
     })
 
-  res.json({ date, timeZone: timeZone(), records })
+  // One entry per person: sessions of the same day merged into one working total.
+  const merged = new Map()
+  for (const r of records) {
+    const key = String(r.userId)
+    if (!merged.has(key)) {
+      merged.set(key, {
+        userId: r.userId,
+        name: r.name,
+        email: r.email,
+        role: r.role,
+        sessions: [],
+      })
+    }
+    merged.get(key).sessions.push(r)
+  }
+  const people = [...merged.values()].map((p) => {
+    const active = p.sessions.some((s) => s.active)
+    let lastLogout = null
+    for (const s of p.sessions) {
+      if (s.endedAt && (!lastLogout || new Date(s.endedAt) > new Date(lastLogout))) lastLogout = s.endedAt
+    }
+    return {
+      ...p,
+      firstLogin: p.sessions[0].loginAt,
+      lastLogout: active ? null : lastLogout,
+      active,
+      totalMinutes: workedMinutes(p.sessions.map((s) => [s.loginAt, s.endedAt || new Date()])),
+    }
+  })
+
+  res.json({ date, timeZone: timeZone(), records, people })
 })
 
 // Month overview per person (?month=YYYY-MM, optional ?role=). Sundays are excluded.
@@ -186,7 +240,7 @@ router.get('/monthly', async (req, res) => {
       if (!list && d < startDay) continue
 
       if (!list) {
-        daily.push({ date: d, status: 'absent', firstLogin: null, lastLogout: null })
+        daily.push({ date: d, status: 'absent', firstLogin: null, lastLogout: null, minutes: 0 })
         continue
       }
       list.sort((a, b) => a.loginAt - b.loginAt)
@@ -201,11 +255,14 @@ router.get('/monthly', async (req, res) => {
       if (stillActive) lastLogout = null
 
       const firstMinutes = localParts(firstLogin).minutes
+      const minutes = workedMinutes(
+        list.map((s) => [s.loginAt, sessionState(s, nowMs).endedAt || now])
+      )
       loginMins.push(firstMinutes)
       if (lastLogout) logoutMins.push(localParts(lastLogout).minutes)
       // First login at/after the cut-off (12:00 PM) is only half a day.
       const status = firstMinutes >= half.minutes ? 'half' : 'present'
-      daily.push({ date: d, status, firstLogin, lastLogout })
+      daily.push({ date: d, status, firstLogin, lastLogout, minutes })
     }
 
     const fullDays = daily.filter((x) => x.status === 'present').length

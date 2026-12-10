@@ -31,6 +31,10 @@ const taskSchema = new mongoose.Schema(
       links: { type: [String], default: [] },
     },
     deliverables: { type: [String], default: [] },
+    // One entry per deliverable (same index): { owner, intern, dueDate }.
+    // owner = person responsible, intern = person the owner handed it to,
+    // dueDate = 'YYYY-MM-DD' or ''. Ids are User ids stored as strings.
+    deliverableMeta: { type: [mongoose.Schema.Types.Mixed], default: [] },
     competitors: { type: [String], default: [] },
 
     // One entry per deliverable (same index): { files, links, reviews, comments }.
