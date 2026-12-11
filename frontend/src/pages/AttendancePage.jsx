@@ -257,6 +257,8 @@ function CurrentDay({ base }) {
         ]}
       />
 
+      
+
       <div className="att-toolbar">
         <SearchBox value={query} onChange={setQuery} placeholder="Search by name or email" />
         <RoleSelect value={role} onChange={setRole} />

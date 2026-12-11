@@ -81,7 +81,7 @@ export default function EmployeeActionRequests({ onReviewed }) {
             <table className="au-table">
               <thead>
                 <tr>
-                  <th>EMPLOYEE</th>
+                  <th>Workforce</th>
                   <th>REQUEST</th>
                   <th>REQUESTED BY</th>
                   <th>DATE</th>

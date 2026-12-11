@@ -246,7 +246,7 @@ export default function SuperAdminPanel() {
                       <thead>
                         <tr>
                           <th>ADMIN</th>
-                          <th>EMPLOYEE ID</th>
+                          <th>Workforce ID</th>
                           <th>ADDED</th>
                           <th>STATUS</th>
                           <th aria-label="Actions" />
