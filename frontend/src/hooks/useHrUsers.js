@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import axios from 'axios'
-import { api, errMsg } from '../components/admin/users/userHelpers'
+import { api, errMsg, getId } from '../components/admin/users/userHelpers'
 
 // Employee records for the HR panel (GET /api/hr/users).
 // Pass `enabled = false` until the session has been checked.
@@ -50,5 +50,26 @@ export default function useHrUsers(enabled = true) {
     await load()
   }, [load])
 
-  return { users, loading, error, notice, setError, clearNotes, onSaved }
+  const requestAccountAction = useCallback(async (user, action) => {
+    clearNotes()
+
+    try {
+      const id = getId(user)
+
+      const { data } = await axios.post(
+        `/api/hr/users/${id}/action-request`,
+        { action },
+        api
+      )
+
+      setNotice(data.message || 'Request sent to Admin for approval.')
+      await load()
+      return true
+    } catch (err) {
+      setError(errMsg(err, 'Could not send action request'))
+      return false
+    }
+  }, [clearNotes, load])
+
+  return { users, loading, error, notice, setError, clearNotes, onSaved, requestAccountAction }
 }

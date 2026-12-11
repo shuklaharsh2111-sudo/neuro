@@ -226,6 +226,7 @@ export default function useAdminUsers() {
     clearFilters,
     onSaved,
     toggleActive,
-    onDeleted
+    onDeleted,
+    load
   }
 }

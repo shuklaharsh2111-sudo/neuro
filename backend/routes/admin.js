@@ -10,6 +10,7 @@ import { protect, adminOnly } from '../middleware/auth.js'
 import { isSuperAdminEmail } from '../utils/superAdmin.js'
 import upload from '../middleware/upload.js'
 import uploadToCloudinary from '../utils/uploadToCloudinary.js'
+import EmployeeActionRequest from '../models/EmployeeActionRequest.js'
 import {
   EMAIL_RE,
   PROFILE_SECTIONS,
@@ -57,19 +58,109 @@ router.get('/users', async (req, res, next) => {
 
     const filter = regex
       ? {
-          $or: [
-            { name: regex },
-            { email: regex },
-            { employeeId: regex },
-            { 'employment.department': regex },
-            { 'employment.designation': regex },
-          ],
-        }
+        $or: [
+          { name: regex },
+          { email: regex },
+          { employeeId: regex },
+          { 'employment.department': regex },
+          { 'employment.designation': regex },
+        ],
+      }
       : {}
 
     const users = await populatedUsers(filter)
 
     res.json(users.map(serialize))
+  } catch (error) {
+    next(error)
+  }
+})
+
+router.get('/employee-action-requests', async (req, res, next) => {
+  try {
+    const status = String(req.query.status || 'pending')
+    const filter = ['pending', 'approved', 'rejected'].includes(status)
+      ? { status }
+      : {}
+    const requests = await EmployeeActionRequest.find(filter)
+      .populate('employee', 'name email employeeId role avatar isActive accountStatus')
+      .populate('requestedBy', 'name email role')
+      .populate('reviewedBy', 'name email role')
+      .sort({ createdAt: -1 })
+
+    res.json(requests)
+  } catch (error) {
+    next(error)
+  }
+})
+
+
+router.patch('/employee-action-requests/:id/review', async (req, res, next) => {
+  try {
+    const { id } = req.params
+    const { decision, reviewNote = '' } = req.body || {}
+    if (!validId(id)) {
+      return res.status(400).json({ message: 'Invalid request id' })
+    }
+    if (!['approve', 'reject'].includes(decision)) {
+      return res.status(400).json({ message: 'Decision must be approve or reject' })
+    }
+    const request = await EmployeeActionRequest.findById(id)
+    if (!request) {
+      return res.status(404).json({ message: 'Request not found' })
+    }
+    if (request.status !== 'pending') {
+      return res.status(400).json({ message: 'This request has already been reviewed' })
+    }
+    const employee = await User.findById(request.employee)
+    if (!employee) {
+      return res.status(404).json({ message: 'Employee no longer exists' })
+    }
+    request.status = decision === 'approve' ? 'approved' : 'rejected'
+    request.reviewedBy = req.user._id
+    request.reviewedAt = new Date()
+    request.reviewNote = String(reviewNote).trim()
+    if (decision === 'approve') {
+      if (request.action === 'deactivate') {
+        employee.isActive = false
+        employee.accountStatus = 'deactivated'
+      }
+      if (request.action === 'delete') {
+        employee.isActive = false
+        employee.accountStatus = 'deleted'
+        employee.deletedAt = new Date()
+        employee.deletedBy = req.user._id
+      }
+      await employee.save()
+      await Session.deleteMany({ user: employee._id })
+    }
+    await request.save()
+    res.json({
+      message: decision === 'approve'
+        ? 'Request approved and employee account updated'
+        : 'Request rejected. Employee account remains unchanged',
+      request,
+      employee: serialize(employee),
+    })
+  } catch (error) {
+    next(error)
+  }
+})
+
+router.get('/employee-action-requests', async (req, res, next) => {
+  try {
+    const status = String(req.query.status || 'pending')
+    const filter = ['pending', 'approved', 'rejected'].includes(status)
+      ? { status }
+      : {}
+
+    const requests = await EmployeeActionRequest.find(filter)
+      .populate('employee', 'name email employeeId role avatar isActive accountStatus')
+      .populate('requestedBy', 'name email role')
+      .populate('reviewedBy', 'name email role')
+      .sort({ createdAt: -1 })
+
+    res.json(requests)
   } catch (error) {
     next(error)
   }
@@ -234,6 +325,7 @@ router.patch('/users/:id', async (req, res, next) => {
       user.role = role
     }
 
+
     if (isActive !== undefined) {
       if (isSelf && !isActive) {
         return res.status(400).json({
@@ -242,6 +334,10 @@ router.patch('/users/:id', async (req, res, next) => {
       }
 
       user.isActive = Boolean(isActive)
+
+      if (user.accountStatus !== 'deleted') {
+        user.accountStatus = user.isActive ? 'active' : 'deactivated'
+      }
     }
 
     if (manager !== undefined) {
@@ -325,49 +421,29 @@ router.post('/upload', upload.single('file'), async (req, res, next) => {
 })
 
 // Delete user and everything tied to them.
+
 router.delete('/users/:id', async (req, res, next) => {
   try {
     const { id } = req.params
-
     if (!validId(id)) {
       return res.status(400).json({ message: 'Invalid user id' })
     }
-
     if (String(id) === String(req.user._id)) {
       return res.status(400).json({
         message: 'You cannot delete your own account',
       })
     }
-
-    const user = await User.findByIdAndDelete(id)
-
+    const user = await User.findById(id)
     if (!user) {
       return res.status(404).json({ message: 'User not found' })
     }
-
-    await Promise.all([
-      Task.deleteMany({ assignedTo: id }),
-      Session.deleteMany({ user: id }),
-      User.updateMany({ manager: id }, { $set: { manager: null } }),
-      User.updateMany(
-        { 'employment.reportingManager': id },
-        { $set: { 'employment.reportingManager': null } },
-      ),
-      User.updateMany(
-        { 'employment.functionalManager': id },
-        { $set: { 'employment.functionalManager': null } },
-      ),
-      User.updateMany(
-        { 'verification.verifiedBy': id },
-        { $set: { 'verification.verifiedBy': null } },
-      ),
-      User.updateMany(
-        { 'hrNotes.interviewer': id },
-        { $set: { 'hrNotes.interviewer': null } },
-      ),
-    ])
-
-    res.json({ message: 'User deleted' })
+    user.isActive = false
+    user.accountStatus = 'deleted'
+    user.deletedAt = new Date()
+    user.deletedBy = req.user._id
+    await user.save()
+    await Session.deleteMany({ user: id })
+    res.json({ message: 'User soft-deleted. Employee record has been retained.' })
   } catch (error) {
     next(error)
   }

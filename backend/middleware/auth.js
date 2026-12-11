@@ -18,7 +18,7 @@ function touchSession(sid) {
   if (now - (lastTouch.get(sid) || 0) < 60_000) return
   if (lastTouch.size > 5000) lastTouch.clear()
   lastTouch.set(sid, now)
-  Session.updateOne({ _id: sid, logoutAt: null }, { $set: { lastSeenAt: new Date() } }).catch(() => {})
+  Session.updateOne({ _id: sid, logoutAt: null }, { $set: { lastSeenAt: new Date() } }).catch(() => { })
 }
 
 // Session id stored in the login token (even if the token has expired). Used by logout.
@@ -43,7 +43,12 @@ async function userFromToken(req, allowSuper = false) {
     if (payload.sa) return allowSuper ? superAdminUser() : null
     const { id, sid } = payload
     const user = await User.findById(id)
-    if (!user || user.isActive === false) return null
+    if (
+      !user ||
+      user.isActive === false ||
+      user.accountStatus === 'deactivated' ||
+      user.accountStatus === 'deleted'
+    ) return null
     if (sid && mongoose.isValidObjectId(sid)) touchSession(String(sid))
     return user
   } catch {

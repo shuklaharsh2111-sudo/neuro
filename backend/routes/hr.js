@@ -9,6 +9,8 @@ import recruitmentRoutes from './recruitment.js'
 import roleSkillRoutes from './roleSkills.js'
 import attendanceRoutes from './adminAttendance.js'
 import { halfDayAfter, lateAfter, localParts, monthDays, weekday, windowFor } from '../utils/attendanceTime.js'
+import EmployeeActionRequest from '../models/EmployeeActionRequest.js'
+
 import {
   EMAIL_RE,
   PROFILE_SECTIONS,
@@ -262,6 +264,59 @@ router.get('/users', async (req, res, next) => {
     const users = await populatedUsers()
     res.json(users.map(serialize))
   } catch (error) {
+    next(error)
+  }
+})
+
+router.post('/users/:id/action-request', async (req, res, next) => {
+  try {
+    const { id } = req.params
+    const { action } = req.body || {}
+    if (!validId(id)) {
+      return res.status(400).json({ message: 'Invalid user id' })
+    }
+    if (!['deactivate', 'delete'].includes(action)) {
+      return res.status(400).json({ message: 'Action must be deactivate or delete' })
+    }
+    if (String(id) === String(req.user._id)) {
+      return res.status(400).json({ message: 'You cannot request an action on your own account' })
+    }
+    const employee = await User.findById(id)
+    if (!employee) {
+      return res.status(404).json({ message: 'Employee not found' })
+    }
+    if (employee.role === 'admin') {
+      return res.status(403).json({ message: 'HR cannot request actions on admin accounts' })
+    }
+    if (employee.accountStatus === 'deleted') {
+      return res.status(400).json({ message: 'This account is already deleted' })
+    }
+    if (action === 'deactivate' && employee.accountStatus === 'deactivated') {
+      return res.status(400).json({ message: 'This account is already deactivated' })
+    }
+    const pending = await EmployeeActionRequest.findOne({
+      employee: id,
+      status: 'pending',
+    })
+    if (pending) {
+      return res.status(409).json({
+        message: 'An action request for this employee is already pending',
+        request: pending,
+      })
+    }
+    const request = await EmployeeActionRequest.create({
+      employee: id,
+      requestedBy: req.user._id,
+      action,
+    })
+    res.status(201).json({
+      message: 'Action request sent to Admin for approval',
+      request,
+    })
+  } catch (error) {
+    if (error?.code === 11000) {
+      return res.status(409).json({ message: 'A pending request already exists for this employee' })
+    }
     next(error)
   }
 })

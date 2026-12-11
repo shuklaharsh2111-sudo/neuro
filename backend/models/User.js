@@ -141,6 +141,13 @@ const userSchema = new mongoose.Schema(
     manager: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     role: { type: String, enum: ['user', 'hr', 'admin'], default: 'user' },
     isActive: { type: Boolean, default: true },
+    accountStatus: {
+      type: String,
+      enum: ['active', 'deactivated', 'deleted'],
+      default: 'active',
+    },
+    deletedAt: { type: Date, default: null },
+    deletedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   },
   { timestamps: true }
 )

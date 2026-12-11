@@ -5,7 +5,7 @@ import HrPageHeader from '../../components/hr/HrPageHeader'
 import HrDirectory from '../../components/hr/HrDirectory'
 
 export default function HrEmployees() {
-  const { me, users, loading, error, notice, openAdd, openEdit } = useOutletContext()
+  const { me, users, loading, error, notice, openAdd, openEdit, requestAccountAction } = useOutletContext()
   const [todayAttendance, setTodayAttendance] = useState({})
   const [monthlyAttendance, setMonthlyAttendance] = useState({})
 
@@ -25,7 +25,7 @@ export default function HrEmployees() {
         for (const person of data.absentToday || []) {
           todayMap[person.id] = 'absent'
         }
-        
+
         // Make sure this says todayMap, NOT today
         setTodayAttendance(todayMap)
         setMonthlyAttendance(data.monthlyAttendance || {})
@@ -59,6 +59,7 @@ export default function HrEmployees() {
           todayAttendance={todayAttendance}
           monthlyAttendance={monthlyAttendance}
           onEdit={openEdit}
+          onActionRequest={requestAccountAction}
         />
       )}
     </div>

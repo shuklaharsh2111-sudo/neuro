@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Pencil, Search, Users, X, Eye } from 'lucide-react'
+import { Pencil, Search, Users, X, Eye, Ban, Trash2 } from 'lucide-react'
 import { fmtJoined, getId, initialsOf, roleLabel } from '../admin/users/userHelpers'
 import { isActiveEmployee } from './hrHelpers'
 import EmployeeDetailsModal from './EmployeeDetailsModal'
@@ -25,18 +25,27 @@ export default function HrDirectory({
   me,
   todayAttendance = {},
   monthlyAttendance = {},
-  onEdit
+  onEdit,
+  onActionRequest
 }) {
   const [query, setQuery] = useState('')
   const [dept, setDept] = useState('')
   const [status, setStatus] = useState('')
   const [selectedEmployee, setSelectedEmployee] = useState(null)
+  const [accountTab, setAccountTab] = useState('active')
+
+  const accountUsers = useMemo(() => {
+    return users.filter(u => {
+      const accountStatus = u.accountStatus || (u.isActive === false ? 'deactivated' : 'active')
+      return accountStatus === accountTab
+    })
+  }, [users, accountTab])
 
   const searched = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return users
+    if (!q) return accountUsers
 
-    return users.filter(u =>
+    return accountUsers.filter(u =>
       [
         u.name,
         u.email,
@@ -54,7 +63,8 @@ export default function HrDirectory({
         .toLowerCase()
         .includes(q)
     )
-  }, [users, query])
+  }, [accountUsers, query])
+
 
   const departments = useMemo(() => {
     const map = new Map()
@@ -125,6 +135,34 @@ export default function HrDirectory({
         </div>
       </div>
 
+      <div className="hp-filter-bar">
+        <div className="au-filters au-filters--pills">
+          {[
+            ['active', 'Active'],
+            ['deactivated', 'Deactivated'],
+            ['deleted', 'Deleted']
+          ].map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              className={accountTab === key ? 'active' : ''}
+              onClick={() => {
+                setAccountTab(key)
+                setDept('')
+                setStatus('')
+              }}
+            >
+              <span>{label}</span>
+              <em>
+                {users.filter(u =>
+                  (u.accountStatus || (u.isActive === false ? 'deactivated' : 'active')) === key
+                ).length}
+              </em>
+            </button>
+          ))}
+        </div>
+      </div>
+      
       <div className="hp-filter-bar">
         <div className="au-filters au-filters--pills">
           <button
