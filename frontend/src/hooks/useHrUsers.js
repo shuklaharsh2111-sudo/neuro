@@ -54,7 +54,7 @@ export default function useHrUsers(enabled = true) {
     clearNotes()
 
     try {
-      const id = getId(user)
+      const id = typeof user === 'string' ? user : getId(user)
 
       const { data } = await axios.post(
         `/api/hr/users/${id}/action-request`,

@@ -26,7 +26,7 @@ export default function HrLayout() {
   const [adding, setAdding] = useState(false)
   const [editUser, setEditUser] = useState(null)
 
-  const { users, loading, error, notice, setError, clearNotes, onSaved } = useHrUsers(Boolean(me))
+  const { users, loading, error, notice, setError, clearNotes, onSaved, requestAccountAction } = useHrUsers(Boolean(me))
 
   useEffect(() => {
     let cancelled = false
@@ -98,7 +98,7 @@ export default function HrLayout() {
         <div className="panel-column">
           <TopNavbar user={me} />
           <main className="content admin-content">
-            <Outlet context={{ me, users, loading, error, notice, openAdd, openEdit }} />
+            <Outlet context={{ me, users, loading, error, notice, openAdd, openEdit, requestAccountAction }} />
           </main>
         </div>
       </div>

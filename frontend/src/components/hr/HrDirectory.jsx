@@ -28,6 +28,19 @@ export default function HrDirectory({
   onEdit,
   onActionRequest
 }) {
+  const handleActionRequest = async (id, action) => {
+    if (typeof onActionRequest !== 'function') {
+      alert('HR action request function is not connected.')
+      return
+    }
+    const confirmed = window.confirm(
+      action === 'deactivate'
+        ? 'Send deactivation request to Admin?'
+        : 'Send delete request to Admin?'
+    )
+    if (!confirmed) return
+    await onActionRequest(id, action)
+  }
   const [query, setQuery] = useState('')
   const [dept, setDept] = useState('')
   const [status, setStatus] = useState('')
@@ -162,7 +175,7 @@ export default function HrDirectory({
           ))}
         </div>
       </div>
-      
+
       <div className="hp-filter-bar">
         <div className="au-filters au-filters--pills">
           <button
@@ -313,7 +326,6 @@ export default function HrDirectory({
 
                       <td>
                         <div className="au-row-actions">
-
                           <button
                             type="button"
                             className="icon-btn"
@@ -323,6 +335,7 @@ export default function HrDirectory({
                           >
                             <Eye size={15} />
                           </button>
+
                           <button
                             type="button"
                             className="icon-btn"
@@ -332,6 +345,42 @@ export default function HrDirectory({
                           >
                             <Pencil size={15} />
                           </button>
+
+                          {accountTab === 'active' && (
+                            <>
+                              <button
+                                type="button"
+                                className="icon-btn"
+                                title="Request Deactivation"
+                                aria-label={`Request deactivation for ${u.name}`}
+                                onClick={() => handleActionRequest(getId(u), 'deactivate')}
+                              >
+                                <Ban size={15} />
+                              </button>
+
+                              <button
+                                type="button"
+                                className="icon-btn"
+                                title="Request Delete"
+                                aria-label={`Request delete for ${u.name}`}
+                                onClick={() => handleActionRequest(getId(u), 'delete')}
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </>
+                          )}
+
+                          {accountTab === 'deactivated' && (
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              title="Request Delete"
+                              aria-label={`Request delete for ${u.name}`}
+                              onClick={() => onActionRequest(getId(u), 'delete')}
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
