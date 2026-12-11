@@ -6,6 +6,39 @@ import EmployeeDetailsModal from './EmployeeDetailsModal'
 
 const STATUSES = ['Probation', 'Confirmed', 'Notice Period', 'Resigned', 'Terminated', 'Absconded']
 
+function AccountActionModal({ user, action, onClose, onConfirm, loading }) {
+  if (!user || !action) return null
+  const isDeactivate = action === 'deactivate'
+  return (
+    <div className="hr-action-overlay" onClick={onClose}>
+      <div className="hr-action-modal" onClick={e => e.stopPropagation()}>
+        <div className="hr-action-icon">
+          {isDeactivate ? <Ban size={23} /> : <Trash2 size={23} />}
+        </div>
+        <button className="hr-action-close" type="button" onClick={onClose}>
+          <X size={18} />
+        </button>
+        <h3>{isDeactivate ? 'Request Account Deactivation' : 'Request Employee Deletion'}</h3>
+        <p>
+          Are you sure you want to send an {isDeactivate ? 'deactivation' : 'deletion'} request
+          for <strong>{user.name}</strong> to Admin?
+        </p>
+        <span className="hr-action-note">
+          Admin approval is required before this action takes effect.
+        </span>
+        <div className="hr-action-footer">
+          <button type="button" className="hr-action-cancel" onClick={onClose} disabled={loading}>
+            Cancel
+          </button>
+          <button type="button" className="hr-action-confirm" onClick={onConfirm} disabled={loading}>
+            {loading ? 'Sending...' : 'Send Request'}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 // Mirrors the admin Users table: account deactivation wins, then today's state.
 function StatusBadge({ user, todayState }) {
   if (!user.isActive) {
@@ -28,24 +61,42 @@ export default function HrDirectory({
   onEdit,
   onActionRequest
 }) {
-  const handleActionRequest = async (id, action) => {
+  const handleActionRequest = (id, action) => {
     if (typeof onActionRequest !== 'function') {
-      alert('HR action request function is not connected.')
+      setActionTarget(null)
       return
     }
-    const confirmed = window.confirm(
-      action === 'deactivate'
-        ? 'Send deactivation request to Admin?'
-        : 'Send delete request to Admin?'
-    )
-    if (!confirmed) return
-    await onActionRequest(id, action)
+
+    const user = users.find(u => getId(u) === id)
+    if (!user) return
+
+    setActionTarget({ user, action })
+  }
+
+  const confirmActionRequest = async () => {
+    if (!actionTarget || actionLoading) return
+
+    setActionLoading(true)
+
+    try {
+      const success = await onActionRequest(
+        getId(actionTarget.user),
+        actionTarget.action
+      )
+
+      if (success) setActionTarget(null)
+    } finally {
+      setActionLoading(false)
+    }
   }
   const [query, setQuery] = useState('')
   const [dept, setDept] = useState('')
   const [status, setStatus] = useState('')
   const [selectedEmployee, setSelectedEmployee] = useState(null)
   const [accountTab, setAccountTab] = useState('active')
+
+  const [actionTarget, setActionTarget] = useState(null)
+  const [actionLoading, setActionLoading] = useState(false)
 
   const accountUsers = useMemo(() => {
     return users.filter(u => {
@@ -395,6 +446,16 @@ export default function HrDirectory({
       <EmployeeDetailsModal
         user={selectedEmployee}
         onClose={() => setSelectedEmployee(null)}
+      />
+
+      <AccountActionModal
+        user={actionTarget?.user}
+        action={actionTarget?.action}
+        loading={actionLoading}
+        onClose={() => {
+          if (!actionLoading) setActionTarget(null)
+        }}
+        onConfirm={confirmActionRequest}
       />
     </>
   )

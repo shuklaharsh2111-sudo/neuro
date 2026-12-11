@@ -107,31 +107,31 @@ export default function useAdminUsers() {
     await load()
   }, [load])
 
+
   const toggleActive = useCallback(async u => {
     clearNotes()
-
     try {
       const { data } = await axios.patch(
         `/api/admin/users/${getId(u)}`,
         { isActive: !u.isActive },
         api
       )
-
       setUsers(list =>
         list.map(x => getId(x) === getId(data) ? { ...x, ...data } : x)
       )
-
       setNotice(
         data.isActive
           ? `${data.name} was reactivated.`
           : `${data.name} was deactivated.`
       )
-
       await load()
+      return true
     } catch (err) {
       setError(errMsg(err, 'Could not update user'))
+      return false
     }
   }, [clearNotes, load])
+
 
   // Called after the delete modal succeeds.
   const onDeleted = useCallback(async user => {

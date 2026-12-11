@@ -1362,3 +1362,145 @@
   from { opacity: 0; transform: translateY(10px) scale(.99); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
+
+
+.admin-action-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(20, 22, 45, 0.58);
+  backdrop-filter: blur(10px);
+  animation: adminActionFade 0.2s ease;
+}
+
+.admin-action-modal {
+  width: 100%;
+  max-width: 430px;
+  padding: 30px;
+  border: 1px solid rgba(184, 169, 237, 0.45);
+  border-radius: 22px;
+  background: linear-gradient(145deg, #ffffff, #f8f7ff);
+  box-shadow: 0 25px 80px rgba(35, 35, 90, 0.25);
+  text-align: center;
+  animation: adminActionPop 0.25s ease;
+}
+
+.admin-action-icon {
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 18px;
+}
+
+.admin-action-icon.is-deactivate {
+  color: #d93652;
+  background: #fff0f2;
+}
+
+.admin-action-icon.is-reactivate {
+  color: #168451;
+  background: #e9f9f0;
+}
+
+.admin-action-modal h3 {
+  margin: 0 0 12px;
+  color: #25264b;
+  font-size: 21px;
+  font-weight: 750;
+}
+
+.admin-action-modal p {
+  margin: 0;
+  color: #6c6d88;
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+.admin-action-modal p strong {
+  color: #3949ab;
+}
+
+.admin-action-footer {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 26px;
+}
+
+.admin-action-footer button {
+  min-height: 43px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 12px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.admin-action-footer button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.admin-action-cancel {
+  color: #4b4c70;
+  background: #ececf5;
+}
+
+.admin-action-cancel:hover:not(:disabled) {
+  background: #e1e1ef;
+}
+
+.admin-action-confirm.danger {
+  color: #fff;
+  background: linear-gradient(135deg, #d93652, #b8203b);
+  box-shadow: 0 5px 15px rgba(217, 54, 82, 0.2);
+}
+
+.admin-action-confirm.success {
+  color: #fff;
+  background: linear-gradient(135deg, #3949ab, #626bd1);
+  box-shadow: 0 5px 15px rgba(57, 73, 171, 0.2);
+}
+
+.admin-action-confirm:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+@keyframes adminActionFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes adminActionPop {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 480px) {
+  .admin-action-modal {
+    padding: 24px 20px;
+  }
+
+  .admin-action-footer {
+    flex-direction: column-reverse;
+  }
+
+  .admin-action-footer button {
+    width: 100%;
+  }
+}

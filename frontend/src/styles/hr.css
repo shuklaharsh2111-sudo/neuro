@@ -308,3 +308,122 @@
     grid-template-columns: 90px 1fr 24px;
   }
 }
+
+
+.hr-action-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(10, 12, 25, 0.65);
+  backdrop-filter: blur(9px);
+  animation: hrActionFade 0.2s ease;
+}
+
+.hr-action-modal {
+  position: relative;
+  width: 100%;
+  max-width: 430px;
+  padding: 30px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 22px;
+  background: var(--panel, #fff);
+  color: var(--text, #202235);
+  box-shadow: 0 25px 80px rgba(0, 0, 0, 0.28);
+  animation: hrActionPop 0.25s ease;
+}
+
+.hr-action-icon {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border-radius: 15px;
+  background: rgba(57, 73, 171, 0.12);
+  color: #3949ab;
+  margin-bottom: 20px;
+}
+
+.hr-action-close {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.65;
+}
+
+.hr-action-modal h3 {
+  margin: 0 0 12px;
+  font-size: 21px;
+  font-weight: 700;
+}
+
+.hr-action-modal p {
+  margin: 0 0 16px;
+  line-height: 1.7;
+  opacity: 0.85;
+}
+
+.hr-action-note {
+  display: block;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(57, 73, 171, 0.07);
+  color: #5965ad;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.hr-action-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 25px;
+}
+
+.hr-action-footer button {
+  padding: 11px 18px;
+  border-radius: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.hr-action-cancel {
+  border: 1px solid rgba(120, 120, 140, 0.25);
+  background: transparent;
+  color: inherit;
+}
+
+.hr-action-confirm {
+  border: 0;
+  background: #3949ab;
+  color: white;
+  box-shadow: 0 5px 16px rgba(57, 73, 171, 0.25);
+}
+
+.hr-action-confirm:hover {
+  background: #303f9f;
+  transform: translateY(-1px);
+}
+
+.hr-action-footer button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@keyframes hrActionFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes hrActionPop {
+  from { opacity: 0; transform: translateY(12px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
