@@ -6,7 +6,7 @@ export default function UsersOverview({ stats }) {
 
   const cards = [
     {
-      label: 'Total Users',
+      label: 'Total Workforce',
       value: stats.users,
       hint: 'Registered accounts',
       icon: Users

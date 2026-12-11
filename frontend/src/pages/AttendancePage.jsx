@@ -273,7 +273,7 @@ function CurrentDay({ base }) {
         <table className="user-table">
           <thead>
             <tr>
-              <th>Employee</th><th>Role</th><th>Status</th><th>First login</th><th>Last logout</th><th>Working hours</th>
+              <th>Workforce</th><th>Role</th><th>Status</th><th>First login</th><th>Last logout</th><th>Working hours</th>
             </tr>
           </thead>
           <tbody>
@@ -409,7 +409,7 @@ function DayHistory({ base }) {
         <table className="user-table">
           <thead>
             <tr>
-              <th>Employee</th><th>Role</th><th>First login</th><th>Last logout</th><th>Working hours</th>
+              <th>Workforce</th><th>Role</th><th>First login</th><th>Last logout</th><th>Working hours</th>
             </tr>
           </thead>
           <tbody>
@@ -582,7 +582,7 @@ function MonthlyAttendance({ base }) {
         <table className="user-table">
           <thead>
             <tr>
-              <th>Employee</th><th>Role</th><th>Avg. Login</th><th>Avg. Logout</th><th>Working Days</th><th>Half Days</th><th>Absent Days</th>
+              <th>Workforce</th><th>Role</th><th>Avg. Login</th><th>Avg. Logout</th><th>Working Days</th><th>Half Days</th><th>Absent Days</th>
             </tr>
           </thead>
           <tbody>

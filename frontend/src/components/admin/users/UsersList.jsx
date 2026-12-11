@@ -1,4 +1,5 @@
 import {
+  Eye,
   Ban,
   KeyRound,
   Pencil,
@@ -8,6 +9,8 @@ import {
   Users
 } from 'lucide-react'
 import { fmtJoined, getId, initialsOf, roleLabel } from './userHelpers'
+import EmployeeDetailsModal from '../../hr/EmployeeDetailsModal'
+import { useState } from 'react'
 
 function StatusBadge({ user, todayState }) {
   if (!user.isActive) {
@@ -35,6 +38,7 @@ export default function UsersList({
   onToggleActive,
   onDelete
 }) {
+  const [viewUser, setViewUser] = useState(null)
   if (users.length === 0) {
     return (
       <div className="au-empty">
@@ -65,13 +69,14 @@ export default function UsersList({
         <table className="au-table">
           <thead>
             <tr>
-              <th>EMPLOYEE</th>
+              <th>Workforce</th>
               <th>ROLE</th>
               <th>CONTACT</th>
               <th>REPORTING MANAGER</th>
               <th>JOINED</th>
               <th>PRESENT THIS MONTH</th>
               <th>TODAY</th>
+              <th>Actions</th>
               <th aria-label="Actions" />
             </tr>
           </thead>
@@ -147,6 +152,15 @@ export default function UsersList({
                       <button
                         type="button"
                         className="icon-btn"
+                        title="View employee details"
+                        aria-label={`View details of ${u.name}`}
+                        onClick={() => setViewUser(u)}
+                      >
+                        <Eye size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        className="icon-btn"
                         title="Edit profile"
                         aria-label={`Edit ${u.name}`}
                         onClick={() => onEdit(u)}
@@ -195,6 +209,12 @@ export default function UsersList({
           </tbody>
         </table>
       </div>
+      {viewUser && (
+        <EmployeeDetailsModal
+          user={viewUser}
+          onClose={() => setViewUser(null)}
+        />
+      )}
     </div>
   )
 }

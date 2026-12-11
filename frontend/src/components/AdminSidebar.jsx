@@ -11,8 +11,8 @@ import PanelSidebar from './PanelSidebar'
 const NAV = [
   { to: '/admin', label: 'Workforce', icon: Users, end: true },
   { to: '/admin/attendance', label: 'Attendance', icon: CalendarCheck },
-  { to: '/admin/online', label: 'Online', icon: Wifi },
-  { to: '/admin/companies', label: 'Companies', icon: Building2 },
+  { to: '/admin/online', label: 'Workforce Present today', icon: Wifi },
+  { to: '/admin/companies', label: 'Brands', icon: Building2 },
   { to: '/admin/announcements', label: 'Announcements', icon: Megaphone }
 ]
 

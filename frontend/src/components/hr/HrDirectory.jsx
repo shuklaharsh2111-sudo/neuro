@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
-import { Pencil, Search, Users, X } from 'lucide-react'
+import { Pencil, Search, Users, X, Eye } from 'lucide-react'
 import { fmtJoined, getId, initialsOf, roleLabel } from '../admin/users/userHelpers'
 import { isActiveEmployee } from './hrHelpers'
+import EmployeeDetailsModal from './EmployeeDetailsModal'
 
 const STATUSES = ['Probation', 'Confirmed', 'Notice Period', 'Resigned', 'Terminated', 'Absconded']
 
@@ -29,6 +30,7 @@ export default function HrDirectory({
   const [query, setQuery] = useState('')
   const [dept, setDept] = useState('')
   const [status, setStatus] = useState('')
+  const [selectedEmployee, setSelectedEmployee] = useState(null)
 
   const searched = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -186,7 +188,7 @@ export default function HrDirectory({
             <table className="au-table">
               <thead>
                 <tr>
-                  <th>EMPLOYEE</th>
+                  <th>Workforce</th>
                   <th>ROLE</th>
                   <th>CONTACT</th>
                   <th>REPORTING MANAGER</th>
@@ -273,6 +275,16 @@ export default function HrDirectory({
 
                       <td>
                         <div className="au-row-actions">
+
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            title="View employee details"
+                            aria-label={`View ${u.name}`}
+                            onClick={() => setSelectedEmployee(u)}
+                          >
+                            <Eye size={15} />
+                          </button>
                           <button
                             type="button"
                             className="icon-btn"
@@ -292,6 +304,11 @@ export default function HrDirectory({
           </div>
         </div>
       )}
+
+      <EmployeeDetailsModal
+        user={selectedEmployee}
+        onClose={() => setSelectedEmployee(null)}
+      />
     </>
   )
 }
