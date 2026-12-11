@@ -157,7 +157,7 @@ export default function SuperAdminPanel() {
     ? [
         { label: 'Admins', value: overview.admins, hint: 'With full access', icon: ShieldCheck },
         { label: 'HR', value: overview.hr, hint: 'HR accounts' },
-        { label: 'Employees', value: overview.staff, hint: 'Regular accounts', icon: Users },
+        { label: 'Workforce', value: overview.staff, hint: 'Regular accounts', icon: Users },
         {
           label: 'Deactivated',
           value: overview.inactive,

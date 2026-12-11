@@ -11,6 +11,7 @@ import { isSuperAdminEmail } from '../utils/superAdmin.js'
 import upload from '../middleware/upload.js'
 import uploadToCloudinary from '../utils/uploadToCloudinary.js'
 import EmployeeActionRequest from '../models/EmployeeActionRequest.js'
+import UserEditHistory from '../models/UserEditHistory.js'
 import {
   EMAIL_RE,
   PROFILE_SECTIONS,
@@ -71,6 +72,30 @@ router.get('/users', async (req, res, next) => {
     const users = await populatedUsers(filter)
 
     res.json(users.map(serialize))
+  } catch (error) {
+    next(error)
+  }
+})
+
+
+router.get('/users/:id/edit-history', async (req, res, next) => {
+  try {
+    const { id } = req.params
+    if (!validId(id)) {
+      return res.status(400).json({ message: 'Invalid user id' })
+    }
+    const employee = await User.findById(id).select('_id')
+    if (!employee) {
+      return res.status(404).json({ message: 'User not found' })
+    }
+    const history = await UserEditHistory.find({ employee: id })
+      .sort({ editedAt: -1 })
+      .populate('editedBy', 'name email role')
+      .lean()
+    res.json({
+      totalEdits: history.length,
+      history,
+    })
   } catch (error) {
     next(error)
   }
@@ -251,7 +276,7 @@ router.patch('/users/:id', async (req, res, next) => {
     }
 
     const user = await User.findById(id).select('+password')
-
+    const beforeEdit = user.toObject()
     if (!user) {
       return res.status(404).json({ message: 'User not found' })
     }
@@ -393,6 +418,76 @@ router.patch('/users/:id', async (req, res, next) => {
     }
 
     await user.save()
+    const afterEdit = user.toObject()
+    const changes = []
+    const sensitiveFields = [
+      'password',
+      'statutory.pan',
+      'statutory.aadhaarReference',
+      'statutory.bankAccountNumber',
+      'statutory.bankAccountHolderName',
+      'statutory.ifsc',
+    ]
+
+    const flatten = (obj, prefix = '') => {
+      const result = {}
+
+      for (const [key, value] of Object.entries(obj || {})) {
+        const path = prefix ? `${prefix}.${key}` : key
+
+        if (
+          value &&
+          typeof value === 'object' &&
+          !Array.isArray(value) &&
+          !(value instanceof Date) &&
+          !value._bsontype
+        ) {
+          Object.assign(result, flatten(value, path))
+        } else {
+          result[path] = value
+        }
+      }
+
+      return result
+    }
+
+    const oldFields = flatten(beforeEdit)
+    const newFields = flatten(afterEdit)
+
+    for (const field of new Set([
+      ...Object.keys(oldFields),
+      ...Object.keys(newFields),
+    ])) {
+      if (
+        ['_id', '__v', 'createdAt', 'updatedAt'].includes(field) ||
+        field.startsWith('password')
+      ) continue
+
+      const oldValue = oldFields[field] ?? null
+      const newValue = newFields[field] ?? null
+
+      if (JSON.stringify(oldValue) === JSON.stringify(newValue)) continue
+
+      const sensitive = sensitiveFields.includes(field)
+
+      changes.push({
+        field,
+        oldValue: sensitive ? null : oldValue,
+        newValue: sensitive ? null : newValue,
+        sensitive,
+      })
+    }
+
+    if (changes.length) {
+      await UserEditHistory.create({
+        employee: user._id,
+        editedBy: req.user._id,
+        editorName: req.user.name || req.user.email,
+        editorRole: req.user.role || '',
+        changes,
+        editedAt: new Date(),
+      })
+    }
     await populateUser(user)
 
     res.json(serialize(user))

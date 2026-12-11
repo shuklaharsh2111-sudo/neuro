@@ -20,7 +20,7 @@ import '../../styles/admindash.css'
    row of compact lists. */
 
 const trendParts = [{ key: 'present', label: 'Present', color: C.orange }]
-const roleParts = [{ key: 'count', label: 'Employees', color: C.orange }]
+const roleParts = [{ key: 'count', label: 'Workforce', color: C.orange }]
 const todayParts = [
   { key: 'onTime', label: 'On time', color: C.approved },
   { key: 'late', label: 'Late', color: C.pending },
@@ -154,22 +154,22 @@ export default function HrDashboard() {
       {/* KPI strip */}
       <div className="kpi-grid">
         <div className="kpi-card">
-          <span className="kpi-label">Total employees</span>
+          <span className="kpi-label">Total Workforce</span>
           <strong className="kpi-value">{val(s?.totalEmployees)}</strong>
         </div>
 
         <div className="kpi-card">
-          <span className="kpi-label">Present today</span>
+          <span className="kpi-label">Workforce Present today</span>
           <strong className="kpi-value">{val(s?.presentToday)}</strong>
         </div>
 
         <div className="kpi-card">
-          <span className="kpi-label">Absent today</span>
+          <span className="kpi-label">Workforce absent today</span>
           <strong className="kpi-value">{val(s?.absentToday)}</strong>
         </div>
 
         <div className="kpi-card">
-          <span className="kpi-label">Online now</span>
+          <span className="kpi-label">LoggedIn Workforce</span>
           <strong className="kpi-value">{val(s?.onlineNow)}</strong>
         </div>
 
@@ -184,7 +184,7 @@ export default function HrDashboard() {
         <div className="ad-grid">
           <div className="glass-panel sc-card">
             <h3>Attendance — last 7 days</h3>
-            <p className="sc-sub">Employees who logged in each day</p>
+            <p className="sc-sub">Daily logged in workforce</p>
 
             {!data || trendTotal === 0 ? (
               <Empty text={loading ? 'Loading…' : 'No data yet'} />
@@ -198,7 +198,7 @@ export default function HrDashboard() {
             <p className="sc-sub">On time, late and absent</p>
 
             {!data || total === 0 ? (
-              <Empty text={loading ? 'Loading…' : 'No employees yet'} />
+              <Empty text={loading ? 'Loading…' : 'No workforce yet'} />
             ) : (
               <div className="sc-donut-row">
                 <Donut
@@ -227,7 +227,7 @@ export default function HrDashboard() {
             <p className="sc-sub">{total} total · top {roleRows.length || 0} roles</p>
 
             {roleRows.length === 0 ? (
-              <Empty text={loading ? 'Loading…' : 'No employees yet'} />
+              <Empty text={loading ? 'Loading…' : 'No workforce yet'} />
             ) : (
               <Rows rows={roleRows} parts={roleParts} />
             )}

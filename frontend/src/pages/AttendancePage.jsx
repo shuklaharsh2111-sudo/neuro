@@ -250,7 +250,7 @@ function CurrentDay({ base }) {
       <Summary
         items={[
           ['Present', dash(counts.present), null, 'Logged in at least once today'],
-          ['Online', dash(counts.online), 'good', 'Active in the last 5 min'],
+          ['LoggedIn workforce', dash(counts.online), 'good', 'Active in the last 5 min'],
           [`Late after ${data?.lateAfter || '10:30'}`, dash(counts.late), counts.late ? 'warn' : null, 'First login after cut-off'],
           [`Half day (${fmtCutoff(data?.halfDayAfter)}+)`, dash(counts.half), counts.half ? 'warn' : null, 'First login at or after the half-day cut-off'],
           ['Not in yet', dash(counts.absent), counts.absent ? 'bad' : null, counts.absent ? 'No login today' : 'Everyone is in'],

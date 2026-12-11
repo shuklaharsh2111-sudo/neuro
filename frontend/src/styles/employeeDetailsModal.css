@@ -230,3 +230,236 @@
     grid-column: auto;
   }
 }
+
+
+.edm-history-section {
+  padding: 22px;
+  margin-top: 22px;
+  border: 1px solid rgba(99, 102, 241, 0.18);
+  border-radius: 18px;
+  background: linear-gradient(145deg, rgba(99, 102, 241, 0.045), rgba(168, 85, 247, 0.035));
+}
+
+.edm-history-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.edm-history-heading h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-size: 17px;
+}
+
+.edm-history-heading p {
+  margin: 6px 0 0;
+  color: var(--text-muted, #888);
+  font-size: 12px;
+}
+
+.edm-history-count {
+  padding: 7px 12px;
+  border-radius: 20px;
+  color: #6366f1;
+  background: rgba(99, 102, 241, 0.1);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.edm-last-edit {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 15px;
+  margin-bottom: 22px;
+  border: 1px solid rgba(99, 102, 241, 0.16);
+  border-radius: 13px;
+  background: rgba(99, 102, 241, 0.055);
+}
+
+.edm-last-edit-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  color: #6366f1;
+  background: rgba(99, 102, 241, 0.13);
+}
+
+.edm-last-edit div:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.edm-last-edit span,
+.edm-last-edit small {
+  color: var(--text-muted, #888);
+  font-size: 11px;
+}
+
+.edm-last-edit strong {
+  font-size: 13px;
+}
+
+.edm-history-state {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 9px;
+  padding: 30px 15px;
+  color: var(--text-muted, #888);
+  text-align: center;
+  font-size: 12px;
+}
+
+.edm-history-state strong {
+  color: var(--text-primary, #444);
+  font-size: 13px;
+}
+
+.edm-history-error {
+  color: #dc2626;
+}
+
+.edm-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.edm-history-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.edm-history-marker {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  color: #6366f1;
+  background: rgba(99, 102, 241, 0.12);
+}
+
+.edm-history-card {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--border, rgba(128, 128, 128, 0.18));
+  border-radius: 13px;
+  overflow: hidden;
+  background: var(--surface, rgba(255, 255, 255, 0.5));
+}
+
+.edm-history-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 15px;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.edm-history-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.edm-history-summary strong {
+  font-size: 13px;
+}
+
+.edm-history-summary span {
+  color: var(--text-muted, #888);
+  font-size: 11px;
+}
+
+.edm-history-summary small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #6366f1;
+  font-size: 11px;
+}
+
+.edm-history-changes {
+  padding: 0 15px 15px;
+  border-top: 1px solid var(--border, rgba(128, 128, 128, 0.15));
+}
+
+.edm-history-change {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--border, rgba(128, 128, 128, 0.1));
+}
+
+.edm-history-change:last-child {
+  border-bottom: 0;
+}
+
+.edm-history-change > strong {
+  font-size: 12px;
+}
+
+.edm-change-values {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px;
+  font-size: 12px;
+}
+
+.edm-old-value {
+  color: #dc2626;
+  overflow-wrap: anywhere;
+}
+
+.edm-change-arrow {
+  color: var(--text-muted, #888);
+}
+
+.edm-new-value {
+  color: #16a34a;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.edm-sensitive-value {
+  color: var(--text-muted, #888);
+  font-size: 11px;
+}
+
+@media (max-width: 600px) {
+  .edm-history-section {
+    padding: 15px;
+  }
+
+  .edm-history-heading {
+    align-items: flex-start;
+  }
+
+  .edm-history-toggle {
+    padding: 12px;
+  }
+}
