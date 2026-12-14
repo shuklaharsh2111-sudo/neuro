@@ -1,0 +1,260 @@
+import { useEffect, useState } from 'react'
+import axios from 'axios'
+import { CalendarDays, Clock3, LogIn, LogOut, Plus, RefreshCw } from 'lucide-react'
+import '../styles/myAttendance.css'
+
+const api = { withCredentials: true }
+const pad = (n) => String(n).padStart(2, '0')
+const todayKey = () => {
+  const d = new Date()
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+const currentMonth = () => todayKey().slice(0, 7)
+const formatDate = (v) => new Date(`${v}T12:00:00`).toLocaleDateString('en-IN', {
+  weekday: 'short', day: '2-digit', month: 'short', year: 'numeric',
+})
+const formatTime = (v) => v
+  ? new Date(v).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })
+  : '—'
+
+const statusClass = (status) => {
+  if (status === 'Present') return 'present'
+  if (status === 'Late') return 'late'
+  if (status === 'Half Day' || status === 'Half Day Leave') return 'half'
+  if (status === 'On Leave') return 'leave'
+  return 'absent'
+}
+
+export default function MyAttendance() {
+  const [tab, setTab] = useState('current')
+  const [current, setCurrent] = useState(null)
+  const [monthly, setMonthly] = useState(null)
+  const [month, setMonth] = useState(currentMonth())
+  const [leaves, setLeaves] = useState([])
+  const [showLeave, setShowLeave] = useState(false)
+  const [form, setForm] = useState({ dayType: 'full', fromDate: todayKey(), toDate: todayKey(), reason: '' })
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [message, setMessage] = useState('')
+  const [reload, setReload] = useState(0)
+
+  const loadCurrent = async () => {
+    const { data } = await axios.get('/api/my-attendance/current', api)
+    setCurrent(data)
+  }
+
+  const loadMonth = async () => {
+    const { data } = await axios.get('/api/my-attendance/monthly', { ...api, params: { month } })
+    setMonthly(data)
+  }
+
+  const loadLeaves = async () => {
+    const { data } = await axios.get('/api/my-attendance/leaves', api)
+    setLeaves(data.leaves || [])
+  }
+
+  useEffect(() => {
+    let cancelled = false
+    const load = async () => {
+      setLoading(true)
+      setError('')
+      try {
+        const requests = [
+          axios.get('/api/my-attendance/current', api),
+          axios.get('/api/my-attendance/monthly', { ...api, params: { month } }),
+          axios.get('/api/my-attendance/leaves', api),
+        ]
+        const [c, m, l] = await Promise.all(requests)
+        if (cancelled) return
+        setCurrent(c.data)
+        setMonthly(m.data)
+        setLeaves(l.data.leaves || [])
+      } catch (err) {
+        if (!cancelled) setError(err.response?.data?.message || 'Unable to load attendance')
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }
+    load()
+    return () => { cancelled = true }
+  }, [month, reload])
+
+  const submitLeave = async (e) => {
+    e.preventDefault()
+    setSaving(true)
+    setError('')
+    setMessage('')
+    try {
+      await axios.post('/api/my-attendance/leaves', form, api)
+      setMessage('Leave request submitted successfully.')
+      setShowLeave(false)
+      setForm({ dayType: 'full', fromDate: todayKey(), toDate: todayKey(), reason: '' })
+      await loadLeaves()
+    } catch (err) {
+      setError(err.response?.data?.message || 'Unable to submit leave request')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const setField = (key, value) => setForm((old) => {
+    const next = { ...old, [key]: value }
+    if (next.dayType === 'half' || next.toDate < next.fromDate) next.toDate = next.fromDate
+    return next
+  })
+
+  return (
+    <div className="my-att-page">
+      <header className="my-att-header">
+        <div>
+          <span className="my-att-eyebrow">EMPLOYEE SELF SERVICE</span>
+          <h1>My Attendance</h1>
+          <p>Track your daily presence, working hours and leave requests.</p>
+        </div>
+        <div className="my-att-header-actions">
+          <button className="my-att-btn my-att-btn--primary" onClick={() => setShowLeave((v) => !v)}>
+            <Plus size={16} /> Apply Leave
+          </button>
+          <button className="my-att-btn my-att-btn--icon" onClick={() => setReload((v) => v + 1)} title="Refresh">
+            <RefreshCw size={16} />
+          </button>
+        </div>
+      </header>
+
+      <div className="my-att-topbar">
+        <div className="my-att-tabs">
+          <button className={tab === 'current' ? 'active' : ''} onClick={() => setTab('current')}>Current</button>
+          <button className={tab === 'monthly' ? 'active' : ''} onClick={() => setTab('monthly')}>Monthly</button>
+        </div>
+        {tab === 'monthly' && (
+          <input type="month" value={month} max={currentMonth()} onChange={(e) => setMonth(e.target.value)} />
+        )}
+      </div>
+
+      {error && <div className="my-att-alert my-att-alert--error">{error}</div>}
+      {message && <div className="my-att-alert my-att-alert--success">{message}</div>}
+
+      {showLeave && (
+        <form className="my-att-leave-form" onSubmit={submitLeave}>
+          <h3>Apply for Leave</h3>
+          <label>Leave Type
+            <select value={form.dayType} onChange={(e) => setField('dayType', e.target.value)}>
+              <option value="full">Full Day</option>
+              <option value="half">Half Day</option>
+            </select>
+          </label>
+          <label>From Date
+            <input type="date" value={form.fromDate} onChange={(e) => setField('fromDate', e.target.value)} required />
+          </label>
+          <label>To Date
+            <input type="date" value={form.toDate} min={form.fromDate} disabled={form.dayType === 'half'} onChange={(e) => setField('toDate', e.target.value)} required />
+          </label>
+          <label className="my-att-leave-reason">Reason
+            <textarea value={form.reason} maxLength={500} onChange={(e) => setField('reason', e.target.value)} placeholder="Enter reason for leave" />
+          </label>
+          <div className="my-att-form-actions">
+            <button type="button" className="my-att-btn" onClick={() => setShowLeave(false)}>Cancel</button>
+            <button type="submit" className="my-att-btn my-att-btn--primary" disabled={saving}>{saving ? 'Submitting…' : 'Submit Request'}</button>
+          </div>
+        </form>
+      )}
+
+      {loading ? <div className="my-att-empty">Loading attendance…</div> : tab === 'current' ? (
+        <CurrentView data={current} />
+      ) : (
+        <MonthlyView data={monthly} />
+      )}
+
+      <section className="my-att-leaves">
+        <div className="my-att-section-head">
+          <div><h2>My Leave Requests</h2><p>Leave applications and their current status</p></div>
+        </div>
+        {leaves.length === 0 ? <div className="my-att-empty">No leave requests submitted yet.</div> : (
+          <div className="my-att-leave-list">
+            {leaves.map((l) => (
+              <div className="my-att-leave-row" key={l._id}>
+                <div>
+                  <strong>{l.dayType === 'half' ? 'Half Day' : 'Full Day'}</strong>
+                  <span>{l.fromDate}{l.toDate !== l.fromDate ? ` – ${l.toDate}` : ''}</span>
+                  <small>{l.reason || 'No reason provided'}</small>
+                </div>
+                <span className={`my-att-status ${statusClass(l.status === 'approved' ? 'Present' : l.status === 'rejected' ? 'Absent' : 'Late')}`}>
+                  {l.status}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  )
+}
+
+function CurrentView({ data }) {
+  if (!data) return <div className="my-att-empty">No attendance data available.</div>
+  return (
+    <>
+      <div className="my-att-summary">
+        <div className="my-att-summary-card">
+          <span className="my-att-summary-icon"><CalendarDays size={18} /></span>
+          <div><small>Today</small><strong>{formatDate(data.date)}</strong></div>
+        </div>
+        <div className="my-att-summary-card">
+          <span className="my-att-summary-icon"><Clock3 size={18} /></span>
+          <div><small>Working Hours</small><strong>{data.workingHours}</strong></div>
+        </div>
+        <div className="my-att-summary-card">
+          <span className="my-att-summary-icon"><LogIn size={18} /></span>
+          <div><small>First Login</small><strong>{data.loginTime}</strong></div>
+        </div>
+        <div className="my-att-summary-card">
+          <span className="my-att-summary-icon"><LogOut size={18} /></span>
+          <div><small>Last Logout</small><strong>{data.logoutTime}</strong></div>
+        </div>
+      </div>
+
+      <section className="my-att-card">
+        <div className="my-att-section-head">
+          <div><h2>Today’s Attendance</h2><p>Your login and logout activity for today</p></div>
+          <span className={`my-att-status ${statusClass(data.status)}`}>{data.status}</span>
+        </div>
+        <AttendanceTable days={[data]} />
+      </section>
+    </>
+  )
+}
+
+function MonthlyView({ data }) {
+  return (
+    <section className="my-att-card">
+      <div className="my-att-section-head">
+        <div><h2>Monthly Attendance</h2><p>Daily attendance records and working hours</p></div>
+        <span>{data?.month || ''}</span>
+      </div>
+      <AttendanceTable days={data?.days || []} />
+    </section>
+  )
+}
+
+function AttendanceTable({ days }) {
+  return (
+    <div className="my-att-table-wrap">
+      <table className="my-att-table">
+        <thead><tr><th>Date</th><th>Status</th><th>Login</th><th>Logout</th><th>Working Hours</th><th>Sessions</th></tr></thead>
+        <tbody>
+          {days.length === 0 ? <tr><td colSpan="6" className="my-att-empty">No attendance records found.</td></tr> : days.map((d) => (
+            <tr key={d.date}>
+              <td>{formatDate(d.date)}</td>
+              <td><span className={`my-att-status ${statusClass(d.status)}`}>{d.status}</span></td>
+              <td>{d.loginTime}</td>
+              <td>{d.logoutTime}</td>
+              <td>{d.workingHours}</td>
+              <td>{d.sessions?.length || 0}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}

@@ -1,3 +1,4 @@
+
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import axios from 'axios'
@@ -6,6 +7,7 @@ import { homeFor } from './utils/roles'
 import StatCard from './components/StatCard'
 import CompanyLogos from './components/CompanyLogos'
 import AnnouncementFeed from './components/AnnouncementFeed'
+import MyAttendance from './pages/MyAttendance'
 import { decorateCompany } from './data/dashboardData'
 import './App.css'
 import './styles/dark.generated.css'
@@ -21,8 +23,6 @@ function App() {
   const [error, setError] = useState('')
   const [activeSection, setActiveSection] = useState('dashboard')
 
-  // Loads everything from the backend. A 401 means "not signed in" -> go to the login page.
-  // Called again after a task is added so every number on the page stays in step.
   const load = useCallback(
     () =>
       Promise.all([
@@ -38,7 +38,10 @@ function App() {
         })
         .catch((err) => {
           if (err.response?.status === 401) {
-            navigate('/login', { replace: true, state: { from: location.pathname } })
+            navigate('/login', {
+              replace: true,
+              state: { from: location.pathname },
+            })
           } else {
             setError('Could not reach the server. Is the backend running?')
           }
@@ -50,23 +53,17 @@ function App() {
     load()
   }, [load])
 
-  const companies = useMemo(() => rawCompanies.map(decorateCompany), [rawCompanies])
+  const companies = useMemo(
+    () => rawCompanies.map(decorateCompany),
+    [rawCompanies]
+  )
 
-  // Lightweight heartbeat so the admin's attendance view knows this user is still here.
-  useEffect(() => {
-    const ping = () =>
-      axios.get('/api/auth/me', { withCredentials: true }).catch((err) => {
-        // Session expired or was revoked while the page was open.
-        if (err.response?.status === 401) navigate('/login', { replace: true })
-      })
-    const timer = setInterval(ping, 2 * 60 * 1000)
-    return () => clearInterval(timer)
-  }, [navigate])
-
-  // Admins never use the employee portal: send them straight to the admin panel.
   const role = data?.user?.role
+
   useEffect(() => {
-    if (role === 'admin') navigate(homeFor(role), { replace: true })
+    if (role === 'admin') {
+      navigate(homeFor(role), { replace: true })
+    }
   }, [role, navigate])
 
   if (role === 'admin') return null
@@ -117,10 +114,15 @@ function App() {
   return (
     <div className="app-bg">
       <div className="app-window">
-        <Sidebar user={user} activeSection={activeSection} onSectionChange={setActiveSection} />
+        <Sidebar
+          user={user}
+          activeSection={activeSection}
+          onSectionChange={setActiveSection}
+        />
 
         <div className="panel-column">
           <TopNavbar user={user} />
+
           <main className="content">
             {activeSection === 'dashboard' && (
               <>
@@ -151,12 +153,7 @@ function App() {
               </>
             )}
 
-            {activeSection === 'attendance' && (
-              <section>
-                <h2 className="section-title">Attendance</h2>
-                <p>View your attendance details and daily attendance records here.</p>
-              </section>
-            )}
+            {activeSection === 'attendance' && <MyAttendance />}
           </main>
         </div>
       </div>

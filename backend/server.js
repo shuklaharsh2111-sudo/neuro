@@ -14,6 +14,7 @@ import hrRoutes from './routes/hr.js'
 import announcementRoutes from './routes/announcements.js'
 import superAdminRoutes from './routes/superAdmin.js'
 import { superAdminConfig, warnIfWeak } from './utils/superAdmin.js'
+import myAttendanceRoutes from './routes/myAttendance.js'
 
 const app = express()
 
@@ -36,6 +37,7 @@ app.use('/api/admin', adminRoutes)
 app.use('/api/hr', hrRoutes)
 app.use('/api/announcements', announcementRoutes)
 app.use('/api/superadmin', superAdminRoutes)
+app.use('/api/my-attendance', myAttendanceRoutes)
 
 app.use(express.static(frontendPath))
 
