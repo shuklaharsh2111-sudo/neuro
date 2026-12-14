@@ -11,6 +11,8 @@ const documentSchema = new mongoose.Schema(
     resourceType: { type: String, default: 'raw' },
     originalName: { type: String, default: '' },
     uploadedAt: { type: Date, default: Date.now },
+    uploadedBy: { type: String, default: '' },
+    uploadedByRole: { type: String, default: '' },
   },
   { _id: true }
 )

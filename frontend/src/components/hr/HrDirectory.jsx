@@ -403,6 +403,7 @@ export default function HrDirectory({
 
       <EmployeeDetailsModal
         user={selectedEmployee}
+        apiBase="/api/hr"
         onClose={() => setSelectedEmployee(null)}
       />
 

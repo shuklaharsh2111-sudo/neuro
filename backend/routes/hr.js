@@ -10,6 +10,7 @@ import roleSkillRoutes from './roleSkills.js'
 import attendanceRoutes from './adminAttendance.js'
 import { halfDayAfter, lateAfter, localParts, monthDays, weekday, windowFor } from '../utils/attendanceTime.js'
 import { submitActionRequest, withPendingActions } from '../utils/actionRequests.js'
+import { loadHistory, lockFilledDetails, recordEdit, snapshotUser, stampDocuments, stampNewDocuments } from '../utils/editHistory.js'
 
 import {
   EMAIL_RE,
@@ -320,6 +321,7 @@ router.post('/users', async (req, res, next) => {
     for (const key of PROFILE_SECTIONS) {
       if (body[key] !== undefined) doc[key] = body[key]
     }
+    if (doc.documents) doc.documents = stampNewDocuments(doc.documents, req.user)
 
     const user = await User.create(doc)
     await populateUser(user)
@@ -345,7 +347,8 @@ router.patch('/users/:id', async (req, res, next) => {
       return res.status(403).json({ message: 'Only an administrator can change admin accounts' })
     }
 
-    const body = req.body || {}
+    const beforeEdit = snapshotUser(user)
+    const body = lockFilledDetails(beforeEdit, req.body || {})
 
     if (body.password) {
       return res.status(403).json({
@@ -385,13 +388,27 @@ router.patch('/users/:id', async (req, res, next) => {
       if (body[key] !== undefined) user.set(key, body[key])
     }
 
+    stampDocuments(user, beforeEdit.documents, req.user)
     await user.save()
+    await recordEdit({ before: beforeEdit, user, actor: req.user })
     await populateUser(user)
     res.json(serialize(user))
   } catch (error) {
     if (isDuplicateKey(error)) {
       return res.status(409).json({ message: 'That employee ID or email is already in use' })
     }
+    next(error)
+  }
+})
+
+// Who changed an employee's record, when, and what changed (same trail the Admin panel shows).
+router.get('/users/:id/edit-history', async (req, res, next) => {
+  try {
+    const { id } = req.params
+    if (!validId(id)) return res.status(400).json({ message: 'Invalid user id' })
+    if (!(await User.exists({ _id: id }))) return res.status(404).json({ message: 'User not found' })
+    res.json(await loadHistory(id))
+  } catch (error) {
     next(error)
   }
 })

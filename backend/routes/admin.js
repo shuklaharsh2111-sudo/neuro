@@ -12,7 +12,7 @@ import { isSuperAdminEmail } from '../utils/superAdmin.js'
 import { submitActionRequest, withPendingActions } from '../utils/actionRequests.js'
 import upload from '../middleware/upload.js'
 import uploadToCloudinary from '../utils/uploadToCloudinary.js'
-import UserEditHistory from '../models/UserEditHistory.js'
+import { loadHistory, lockFilledDetails, recordEdit, snapshotUser, stampDocuments, stampNewDocuments } from '../utils/editHistory.js'
 import {
   EMAIL_RE,
   PROFILE_SECTIONS,
@@ -106,14 +106,7 @@ router.get('/users/:id/edit-history', async (req, res, next) => {
     if (!employee) {
       return res.status(404).json({ message: 'User not found' })
     }
-    const history = await UserEditHistory.find({ employee: id })
-      .sort({ editedAt: -1 })
-      .populate('editedBy', 'name email role')
-      .lean()
-    res.json({
-      totalEdits: history.length,
-      history,
-    })
+    res.json(await loadHistory(id))
   } catch (error) {
     next(error)
   }
@@ -181,6 +174,7 @@ router.post('/users', async (req, res, next) => {
     for (const key of PROFILE_SECTIONS) {
       if (hrData[key] !== undefined) doc[key] = hrData[key]
     }
+    if (doc.documents) doc.documents = stampNewDocuments(doc.documents, req.user)
 
     const user = await User.create(doc)
 
@@ -204,10 +198,10 @@ router.patch('/users/:id', async (req, res, next) => {
     }
 
     const user = await User.findById(id).select('+password')
-    const beforeEdit = user.toObject()
     if (!user) {
       return res.status(404).json({ message: 'User not found' })
     }
+    const beforeEdit = snapshotUser(user)
 
     const {
       name,
@@ -228,7 +222,7 @@ router.patch('/users/:id', async (req, res, next) => {
       systemAccess,
       hrNotes,
       avatar,
-    } = req.body || {}
+    } = lockFilledDetails(beforeEdit, req.body || {})
 
     const isSelf = String(user._id) === String(req.user._id)
 
@@ -339,77 +333,9 @@ router.patch('/users/:id', async (req, res, next) => {
       }
     }
 
+    stampDocuments(user, beforeEdit.documents, req.user)
     await user.save()
-    const afterEdit = user.toObject()
-    const changes = []
-    const sensitiveFields = [
-      'password',
-      'statutory.pan',
-      'statutory.aadhaarReference',
-      'statutory.bankAccountNumber',
-      'statutory.bankAccountHolderName',
-      'statutory.ifsc',
-    ]
-
-    const flatten = (obj, prefix = '') => {
-      const result = {}
-
-      for (const [key, value] of Object.entries(obj || {})) {
-        const path = prefix ? `${prefix}.${key}` : key
-
-        if (
-          value &&
-          typeof value === 'object' &&
-          !Array.isArray(value) &&
-          !(value instanceof Date) &&
-          !value._bsontype
-        ) {
-          Object.assign(result, flatten(value, path))
-        } else {
-          result[path] = value
-        }
-      }
-
-      return result
-    }
-
-    const oldFields = flatten(beforeEdit)
-    const newFields = flatten(afterEdit)
-
-    for (const field of new Set([
-      ...Object.keys(oldFields),
-      ...Object.keys(newFields),
-    ])) {
-      if (
-        ['_id', '__v', 'createdAt', 'updatedAt'].includes(field) ||
-        field.startsWith('password')
-      ) continue
-
-      const oldValue = oldFields[field] ?? null
-      const newValue = newFields[field] ?? null
-
-      if (JSON.stringify(oldValue) === JSON.stringify(newValue)) continue
-
-      const sensitive = sensitiveFields.includes(field)
-
-      changes.push({
-        field,
-        oldValue: sensitive ? null : oldValue,
-        newValue: sensitive ? null : newValue,
-        sensitive,
-      })
-    }
-
-    if (changes.length) {
-      await UserEditHistory.create({
-        employee: user._id,
-        editedBy: req.user._id,
-        editorName: req.user.name || req.user.email,
-        editorRole: req.user.role || '',
-        changes,
-        editedAt: new Date(),
-      })
-    }
+    await recordEdit({ before: beforeEdit, user, actor: req.user })
     await populateUser(user)
 
     res.json(serialize(user))
