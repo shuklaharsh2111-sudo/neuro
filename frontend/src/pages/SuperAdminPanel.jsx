@@ -7,6 +7,7 @@ import TopNavbar from '../components/TopNavbar'
 import StatCard from '../components/StatCard'
 import ConfirmLogoutModal from '../components/ConfirmLogoutModal'
 import EmployeeActionRequests from '../components/superadmin/EmployeeActionRequests'
+import SuperAdminWorkforce from './SuperAdminWorkforce'
 import { homeFor } from '../utils/roles'
 import '../styles/admin.css'
 import '../styles/adminshell.css'
@@ -16,6 +17,7 @@ import '../styles/theme.css'
 
 const NAV = [
   { to: '/superadmin', label: 'Admins', icon: ShieldCheck, end: true },
+  { to: '/superadmin/workforce', label: 'Workforce', icon: Users },
   { to: '/superadmin/requests', label: 'Employee Requests', icon: ClipboardCheck }
 ]
 
@@ -49,7 +51,9 @@ function PasswordInput({ value, onChange, show, onToggle, autoFocus }) {
 
 export default function SuperAdminPanel() {
   const navigate = useNavigate()
-  const onRequests = useLocation().pathname.startsWith('/superadmin/requests')
+  const { pathname } = useLocation()
+  const onRequests = pathname.startsWith('/superadmin/requests')
+  const onWorkforce = pathname.startsWith('/superadmin/workforce')
   const [me, setMe] = useState(null)
   const [overview, setOverview] = useState(null)
   const [admins, setAdmins] = useState([])
@@ -191,7 +195,9 @@ export default function SuperAdminPanel() {
           <TopNavbar user={me} />
 
           <main className="content admin-content">
-            {onRequests ? (
+            {onWorkforce ? (
+              <SuperAdminWorkforce me={me} onChanged={load} />
+            ) : onRequests ? (
               <div className="admin-window au-page">
                 <header className="admin-header">
                   <div>

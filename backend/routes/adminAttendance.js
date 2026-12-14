@@ -447,7 +447,7 @@ router.patch('/leaves/:id', async (req, res) => {
   if (!leave) return res.status(404).json({ message: 'Leave request not found' })
 
   leave.status = status
-  leave.reviewedBy = status === 'pending' ? null : req.user._id
+  leave.reviewedBy = status === 'pending' || !mongoose.isValidObjectId(req.user?._id) ? null : req.user._id
   leave.reviewedAt = status === 'pending' ? null : new Date()
   await leave.save()
   await leave.populate([

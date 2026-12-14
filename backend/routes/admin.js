@@ -9,6 +9,7 @@ import companyRoutes from './adminCompanies.js'
 import presenceRoutes from './adminPresence.js'
 import { protect, adminOnly } from '../middleware/auth.js'
 import { isSuperAdminEmail } from '../utils/superAdmin.js'
+import { workforceStats } from '../utils/workforceStats.js'
 import { submitActionRequest, withPendingActions } from '../utils/actionRequests.js'
 import upload from '../middleware/upload.js'
 import uploadToCloudinary from '../utils/uploadToCloudinary.js'
@@ -35,35 +36,7 @@ const ROLES = ['user', 'hr', 'admin']
 // Overview numbers for the admin dashboard.
 router.get('/stats', async (req, res, next) => {
   try {
-    const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
-    const notDeleted = { accountStatus: { $ne: 'deleted' } }
-
-    const [users, newUsers, deactivatedNow, approvedDeactivations, deleted, onboardingPending] =
-      await Promise.all([
-        // Total workforce: everyone who has not been deleted.
-        User.countDocuments(notDeleted),
-        // Joined (account created) in the last 30 days.
-        User.countDocuments({ createdAt: { $gte: since } }),
-        // Accounts deactivated in the last 30 days (stamped when the Super Admin approves).
-        User.find({ deactivatedAt: { $gte: since } }).distinct('_id'),
-        // Older approvals that were made before deactivatedAt existed.
-        EmployeeActionRequest.find({
-          action: 'deactivate',
-          status: 'approved',
-          reviewedAt: { $gte: since },
-        }).distinct('employee'),
-        // Deleted in the last 30 days.
-        User.countDocuments({ accountStatus: 'deleted', deletedAt: { $gte: since } }),
-        // Onboarding / document verification not finished yet.
-        User.countDocuments({
-          ...notDeleted,
-          'verification.status': { $nin: ['Verified', 'Rejected'] },
-        }),
-      ])
-
-    const deactivated = new Set([...deactivatedNow, ...approvedDeactivations].map(String)).size
-
-    res.json({ users, newUsers, deactivated, deleted, onboardingPending })
+    res.json(await workforceStats())
   } catch (error) {
     next(error)
   }

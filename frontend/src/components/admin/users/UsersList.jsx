@@ -52,7 +52,11 @@ export default function UsersList({
   onClearFilters,
   onEdit,
   onChangePassword,
-  onRequestAction
+  onRequestAction,
+  canEdit = true,
+  canChangePassword = true,
+  direct = false,
+  detailsApiBase
 }) {
   const [viewUser, setViewUser] = useState(null)
   if (users.length === 0) {
@@ -196,31 +200,35 @@ export default function UsersList({
                       >
                         <Eye size={15} />
                       </button>
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        title="Edit profile"
-                        aria-label={`Edit ${u.name}`}
-                        onClick={() => onEdit(u)}
-                      >
-                        <Pencil size={15} />
-                      </button>
+                      {canEdit && (
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          title="Edit profile"
+                          aria-label={`Edit ${u.name}`}
+                          onClick={() => onEdit(u)}
+                        >
+                          <Pencil size={15} />
+                        </button>
+                      )}
 
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        title="Change password"
-                        aria-label={`Change password for ${u.name}`}
-                        onClick={() => onChangePassword(u)}
-                      >
-                        <KeyRound size={15} />
-                      </button>
+                      {canChangePassword && (
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          title="Change password"
+                          aria-label={`Change password for ${u.name}`}
+                          onClick={() => onChangePassword(u)}
+                        >
+                          <KeyRound size={15} />
+                        </button>
+                      )}
 
                       {!isMe && (
                         <button
                           type="button"
                           className={`icon-btn${u.isActive ? ' icon-btn--danger' : ''}`}
-                          title={u.pendingAction ? 'A request is already waiting for Super Admin approval' : u.isActive ? 'Request deactivation' : 'Request reactivation'}
+                          title={u.pendingAction ? 'A request is already waiting for Super Admin approval' : u.isActive ? (direct ? 'Deactivate account' : 'Request deactivation') : (direct ? 'Reactivate account' : 'Request reactivation')}
                           aria-label={`${u.isActive ? 'Deactivate' : 'Reactivate'} ${u.name}`}
                           disabled={Boolean(u.pendingAction)}
                           onClick={() => onRequestAction(u, u.isActive ? 'deactivate' : 'reactivate')}
@@ -233,7 +241,7 @@ export default function UsersList({
                         <button
                           type="button"
                           className="icon-btn icon-btn--danger"
-                          title={u.pendingAction ? 'A request is already waiting for Super Admin approval' : 'Request deletion'}
+                          title={u.pendingAction ? 'A request is already waiting for Super Admin approval' : (direct ? 'Delete account' : 'Request deletion')}
                           aria-label={`Delete ${u.name}`}
                           disabled={Boolean(u.pendingAction)}
                           onClick={() => onRequestAction(u, 'delete')}
@@ -252,6 +260,7 @@ export default function UsersList({
       {viewUser && (
         <EmployeeDetailsModal
           user={viewUser}
+          apiBase={detailsApiBase}
           onClose={() => setViewUser(null)}
         />
       )}
