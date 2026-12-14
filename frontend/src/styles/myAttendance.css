@@ -53,3 +53,15 @@
 .my-att-leave-row small{font-size:11px;color:#999fb0;margin-top:5px}
 @media(max-width:900px){.my-att-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.my-att-page{padding:20px}}
 @media(max-width:600px){.my-att-header{align-items:flex-start;flex-direction:column}.my-att-header h1{font-size:23px}.my-att-header-actions{width:100%}.my-att-topbar{align-items:flex-start;flex-direction:column}.my-att-summary{grid-template-columns:1fr}.my-att-leave-form{grid-template-columns:1fr}.my-att-leave-form h3,.my-att-leave-reason,.my-att-form-actions{grid-column:auto}.my-att-card,.my-att-leaves{padding:14px}}
+.my-att-leave-bank{background:#fff;border:1px solid #e7e9f2;border-radius:15px;padding:20px;margin-bottom:20px;box-shadow:0 4px 15px #20243a05}
+.my-att-leave-policy{background:#eef0ff;color:#3949ab;border-radius:20px;padding:6px 12px;font-size:11px;font-weight:750;white-space:nowrap}
+.my-att-bank-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.my-att-bank-card{display:flex;flex-direction:column;gap:8px;padding:20px;border-radius:13px}
+.my-att-bank-card.sick{background:#eef1ff;color:#3949ab}
+.my-att-bank-card.privileged{background:#f2edff;color:#7054b8}
+.my-att-bank-card span{font-size:12px;font-weight:700}
+.my-att-bank-card strong{font-size:30px;font-weight:800}
+.my-att-bank-card small{font-size:11px;opacity:.75}
+.my-att-bank-note,.my-att-bank-period{font-size:12px;color:#7b8196;margin:15px 0 0}
+.my-att-leave-form select{width:100%}
+@media(max-width:600px){.my-att-bank-grid{grid-template-columns:1fr}.my-att-leave-bank{padding:14px}}

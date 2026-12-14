@@ -32,7 +32,8 @@ export default function MyAttendance() {
   const [month, setMonth] = useState(currentMonth())
   const [leaves, setLeaves] = useState([])
   const [showLeave, setShowLeave] = useState(false)
-  const [form, setForm] = useState({ dayType: 'full', fromDate: todayKey(), toDate: todayKey(), reason: '' })
+  const [form, setForm] = useState({ leaveType: 'paid_sick', dayType: 'full', fromDate: todayKey(), toDate: todayKey(), reason: '' })
+  const [balance, setBalance] = useState(null)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -53,6 +54,10 @@ export default function MyAttendance() {
     const { data } = await axios.get('/api/my-attendance/leaves', api)
     setLeaves(data.leaves || [])
   }
+  const loadBalance = async () => {
+    const { data } = await axios.get('/api/my-attendance/leave-balance', api)
+    setBalance(data.balance)
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -64,12 +69,14 @@ export default function MyAttendance() {
           axios.get('/api/my-attendance/current', api),
           axios.get('/api/my-attendance/monthly', { ...api, params: { month } }),
           axios.get('/api/my-attendance/leaves', api),
+          axios.get('/api/my-attendance/leave-balance', api),
         ]
-        const [c, m, l] = await Promise.all(requests)
+        const [c, m, l, b] = await Promise.all(requests)
         if (cancelled) return
         setCurrent(c.data)
         setMonthly(m.data)
         setLeaves(l.data.leaves || [])
+        setBalance(b.data.balance)
       } catch (err) {
         if (!cancelled) setError(err.response?.data?.message || 'Unable to load attendance')
       } finally {
@@ -89,8 +96,9 @@ export default function MyAttendance() {
       await axios.post('/api/my-attendance/leaves', form, api)
       setMessage('Leave request submitted successfully.')
       setShowLeave(false)
-      setForm({ dayType: 'full', fromDate: todayKey(), toDate: todayKey(), reason: '' })
-      await loadLeaves()
+      setForm({ leaveType: 'paid_sick', dayType: 'full', fromDate: todayKey(), toDate: todayKey(), reason: '' })
+      await Promise.all([loadLeaves(), loadBalance()])
+      setReload((v) => v + 1)
     } catch (err) {
       setError(err.response?.data?.message || 'Unable to submit leave request')
     } finally {
@@ -134,11 +142,56 @@ export default function MyAttendance() {
 
       {error && <div className="my-att-alert my-att-alert--error">{error}</div>}
       {message && <div className="my-att-alert my-att-alert--success">{message}</div>}
+      {balance && (
+        <section className="my-att-leave-bank">
+          <div className="my-att-section-head">
+            <div>
+              <h2>My Leave Bank</h2>
+              <p>Available leave balance as per your employment policy</p>
+            </div>
+            <span className="my-att-leave-policy">
+              {balance.isProbation ? 'Probation' : balance.isFullTime ? 'Full-time' : 'Not Eligible'}
+            </span>
+          </div>
+
+          <div className="my-att-bank-grid">
+            <div className="my-att-bank-card sick">
+              <span>Paid Sick Leaves</span>
+              <strong>{balance.isProbation ? balance.probationSickRemaining : balance.paidSickRemaining}</strong>
+              <small>Available out of {balance.isProbation ? 3 : balance.paidSickEntitlement}</small>
+            </div>
+
+            <div className="my-att-bank-card privileged">
+              <span>Privileged Leaves</span>
+              <strong>{balance.privilegedRemaining}</strong>
+              <small>Available out of {balance.privilegedEntitlement}</small>
+            </div>
+          </div>
+
+          {balance.isProbation && (
+            <p className="my-att-bank-note">
+              During probation, you can apply for one Paid Sick Leave per month, up to 3 leaves total.
+            </p>
+          )}
+
+          {balance.policyStart && (
+            <p className="my-att-bank-period">
+              Policy period: {balance.policyStart} to {balance.policyEnd}
+            </p>
+          )}
+        </section>
+      )}
 
       {showLeave && (
         <form className="my-att-leave-form" onSubmit={submitLeave}>
           <h3>Apply for Leave</h3>
           <label>Leave Type
+            <select value={form.leaveType} onChange={(e) => setField('leaveType', e.target.value)}>
+              <option value="paid_sick">Paid Sick Leave</option>
+              {!balance?.isProbation && balance?.isFullTime && <option value="privileged">Privileged Leave</option>}
+            </select>
+          </label>
+          <label>Day Type
             <select value={form.dayType} onChange={(e) => setField('dayType', e.target.value)}>
               <option value="full">Full Day</option>
               <option value="half">Half Day</option>
@@ -175,7 +228,11 @@ export default function MyAttendance() {
             {leaves.map((l) => (
               <div className="my-att-leave-row" key={l._id}>
                 <div>
-                  <strong>{l.dayType === 'half' ? 'Half Day' : 'Full Day'}</strong>
+                  <strong>
+                    {l.leaveType === 'privileged' ? 'Privileged Leave' : 'Paid Sick Leave'}
+                    {' · '}
+                    {l.dayType === 'half' ? 'Half Day' : 'Full Day'}
+                  </strong>
                   <span>{l.fromDate}{l.toDate !== l.fromDate ? ` – ${l.toDate}` : ''}</span>
                   <small>{l.reason || 'No reason provided'}</small>
                 </div>
