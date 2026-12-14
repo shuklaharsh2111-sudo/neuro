@@ -174,16 +174,26 @@ router.patch('/employee-action-requests/:id/review', async (req, res, next) => {
     request.reviewNote = String(reviewNote).trim()
 
     if (decision === 'approve') {
-      employee.isActive = false
-      if (request.action === 'delete') {
-        employee.accountStatus = 'deleted'
-        employee.deletedAt = new Date()
-        employee.deletedBy = null
+      if (employee.accountStatus === 'deleted') throw bad('This account has already been deleted')
+      if (request.action === 'reactivate') {
+        employee.isActive = true
+        employee.accountStatus = 'active'
+        employee.statusReason = ''
+        employee.deactivatedAt = null
       } else {
-        employee.accountStatus = 'deactivated'
+        employee.isActive = false
+        employee.statusReason = request.reason
+        if (request.action === 'delete') {
+          employee.accountStatus = 'deleted'
+          employee.deletedAt = new Date()
+          employee.deletedBy = null // the super admin has no user document
+        } else {
+          employee.accountStatus = 'deactivated'
+          employee.deactivatedAt = new Date()
+        }
+        await Session.deleteMany({ user: employee._id })
       }
       await employee.save()
-      await Session.deleteMany({ user: employee._id })
     }
     await request.save()
     res.json({

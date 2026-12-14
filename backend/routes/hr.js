@@ -9,7 +9,8 @@ import recruitmentRoutes from './recruitment.js'
 import roleSkillRoutes from './roleSkills.js'
 import attendanceRoutes from './adminAttendance.js'
 import { halfDayAfter, lateAfter, localParts, monthDays, weekday, windowFor } from '../utils/attendanceTime.js'
-import EmployeeActionRequest from '../models/EmployeeActionRequest.js'
+import { submitActionRequest, withPendingActions } from '../utils/actionRequests.js'
+import { loadHistory, lockFilledDetails, recordEdit, snapshotUser, stampDocuments, stampNewDocuments } from '../utils/editHistory.js'
 
 import {
   EMAIL_RE,
@@ -262,7 +263,7 @@ router.get('/dashboard', async (req, res, next) => {
 router.get('/users', async (req, res, next) => {
   try {
     const users = await populatedUsers()
-    res.json(users.map(serialize))
+    res.json(await withPendingActions(users.map(serialize)))
   } catch (error) {
     next(error)
   }
@@ -270,53 +271,15 @@ router.get('/users', async (req, res, next) => {
 
 router.post('/users/:id/action-request', async (req, res, next) => {
   try {
-    const { id } = req.params
-    const { action } = req.body || {}
-    if (!validId(id)) {
-      return res.status(400).json({ message: 'Invalid user id' })
-    }
-    if (!['deactivate', 'delete'].includes(action)) {
-      return res.status(400).json({ message: 'Action must be deactivate or delete' })
-    }
-    if (String(id) === String(req.user._id)) {
-      return res.status(400).json({ message: 'You cannot request an action on your own account' })
-    }
-    const employee = await User.findById(id)
-    if (!employee) {
-      return res.status(404).json({ message: 'Employee not found' })
-    }
-    if (employee.role === 'admin') {
-      return res.status(403).json({ message: 'HR cannot request actions on admin accounts' })
-    }
-    if (employee.accountStatus === 'deleted') {
-      return res.status(400).json({ message: 'This account is already deleted' })
-    }
-    if (action === 'deactivate' && employee.accountStatus === 'deactivated') {
-      return res.status(400).json({ message: 'This account is already deactivated' })
-    }
-    const pending = await EmployeeActionRequest.findOne({
-      employee: id,
-      status: 'pending',
-    })
-    if (pending) {
-      return res.status(409).json({
-        message: 'An action request for this employee is already pending',
-        request: pending,
-      })
-    }
-    const request = await EmployeeActionRequest.create({
-      employee: id,
-      requestedBy: req.user._id,
+    const { action, reason } = req.body || {}
+    const request = await submitActionRequest({
+      targetId: req.params.id,
       action,
+      reason,
+      requester: req.user,
     })
-    res.status(201).json({
-      message: 'Action request sent to Super Admin for approval',
-      request,
-    })
+    res.status(201).json({ message: 'Action request sent to Super Admin for approval', request })
   } catch (error) {
-    if (error?.code === 11000) {
-      return res.status(409).json({ message: 'A pending request already exists for this employee' })
-    }
     next(error)
   }
 })
@@ -358,6 +321,7 @@ router.post('/users', async (req, res, next) => {
     for (const key of PROFILE_SECTIONS) {
       if (body[key] !== undefined) doc[key] = body[key]
     }
+    if (doc.documents) doc.documents = stampNewDocuments(doc.documents, req.user)
 
     const user = await User.create(doc)
     await populateUser(user)
@@ -383,7 +347,8 @@ router.patch('/users/:id', async (req, res, next) => {
       return res.status(403).json({ message: 'Only an administrator can change admin accounts' })
     }
 
-    const body = req.body || {}
+    const beforeEdit = snapshotUser(user)
+    const body = lockFilledDetails(beforeEdit, req.body || {})
 
     if (body.password) {
       return res.status(403).json({
@@ -423,13 +388,27 @@ router.patch('/users/:id', async (req, res, next) => {
       if (body[key] !== undefined) user.set(key, body[key])
     }
 
+    stampDocuments(user, beforeEdit.documents, req.user)
     await user.save()
+    await recordEdit({ before: beforeEdit, user, actor: req.user })
     await populateUser(user)
     res.json(serialize(user))
   } catch (error) {
     if (isDuplicateKey(error)) {
       return res.status(409).json({ message: 'That employee ID or email is already in use' })
     }
+    next(error)
+  }
+})
+
+// Who changed an employee's record, when, and what changed (same trail the Admin panel shows).
+router.get('/users/:id/edit-history', async (req, res, next) => {
+  try {
+    const { id } = req.params
+    if (!validId(id)) return res.status(400).json({ message: 'Invalid user id' })
+    if (!(await User.exists({ _id: id }))) return res.status(404).json({ message: 'User not found' })
+    res.json(await loadHistory(id))
+  } catch (error) {
     next(error)
   }
 })

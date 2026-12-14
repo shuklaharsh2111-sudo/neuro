@@ -11,6 +11,8 @@ const documentSchema = new mongoose.Schema(
     resourceType: { type: String, default: 'raw' },
     originalName: { type: String, default: '' },
     uploadedAt: { type: Date, default: Date.now },
+    uploadedBy: { type: String, default: '' },
+    uploadedByRole: { type: String, default: '' },
   },
   { _id: true }
 )
@@ -146,6 +148,9 @@ const userSchema = new mongoose.Schema(
       enum: ['active', 'deactivated', 'deleted'],
       default: 'active',
     },
+    // Why the account was deactivated or deleted (from the approved request). Cleared on reactivation.
+    statusReason: { type: String, default: '' },
+    deactivatedAt: { type: Date, default: null },
     deletedAt: { type: Date, default: null },
     deletedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   },

@@ -1,21 +1,34 @@
-
 import { useEffect, useState } from 'react'
 import axios from 'axios'
 import { Check, X, RefreshCw, ShieldCheck, Ban, Trash2 } from 'lucide-react'
-import { api, errMsg } from '../admin/users/userHelpers'
+import { api, errMsg, roleLabel } from '../admin/users/userHelpers'
+
+const ACTION_LABEL = {
+  deactivate: 'Deactivate (ban) account',
+  reactivate: 'Reactivate account',
+  delete: 'Delete account',
+}
+const TABS = [
+  ['pending', 'Pending'],
+  ['approved', 'Approved'],
+  ['rejected', 'Rejected'],
+]
+const fmt = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—')
 
 export default function EmployeeActionRequests({ onReviewed }) {
+  const [status, setStatus] = useState('pending')
   const [requests, setRequests] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [reviewTarget, setReviewTarget] = useState(null)
+  const [reviewNote, setReviewNote] = useState('')
   const [busy, setBusy] = useState(false)
 
-  const load = async () => {
+  const load = async (which = status) => {
     setLoading(true)
     try {
-      const { data } = await axios.get('/api/superadmin/employee-action-requests?status=pending', api)
+      const { data } = await axios.get(`/api/superadmin/employee-action-requests?status=${which}`, api)
       setRequests(Array.isArray(data) ? data : [])
       setError('')
     } catch (err) {
@@ -26,8 +39,14 @@ export default function EmployeeActionRequests({ onReviewed }) {
   }
 
   useEffect(() => {
-    load()
-  }, [])
+    load(status)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [status])
+
+  const openReview = (request, decision) => {
+    setReviewNote('')
+    setReviewTarget({ request, decision })
+  }
 
   const review = async () => {
     if (!reviewTarget || busy) return
@@ -37,7 +56,7 @@ export default function EmployeeActionRequests({ onReviewed }) {
     try {
       const { data } = await axios.patch(
         `/api/superadmin/employee-action-requests/${reviewTarget.request._id}/review`,
-        { decision: reviewTarget.decision },
+        { decision: reviewTarget.decision, reviewNote: reviewNote.trim() },
         api
       )
 
@@ -48,6 +67,7 @@ export default function EmployeeActionRequests({ onReviewed }) {
       await onReviewed?.()
     } catch (err) {
       setError(errMsg(err, 'Could not review request'))
+      setReviewTarget(null)
     } finally {
       setBusy(false)
     }
@@ -56,13 +76,26 @@ export default function EmployeeActionRequests({ onReviewed }) {
   const employeeName = reviewTarget?.request.employee?.name || 'this employee'
   const isApprove = reviewTarget?.decision === 'approve'
   const action = reviewTarget?.request.action
+  const pendingTab = status === 'pending'
+
+  const consequence = {
+    deactivate: ' Their account will be deactivated and they will be signed out.',
+    reactivate: ' Their account will be reactivated.',
+    delete: ' Their account will be deleted.',
+  }[action]
 
   return (
     <>
       <section className="au-table-card" style={{ marginBottom: 24 }}>
         <div className="au-toolbar au-toolbar--wide">
-          <h3>Employee Action Requests</h3>
-          <button type="button" className="icon-btn" title="Refresh requests" onClick={load}>
+          <div className="au-filters" style={{ margin: 0 }}>
+            {TABS.map(([key, label]) => (
+              <button key={key} type="button" className={status === key ? 'active' : ''} onClick={() => setStatus(key)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <button type="button" className="icon-btn" title="Refresh requests" onClick={() => load()}>
             <RefreshCw size={15} />
           </button>
         </div>
@@ -74,18 +107,19 @@ export default function EmployeeActionRequests({ onReviewed }) {
           <p className="muted">Loading requests…</p>
         ) : requests.length === 0 ? (
           <div className="au-empty">
-            <p>No pending employee action requests.</p>
+            <p>No {status} employee action requests.</p>
           </div>
         ) : (
           <div className="au-table-scroll">
             <table className="au-table">
               <thead>
                 <tr>
-                  <th>Workforce</th>
+                  <th>EMPLOYEE</th>
                   <th>REQUEST</th>
+                  <th>REASON</th>
                   <th>REQUESTED BY</th>
                   <th>DATE</th>
-                  <th>ACTIONS</th>
+                  {pendingTab ? <th>ACTIONS</th> : <th>DECISION</th>}
                 </tr>
               </thead>
               <tbody>
@@ -95,29 +129,30 @@ export default function EmployeeActionRequests({ onReviewed }) {
                       <strong>{r.employee?.name || 'Employee unavailable'}</strong>
                       <div className="au-emp-email">{r.employee?.email || ''}</div>
                     </td>
-                    <td>{r.action === 'delete' ? 'Delete account' : 'Deactivate account'}</td>
-                    <td>{r.requestedBy?.name || 'HR'}</td>
-                    <td>{new Date(r.createdAt).toLocaleDateString()}</td>
+                    <td>{ACTION_LABEL[r.action] || r.action}</td>
+                    <td style={{ maxWidth: 280, whiteSpace: 'normal' }}>{r.reason || '—'}</td>
                     <td>
-                      <div className="au-row-actions">
-                        <button
-                          type="button"
-                          className="icon-btn"
-                          title="Approve"
-                          onClick={() => setReviewTarget({ request: r, decision: 'approve' })}
-                        >
-                          <Check size={15} />
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-btn icon-btn--danger"
-                          title="Reject"
-                          onClick={() => setReviewTarget({ request: r, decision: 'reject' })}
-                        >
-                          <X size={15} />
-                        </button>
-                      </div>
+                      {r.requestedBy?.name || 'Unknown'}
+                      {r.requestedBy?.role && <div className="au-emp-email">{roleLabel(r.requestedBy.role)}</div>}
                     </td>
+                    <td className="au-nowrap">{fmt(r.createdAt)}</td>
+                    {pendingTab ? (
+                      <td>
+                        <div className="au-row-actions">
+                          <button type="button" className="icon-btn" title="Approve" onClick={() => openReview(r, 'approve')}>
+                            <Check size={15} />
+                          </button>
+                          <button type="button" className="icon-btn icon-btn--danger" title="Reject" onClick={() => openReview(r, 'reject')}>
+                            <X size={15} />
+                          </button>
+                        </div>
+                      </td>
+                    ) : (
+                      <td style={{ whiteSpace: 'normal' }}>
+                        {fmt(r.reviewedAt)}
+                        {r.reviewNote && <div className="au-emp-email">Note: {r.reviewNote}</div>}
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -127,16 +162,15 @@ export default function EmployeeActionRequests({ onReviewed }) {
       </section>
 
       {reviewTarget && (
-        <div
-          className="admin-action-overlay"
-          onClick={() => !busy && setReviewTarget(null)}
-        >
+        <div className="admin-action-overlay" onClick={() => !busy && setReviewTarget(null)}>
           <div className="admin-action-modal" onClick={e => e.stopPropagation()}>
             <div className={`admin-action-icon ${isApprove ? 'is-deactivate' : 'is-reactivate'}`}>
               {isApprove
                 ? action === 'delete'
                   ? <Trash2 size={22} />
-                  : <ShieldCheck size={22} />
+                  : action === 'reactivate'
+                    ? <ShieldCheck size={22} />
+                    : <Ban size={22} />
                 : <X size={22} />}
             </div>
 
@@ -144,22 +178,28 @@ export default function EmployeeActionRequests({ onReviewed }) {
 
             <p>
               Are you sure you want to {isApprove ? 'approve' : 'reject'} the
-              <strong> {action === 'delete' ? 'delete' : 'deactivation'} request </strong>
+              <strong> {(ACTION_LABEL[action] || action || '').toLowerCase()} request </strong>
               for <strong>{employeeName}</strong>?
-              {isApprove
-                ? action === 'delete'
-                  ? ' Their account will be deleted.'
-                  : ' Their account will be deactivated.'
-                : ' The account will remain unchanged.'}
+              {isApprove ? consequence : ' The account will remain unchanged.'}
             </p>
 
+            <p style={{ textAlign: 'left' }}>
+              <strong>Reason given:</strong> {reviewTarget.request.reason || '—'}
+            </p>
+
+            <label className="x-field" style={{ textAlign: 'left', marginBottom: 12 }}>
+              <span>Your note (optional)</span>
+              <textarea
+                rows={3}
+                value={reviewNote}
+                onChange={e => setReviewNote(e.target.value)}
+                maxLength={500}
+                placeholder="Shown to you in the history"
+              />
+            </label>
+
             <div className="admin-action-footer">
-              <button
-                type="button"
-                className="admin-action-cancel"
-                onClick={() => setReviewTarget(null)}
-                disabled={busy}
-              >
+              <button type="button" className="admin-action-cancel" onClick={() => setReviewTarget(null)} disabled={busy}>
                 Cancel
               </button>
 
@@ -169,11 +209,7 @@ export default function EmployeeActionRequests({ onReviewed }) {
                 onClick={review}
                 disabled={busy}
               >
-                {busy
-                  ? 'Please wait…'
-                  : isApprove
-                    ? 'Yes, Approve'
-                    : 'Yes, Reject'}
+                {busy ? 'Please wait…' : isApprove ? 'Yes, Approve' : 'Yes, Reject'}
               </button>
             </div>
           </div>

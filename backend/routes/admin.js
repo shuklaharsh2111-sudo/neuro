@@ -3,14 +3,16 @@ import { Router } from 'express'
 import User from '../models/User.js'
 import Task from '../models/Task.js'
 import Session from '../models/Session.js'
+import EmployeeActionRequest from '../models/EmployeeActionRequest.js'
 import attendanceRoutes from './adminAttendance.js'
 import companyRoutes from './adminCompanies.js'
 import presenceRoutes from './adminPresence.js'
 import { protect, adminOnly } from '../middleware/auth.js'
 import { isSuperAdminEmail } from '../utils/superAdmin.js'
+import { submitActionRequest, withPendingActions } from '../utils/actionRequests.js'
 import upload from '../middleware/upload.js'
 import uploadToCloudinary from '../utils/uploadToCloudinary.js'
-import UserEditHistory from '../models/UserEditHistory.js'
+import { loadHistory, lockFilledDetails, recordEdit, snapshotUser, stampDocuments, stampNewDocuments } from '../utils/editHistory.js'
 import {
   EMAIL_RE,
   PROFILE_SECTIONS,
@@ -33,18 +35,35 @@ const ROLES = ['user', 'hr', 'admin']
 // Overview numbers for the admin dashboard.
 router.get('/stats', async (req, res, next) => {
   try {
-    const [users, admins, inactive, tasks, overdue] = await Promise.all([
-      User.countDocuments(),
-      User.countDocuments({ role: 'admin' }),
-      User.countDocuments({ isActive: false }),
-      Task.countDocuments(),
-      Task.countDocuments({
-        status: { $ne: 'completed' },
-        dueDate: { $lt: new Date() },
-      }),
-    ])
+    const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
+    const notDeleted = { accountStatus: { $ne: 'deleted' } }
 
-    res.json({ users, admins, inactive, tasks, overdue })
+    const [users, newUsers, deactivatedNow, approvedDeactivations, deleted, onboardingPending] =
+      await Promise.all([
+        // Total workforce: everyone who has not been deleted.
+        User.countDocuments(notDeleted),
+        // Joined (account created) in the last 30 days.
+        User.countDocuments({ createdAt: { $gte: since } }),
+        // Accounts deactivated in the last 30 days (stamped when the Super Admin approves).
+        User.find({ deactivatedAt: { $gte: since } }).distinct('_id'),
+        // Older approvals that were made before deactivatedAt existed.
+        EmployeeActionRequest.find({
+          action: 'deactivate',
+          status: 'approved',
+          reviewedAt: { $gte: since },
+        }).distinct('employee'),
+        // Deleted in the last 30 days.
+        User.countDocuments({ accountStatus: 'deleted', deletedAt: { $gte: since } }),
+        // Onboarding / document verification not finished yet.
+        User.countDocuments({
+          ...notDeleted,
+          'verification.status': { $nin: ['Verified', 'Rejected'] },
+        }),
+      ])
+
+    const deactivated = new Set([...deactivatedNow, ...approvedDeactivations].map(String)).size
+
+    res.json({ users, newUsers, deactivated, deleted, onboardingPending })
   } catch (error) {
     next(error)
   }
@@ -70,7 +89,7 @@ router.get('/users', async (req, res, next) => {
 
     const users = await populatedUsers(filter)
 
-    res.json(users.map(serialize))
+    res.json(await withPendingActions(users.map(serialize)))
   } catch (error) {
     next(error)
   }
@@ -87,14 +106,7 @@ router.get('/users/:id/edit-history', async (req, res, next) => {
     if (!employee) {
       return res.status(404).json({ message: 'User not found' })
     }
-    const history = await UserEditHistory.find({ employee: id })
-      .sort({ editedAt: -1 })
-      .populate('editedBy', 'name email role')
-      .lean()
-    res.json({
-      totalEdits: history.length,
-      history,
-    })
+    res.json(await loadHistory(id))
   } catch (error) {
     next(error)
   }
@@ -162,6 +174,7 @@ router.post('/users', async (req, res, next) => {
     for (const key of PROFILE_SECTIONS) {
       if (hrData[key] !== undefined) doc[key] = hrData[key]
     }
+    if (doc.documents) doc.documents = stampNewDocuments(doc.documents, req.user)
 
     const user = await User.create(doc)
 
@@ -185,10 +198,10 @@ router.patch('/users/:id', async (req, res, next) => {
     }
 
     const user = await User.findById(id).select('+password')
-    const beforeEdit = user.toObject()
     if (!user) {
       return res.status(404).json({ message: 'User not found' })
     }
+    const beforeEdit = snapshotUser(user)
 
     const {
       name,
@@ -209,7 +222,7 @@ router.patch('/users/:id', async (req, res, next) => {
       systemAccess,
       hrNotes,
       avatar,
-    } = req.body || {}
+    } = lockFilledDetails(beforeEdit, req.body || {})
 
     const isSelf = String(user._id) === String(req.user._id)
 
@@ -260,18 +273,12 @@ router.patch('/users/:id', async (req, res, next) => {
     }
 
 
-    if (isActive !== undefined) {
-      if (isSelf && !isActive) {
-        return res.status(400).json({
-          message: 'You cannot deactivate your own account',
-        })
-      }
-
-      user.isActive = Boolean(isActive)
-
-      if (user.accountStatus !== 'deleted') {
-        user.accountStatus = user.isActive ? 'active' : 'deactivated'
-      }
+    // Activating or deactivating an account is never done directly: it needs a request that the
+    // super admin approves (POST /users/:id/action-request).
+    if (isActive !== undefined && Boolean(isActive) !== (user.isActive !== false)) {
+      return res.status(403).json({
+        message: 'Activating or deactivating an account needs Super Admin approval. Send an action request instead.',
+      })
     }
 
     if (manager !== undefined) {
@@ -326,77 +333,9 @@ router.patch('/users/:id', async (req, res, next) => {
       }
     }
 
+    stampDocuments(user, beforeEdit.documents, req.user)
     await user.save()
-    const afterEdit = user.toObject()
-    const changes = []
-    const sensitiveFields = [
-      'password',
-      'statutory.pan',
-      'statutory.aadhaarReference',
-      'statutory.bankAccountNumber',
-      'statutory.bankAccountHolderName',
-      'statutory.ifsc',
-    ]
-
-    const flatten = (obj, prefix = '') => {
-      const result = {}
-
-      for (const [key, value] of Object.entries(obj || {})) {
-        const path = prefix ? `${prefix}.${key}` : key
-
-        if (
-          value &&
-          typeof value === 'object' &&
-          !Array.isArray(value) &&
-          !(value instanceof Date) &&
-          !value._bsontype
-        ) {
-          Object.assign(result, flatten(value, path))
-        } else {
-          result[path] = value
-        }
-      }
-
-      return result
-    }
-
-    const oldFields = flatten(beforeEdit)
-    const newFields = flatten(afterEdit)
-
-    for (const field of new Set([
-      ...Object.keys(oldFields),
-      ...Object.keys(newFields),
-    ])) {
-      if (
-        ['_id', '__v', 'createdAt', 'updatedAt'].includes(field) ||
-        field.startsWith('password')
-      ) continue
-
-      const oldValue = oldFields[field] ?? null
-      const newValue = newFields[field] ?? null
-
-      if (JSON.stringify(oldValue) === JSON.stringify(newValue)) continue
-
-      const sensitive = sensitiveFields.includes(field)
-
-      changes.push({
-        field,
-        oldValue: sensitive ? null : oldValue,
-        newValue: sensitive ? null : newValue,
-        sensitive,
-      })
-    }
-
-    if (changes.length) {
-      await UserEditHistory.create({
-        employee: user._id,
-        editedBy: req.user._id,
-        editorName: req.user.name || req.user.email,
-        editorRole: req.user.role || '',
-        changes,
-        editedAt: new Date(),
-      })
-    }
+    await recordEdit({ before: beforeEdit, user, actor: req.user })
     await populateUser(user)
 
     res.json(serialize(user))
@@ -424,30 +363,18 @@ router.post('/upload', upload.single('file'), async (req, res, next) => {
   }
 })
 
-// Delete user and everything tied to them.
-
-router.delete('/users/:id', async (req, res, next) => {
+// Ask the super admin to deactivate, reactivate or delete an account. Nothing changes until it is
+// approved, and a reason is required.
+router.post('/users/:id/action-request', async (req, res, next) => {
   try {
-    const { id } = req.params
-    if (!validId(id)) {
-      return res.status(400).json({ message: 'Invalid user id' })
-    }
-    if (String(id) === String(req.user._id)) {
-      return res.status(400).json({
-        message: 'You cannot delete your own account',
-      })
-    }
-    const user = await User.findById(id)
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' })
-    }
-    user.isActive = false
-    user.accountStatus = 'deleted'
-    user.deletedAt = new Date()
-    user.deletedBy = req.user._id
-    await user.save()
-    await Session.deleteMany({ user: id })
-    res.json({ message: 'User soft-deleted. Employee record has been retained.' })
+    const { action, reason } = req.body || {}
+    const request = await submitActionRequest({
+      targetId: req.params.id,
+      action,
+      reason,
+      requester: req.user,
+    })
+    res.status(201).json({ message: 'Request sent to Super Admin for approval', request })
   } catch (error) {
     next(error)
   }

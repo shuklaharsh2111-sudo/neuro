@@ -47,6 +47,7 @@ export const serialize = (u) => ({
   avatar: u.avatar || '',
   employeeId: u.employeeId || '',
   isActive: u.isActive !== false,
+  statusReason: u.statusReason || '',
   manager: u.manager
     ? {
         id: u.manager._id ?? u.manager,

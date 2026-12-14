@@ -1,43 +1,11 @@
 import { useMemo, useState } from 'react'
-import { Pencil, Search, Users, X, Eye, Ban, Trash2 } from 'lucide-react'
+import { Pencil, Search, Users, X, Eye, Ban, ShieldCheck, Trash2 } from 'lucide-react'
 import { fmtJoined, getId, initialsOf, roleLabel } from '../admin/users/userHelpers'
 import { isActiveEmployee } from './hrHelpers'
 import EmployeeDetailsModal from './EmployeeDetailsModal'
+import ActionRequestModal from '../ActionRequestModal'
 
 const STATUSES = ['Probation', 'Confirmed', 'Notice Period', 'Resigned', 'Terminated', 'Absconded']
-
-function AccountActionModal({ user, action, onClose, onConfirm, loading }) {
-  if (!user || !action) return null
-  const isDeactivate = action === 'deactivate'
-  return (
-    <div className="hr-action-overlay" onClick={onClose}>
-      <div className="hr-action-modal" onClick={e => e.stopPropagation()}>
-        <div className="hr-action-icon">
-          {isDeactivate ? <Ban size={23} /> : <Trash2 size={23} />}
-        </div>
-        <button className="hr-action-close" type="button" onClick={onClose}>
-          <X size={18} />
-        </button>
-        <h3>{isDeactivate ? 'Request Account Deactivation' : 'Request Employee Deletion'}</h3>
-        <p>
-          Are you sure you want to send an {isDeactivate ? 'deactivation' : 'deletion'} request
-          for <strong>{user.name}</strong> to Admin?
-        </p>
-        <span className="hr-action-note">
-          Super Admin approval is required before this action takes effect.
-        </span>
-        <div className="hr-action-footer">
-          <button type="button" className="hr-action-cancel" onClick={onClose} disabled={loading}>
-            Cancel
-          </button>
-          <button type="button" className="hr-action-confirm" onClick={onConfirm} disabled={loading}>
-            {loading ? 'Sending...' : 'Send Request'}
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
 
 // Mirrors the admin Users table: account deactivation wins, then today's state.
 function StatusBadge({ user, todayState }) {
@@ -73,22 +41,6 @@ export default function HrDirectory({
     setActionTarget({ user, action })
   }
 
-  const confirmActionRequest = async () => {
-    if (!actionTarget || actionLoading) return
-
-    setActionLoading(true)
-
-    try {
-      const success = await onActionRequest(
-        getId(actionTarget.user),
-        actionTarget.action
-      )
-
-      if (success) setActionTarget(null)
-    } finally {
-      setActionLoading(false)
-    }
-  }
   const [query, setQuery] = useState('')
   const [dept, setDept] = useState('')
   const [status, setStatus] = useState('')
@@ -96,7 +48,6 @@ export default function HrDirectory({
   const [accountTab, setAccountTab] = useState('active')
 
   const [actionTarget, setActionTarget] = useState(null)
-  const [actionLoading, setActionLoading] = useState(false)
 
   const accountUsers = useMemo(() => {
     return users.filter(u => {
@@ -337,8 +288,14 @@ export default function HrDirectory({
                               {u.isActive === false && (
                                 <span className="au-banned-tag">Deactivated</span>
                               )}
+                              {u.pendingAction && (
+                                <span className="au-banned-tag">Pending: {u.pendingAction}</span>
+                              )}
                             </div>
                             <span className="au-emp-email">{u.email}</span>
+                            {u.isActive === false && u.statusReason && (
+                              <span className="au-emp-email">Reason: {u.statusReason}</span>
+                            )}
                           </div>
                         </div>
                       </td>
@@ -398,40 +355,41 @@ export default function HrDirectory({
                           </button>
 
                           {accountTab === 'active' && (
-                            <>
-                              <button
-                                type="button"
-                                className="icon-btn"
-                                title="Request Deactivation"
-                                aria-label={`Request deactivation for ${u.name}`}
-                                onClick={() => handleActionRequest(getId(u), 'deactivate')}
-                              >
-                                <Ban size={15} />
-                              </button>
-
-                              <button
-                                type="button"
-                                className="icon-btn"
-                                title="Request Delete"
-                                aria-label={`Request delete for ${u.name}`}
-                                onClick={() => handleActionRequest(getId(u), 'delete')}
-                              >
-                                <Trash2 size={15} />
-                              </button>
-                            </>
+                            <button
+                              type="button"
+                              className="icon-btn"
+                              title={u.pendingAction ? 'A request is already waiting for Super Admin approval' : 'Request deactivation'}
+                              aria-label={`Request deactivation for ${u.name}`}
+                              disabled={Boolean(u.pendingAction)}
+                              onClick={() => handleActionRequest(getId(u), 'deactivate')}
+                            >
+                              <Ban size={15} />
+                            </button>
                           )}
 
                           {accountTab === 'deactivated' && (
                             <button
                               type="button"
                               className="icon-btn"
-                              title="Request Delete"
-                              aria-label={`Request delete for ${u.name}`}
-                              onClick={() => onActionRequest(getId(u), 'delete')}
+                              title={u.pendingAction ? 'A request is already waiting for Super Admin approval' : 'Request reactivation'}
+                              aria-label={`Request reactivation for ${u.name}`}
+                              disabled={Boolean(u.pendingAction)}
+                              onClick={() => handleActionRequest(getId(u), 'reactivate')}
                             >
-                              <Trash2 size={15} />
+                              <ShieldCheck size={15} />
                             </button>
                           )}
+
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            title={u.pendingAction ? 'A request is already waiting for Super Admin approval' : 'Request deletion'}
+                            aria-label={`Request deletion for ${u.name}`}
+                            disabled={Boolean(u.pendingAction)}
+                            onClick={() => handleActionRequest(getId(u), 'delete')}
+                          >
+                            <Trash2 size={15} />
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -445,18 +403,18 @@ export default function HrDirectory({
 
       <EmployeeDetailsModal
         user={selectedEmployee}
+        apiBase="/api/hr"
         onClose={() => setSelectedEmployee(null)}
       />
 
-      <AccountActionModal
-        user={actionTarget?.user}
-        action={actionTarget?.action}
-        loading={actionLoading}
-        onClose={() => {
-          if (!actionLoading) setActionTarget(null)
-        }}
-        onConfirm={confirmActionRequest}
-      />
+      {actionTarget && (
+        <ActionRequestModal
+          user={actionTarget.user}
+          action={actionTarget.action}
+          onClose={() => setActionTarget(null)}
+          onSubmit={reason => onActionRequest(getId(actionTarget.user), actionTarget.action, reason)}
+        />
+      )}
     </>
   )
 }

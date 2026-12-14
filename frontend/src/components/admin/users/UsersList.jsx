@@ -8,13 +8,18 @@ import {
   Trash2,
   Users
 } from 'lucide-react'
-import { fmtJoined, getId, initialsOf, roleLabel } from './userHelpers'
+import { DOCUMENT_TYPES, countAttachedDocs, fmtJoined, getId, initialsOf, roleLabel } from './userHelpers'
 import EmployeeDetailsModal from '../../hr/EmployeeDetailsModal'
 import { useState } from 'react'
 
 function StatusBadge({ user, todayState }) {
   if (!user.isActive) {
-    return <span className="au-status-pill au-status-pill--absent">DEACTIVATED</span>
+    return (
+      <>
+        <span className="au-status-pill au-status-pill--absent">DEACTIVATED</span>
+        {user.statusReason && <small className="au-td-muted" style={{ display: 'block', marginTop: 4 }}>Reason: {user.statusReason}</small>}
+      </>
+    )
   }
   if (todayState === 'online') {
     return <span className="au-status-pill au-status-pill--online">ONLINE</span>
@@ -23,6 +28,18 @@ function StatusBadge({ user, todayState }) {
     return <span className="au-status-pill au-status-pill--left">LEFT</span>
   }
   return <span className="au-status-pill au-status-pill--absent">ABSENT</span>
+}
+
+function BgvBadge({ status }) {
+  const value = status || 'Pending'
+  const tone = /^verified/i.test(value)
+    ? 'online'
+    : /progress|^verify/i.test(value)
+      ? 'left'
+      : 'absent'
+  const text = /^verified/i.test(value) ? 'Verified' : /^verify/i.test(value) ? 'In Progress' : value
+
+  return <span className={`au-status-pill au-status-pill--${tone}`}>{text.toUpperCase()}</span>
 }
 
 export default function UsersList({
@@ -35,23 +52,9 @@ export default function UsersList({
   onClearFilters,
   onEdit,
   onChangePassword,
-  onToggleActive,
-  onDelete
+  onRequestAction
 }) {
   const [viewUser, setViewUser] = useState(null)
-  const [actionTarget, setActionTarget] = useState(null)
-  const [actionBusy, setActionBusy] = useState(false)
-  const confirmToggleActive = async () => {
-  if (!actionTarget || actionBusy) return
-
-  setActionBusy(true)
-
-  const success = await onToggleActive(actionTarget)
-
-  setActionBusy(false)
-
-  if (success) setActionTarget(null)
-}
   if (users.length === 0) {
     return (
       <div className="au-empty">
@@ -82,8 +85,13 @@ export default function UsersList({
         <table className="au-table">
           <thead>
             <tr>
-              <th>Workforce</th>
-              <th>ROLE</th>
+              <th>EMPLOYEE ID</th>
+              <th>FULL NAME</th>
+              <th>DESIGNATION</th>
+              <th>DEPARTMENT</th>
+              <th>FILES ATTACHED</th>
+              <th>BGV STATUS</th>
+              <th>ASSETS</th>
               <th>CONTACT</th>
               <th>REPORTING MANAGER</th>
               <th>JOINED</th>
@@ -109,9 +117,13 @@ export default function UsersList({
               const total = monthly?.total ?? 0
               const pct = total > 0 ? Math.min(100, Math.round((present / total) * 100)) : 0
               const todayState = todayAttendance[id]
+              const attachedDocs = countAttachedDocs(u)
+              const assetCount = (u.assets || []).length
 
               return (
                 <tr key={id} className={u.isActive ? '' : 'is-inactive'}>
+                  <td className="au-td-muted au-nowrap">{u.employeeId || '—'}</td>
+
                   <td>
                     <div className="au-emp-cell">
                       <div className="au-emp-avatar">
@@ -137,6 +149,14 @@ export default function UsersList({
                     </div>
                   </td>
 
+                  <td className="au-td-muted">{u.employment?.department?.trim() || '—'}</td>
+
+                  <td className="au-nowrap">{attachedDocs}/{DOCUMENT_TYPES.length}</td>
+
+                  <td><BgvBadge status={u.verification?.status} /></td>
+
+                  <td className="au-nowrap">{assetCount}</td>
+
                   <td className="au-td-muted">{contact}</td>
 
                   <td className="au-td-muted">{reportingManager}</td>
@@ -158,6 +178,11 @@ export default function UsersList({
 
                   <td>
                     <StatusBadge user={u} todayState={todayState} />
+                    {u.pendingAction && (
+                      <span className="au-status-pill au-status-pill--left" style={{ display: 'inline-block', marginTop: 4 }}>
+                        PENDING: {u.pendingAction.toUpperCase()}
+                      </span>
+                    )}
                   </td>
 
                   <td>
@@ -195,9 +220,10 @@ export default function UsersList({
                         <button
                           type="button"
                           className={`icon-btn${u.isActive ? ' icon-btn--danger' : ''}`}
-                          title={u.isActive ? 'Deactivate' : 'Reactivate'}
+                          title={u.pendingAction ? 'A request is already waiting for Super Admin approval' : u.isActive ? 'Request deactivation' : 'Request reactivation'}
                           aria-label={`${u.isActive ? 'Deactivate' : 'Reactivate'} ${u.name}`}
-                          onClick={() => setActionTarget(u)}
+                          disabled={Boolean(u.pendingAction)}
+                          onClick={() => onRequestAction(u, u.isActive ? 'deactivate' : 'reactivate')}
                         >
                           {u.isActive ? <Ban size={15} /> : <ShieldCheck size={15} />}
                         </button>
@@ -207,9 +233,10 @@ export default function UsersList({
                         <button
                           type="button"
                           className="icon-btn icon-btn--danger"
-                          title="Delete"
+                          title={u.pendingAction ? 'A request is already waiting for Super Admin approval' : 'Request deletion'}
                           aria-label={`Delete ${u.name}`}
-                          onClick={() => onDelete(u)}
+                          disabled={Boolean(u.pendingAction)}
+                          onClick={() => onRequestAction(u, 'delete')}
                         >
                           <Trash2 size={15} />
                         </button>
@@ -227,48 +254,6 @@ export default function UsersList({
           user={viewUser}
           onClose={() => setViewUser(null)}
         />
-      )}
-      {actionTarget && (
-        <div className="admin-action-overlay" onClick={() => !actionBusy && setActionTarget(null)}>
-          <div className="admin-action-modal" onClick={e => e.stopPropagation()}>
-            <div className={`admin-action-icon ${actionTarget.isActive ? 'is-deactivate' : 'is-reactivate'}`}>
-              {actionTarget.isActive ? <Ban size={22} /> : <ShieldCheck size={22} />}
-            </div>
-
-            <h3>{actionTarget.isActive ? 'Deactivate Employee?' : 'Reactivate Employee?'}</h3>
-
-            <p>
-              Are you sure you want to {actionTarget.isActive ? 'deactivate' : 'reactivate'} <strong>{actionTarget.name}</strong>?
-              {actionTarget.isActive
-                ? ' They will no longer be able to access their account.'
-                : ' They will regain access to their account.'}
-            </p>
-
-            <div className="admin-action-footer">
-              <button
-                type="button"
-                className="admin-action-cancel"
-                onClick={() => setActionTarget(null)}
-                disabled={actionBusy}
-              >
-                Cancel
-              </button>
-
-              <button
-                type="button"
-                className={`admin-action-confirm ${actionTarget.isActive ? 'danger' : 'success'}`}
-                onClick={confirmToggleActive}
-                disabled={actionBusy}
-              >
-                {actionBusy
-                  ? 'Please wait…'
-                  : actionTarget.isActive
-                    ? 'Yes, Deactivate'
-                    : 'Yes, Reactivate'}
-              </button>
-            </div>
-          </div>
-        </div>
       )}
     </div>
   )

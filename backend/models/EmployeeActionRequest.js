@@ -15,8 +15,15 @@ const employeeActionRequestSchema = new mongoose.Schema(
     },
     action: {
       type: String,
-      enum: ['deactivate', 'delete'],
+      enum: ['deactivate', 'reactivate', 'delete'],
       required: true,
+    },
+    // Why the requester wants this (e.g. why the account is being banned). Required.
+    reason: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 500,
     },
     status: {
       type: String,

@@ -14,6 +14,7 @@ import {
   ChevronUp,
 } from 'lucide-react'
 import '../../styles/employeeDetailsModal.css'
+import { DOCUMENT_TYPES } from '../admin/users/userHelpers'
 
 const Field = ({ label, value }) => (
   <div className="edm-field">
@@ -47,9 +48,9 @@ const formatDate = value => {
 
 const fieldLabel = field =>
   field
-    .replace(/\./g, ' → ')
-    .replace(/([A-Z])/g, ' $1')
-    .replace(/^\w/, c => c.toUpperCase())
+    .split('.')
+    .map(part => part.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^\w/, c => c.toUpperCase()))
+    .join(' → ')
 
 const displayValue = value => {
   if (value === null || value === undefined || value === '') return '—'
@@ -63,15 +64,17 @@ const displayValue = value => {
   return String(value)
 }
 
-export default function EmployeeDetailsModal({ user, onClose }) {
+export default function EmployeeDetailsModal({ user, onClose, apiBase = '/api/admin' }) {
   const [history, setHistory] = useState([])
   const [totalEdits, setTotalEdits] = useState(0)
   const [historyLoading, setHistoryLoading] = useState(false)
   const [historyError, setHistoryError] = useState('')
   const [expanded, setExpanded] = useState({})
 
+  const userId = user?._id || user?.id
+
   useEffect(() => {
-    if (!user?._id) return
+    if (!userId) return
 
     let cancelled = false
 
@@ -81,7 +84,8 @@ export default function EmployeeDetailsModal({ user, onClose }) {
 
       try {
         const { data } = await axios.get(
-          `/api/admin/users/${user._id}/edit-history`
+          `${apiBase}/users/${userId}/edit-history`,
+          { withCredentials: true }
         )
 
         if (cancelled) return
@@ -104,7 +108,7 @@ export default function EmployeeDetailsModal({ user, onClose }) {
     return () => {
       cancelled = true
     }
-  }, [user?._id])
+  }, [userId, apiBase])
 
   if (!user) return null
 
@@ -161,8 +165,15 @@ export default function EmployeeDetailsModal({ user, onClose }) {
           <Section title="Documents" icon={FileText}>
             <Field
               label="Documents Submitted"
-              value={`${documents.length} / 14`}
+              value={`${documents.filter(doc => doc.url && DOCUMENT_TYPES.includes(doc.category)).length} / ${DOCUMENT_TYPES.length}`}
             />
+            {documents.filter(doc => doc.url).map(doc => (
+              <Field
+                key={doc.category}
+                label={doc.category}
+                value={`${doc.originalName || doc.name || 'File'} · uploaded by ${doc.uploadedBy || 'Unknown'}${doc.uploadedByRole ? ` (${doc.uploadedByRole})` : ''} · ${formatDate(doc.uploadedAt)}`}
+              />
+            ))}
           </Section>
 
           <Section title="Assets & Equipment" icon={Laptop}>

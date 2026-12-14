@@ -82,15 +82,6 @@ export default function useAdminUsers() {
     return () => clearTimeout(timer)
   }, [load])
 
-  const refreshStats = useCallback(async () => {
-    try {
-      const { data } = await axios.get('/api/admin/stats', api)
-      setStats(data)
-    } catch {
-      // Stats refresh is optional after an action.
-    }
-  }, [])
-
   // Called after the add/edit modal saves a user.
   const onSaved = useCallback(async (saved, wasEdit) => {
     const savedId = getId(saved)
@@ -108,45 +99,23 @@ export default function useAdminUsers() {
   }, [load])
 
 
-  const toggleActive = useCallback(async u => {
+  // Deactivate / reactivate / delete never happen directly: this files a request (with the reason)
+  // that the Super Admin has to approve. Resolves to '' on success or an error message.
+  const requestAction = useCallback(async (u, action, reason) => {
     clearNotes()
     try {
-      const { data } = await axios.patch(
-        `/api/admin/users/${getId(u)}`,
-        { isActive: !u.isActive },
+      const { data } = await axios.post(
+        `/api/admin/users/${getId(u)}/action-request`,
+        { action, reason },
         api
       )
-      setUsers(list =>
-        list.map(x => getId(x) === getId(data) ? { ...x, ...data } : x)
-      )
-      setNotice(
-        data.isActive
-          ? `${data.name} was reactivated.`
-          : `${data.name} was deactivated.`
-      )
+      setNotice(`${data.message || 'Request sent to Super Admin for approval'}: ${u.name}.`)
       await load()
-      return true
+      return ''
     } catch (err) {
-      setError(errMsg(err, 'Could not update user'))
-      return false
+      return errMsg(err, 'Could not send the request')
     }
   }, [clearNotes, load])
-
-
-  // Called after the delete modal succeeds.
-  const onDeleted = useCallback(async user => {
-    setUsers(list =>
-      list
-        .filter(x => getId(x) !== getId(user))
-        .map(x => ({
-          ...x,
-          manager: getId(x.manager) === getId(user) ? null : x.manager
-        }))
-    )
-
-    setNotice(`${user.name} was deleted.`)
-    await refreshStats()
-  }, [refreshStats])
 
   const searched = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -225,8 +194,7 @@ export default function useAdminUsers() {
     counts,
     clearFilters,
     onSaved,
-    toggleActive,
-    onDeleted,
+    requestAction,
     load
   }
 }
