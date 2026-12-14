@@ -54,7 +54,7 @@ export default function PresentToday({ base = '/api/admin/attendance' }) {
   const people = useMemo(() => data?.people || [], [data])
   const q = query.trim().toLowerCase()
   const searched = useMemo(
-    () => people.filter((p) => !q || `${p.name} ${p.email} ${p.role}`.toLowerCase().includes(q)),
+    () => people.filter((p) => !q || `${p.name} ${p.email} ${p.role} ${p.employeeId || ""} ${p.designation || ""} ${p.department || ""}`.toLowerCase().includes(q)),
     [people, q]
   )
   const online = searched.filter((p) => p.online)
@@ -131,7 +131,7 @@ export default function PresentToday({ base = '/api/admin/attendance' }) {
               </div>
               <div className="ol-main">
                 <strong>{p.name}</strong>
-                <span>{p.email}</span>
+                <span>{[p.employeeId, p.designation, p.department].filter(Boolean).join(' · ') || p.email}</span>
               </div>
               <span className="ol-role">{roleLabel(p.role)}</span>
               <div className="ol-status">

@@ -730,11 +730,15 @@
 /* summary: rounded count badges, label then bold number */
 .att-summary {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;      /* one line on desktop; wraps on narrow screens (see media query) */
+  align-items: stretch;
   gap: 10px 12px;
   margin: 0 0 16px;
 }
 .att-summary > div {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -763,6 +767,23 @@
 .att-summary__good { color: var(--green) !important; }
 .att-summary__warn { color: #b45309 !important; }
 .att-summary__bad  { color: var(--red) !important; }
+
+/* badge with a breakdown row underneath (leave counts), split by a thin line */
+.att-summary > div.att-summary__has-extra { flex-wrap: wrap; row-gap: 8px; }
+.att-summary__extra {
+  order: 3;
+  flex-basis: 100%;
+  display: flex;
+  gap: 0;
+  margin-top: 2px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(128, 128, 140, 0.28);
+  font-size: 12px;
+}
+.att-summary__extra span { opacity: 0.8; padding: 0 12px; }
+.att-summary__extra span:first-child { padding-left: 0; }
+.att-summary__extra span + span { border-left: 1px solid rgba(128, 128, 140, 0.28); }
+.att-summary__extra b { font-weight: 700; font-variant-numeric: tabular-nums; }
 
 /* toolbar: borderless, one calm row */
 .att-page .att-toolbar { gap: 8px; margin: 0 0 12px; }
@@ -837,3 +858,108 @@
 .att-page .att-detail { padding: 10px 12px 14px 32px; }
 .att-page .att-detail > strong { font-size: 12px; font-weight: 500; color: #9ca3af; }
 .att-page .att-detail .user-table th { background: transparent; }
+
+/* ---------- Attendance tables: same look as the Workforce table ---------- */
+.att-page .au-table-card { overflow: hidden; }
+.att-page .au-table { table-layout: auto; }
+.att-page .au-table td .muted { color: #6b7280; }
+.att-page .au-table .au-emp-cell { min-width: 0; }
+.att-page .au-status-pill { text-transform: uppercase; margin-left: 0; }
+.att-page .au-table td .au-status-pill + .au-status-pill,
+.att-page .au-table td .au-status-pill:not(:first-child) { margin-left: 8px; }
+.att-page .au-status-pill--late { color: #92400e; background: #fef3c7; }
+.att-page .au-status-pill--half { color: #1d4ed8; background: #e0ecff; }
+.att-page .att-detail .au-table-card { box-shadow: none; }
+.att-page .au-table .expand-btn { width: 100%; }
+html[data-theme='dark'] .att-page .au-status-pill--late { color: #edab83; background: #473d16; }
+html[data-theme='dark'] .att-page .au-status-pill--half { color: #93b4f5; background: #1e2a4a; }
+
+/* clickable summary badges (act as filters) */
+.att-summary > div.att-summary__btn { cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.att-summary > div.att-summary__btn:hover { transform: translateY(-1px); border-color: rgba(249, 115, 22, 0.35); }
+.att-summary > div.att-summary__btn:focus-visible { outline: 2px solid #f97316; outline-offset: 2px; }
+.att-summary > div.att-summary__active {
+  border-color: #f97316;
+  box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.18), 0 4px 14px rgba(15, 23, 42, 0.06);
+}
+html[data-theme='dark'] .att-summary > div.att-summary__active { border-color: #ea9e85; box-shadow: 0 0 0 2px rgba(234, 158, 133, 0.25); }
+.att-summary { padding: 4px; margin-left: -4px; margin-right: -4px; }
+@media (max-width: 1100px) {
+  .att-summary { flex-wrap: wrap; }
+  .att-summary > div { flex: 1 1 200px; }
+}
+
+/* ---------- Attendance: identity columns, range picker, leave requests ---------- */
+.att-page .au-table thead th { padding: 12px; }
+.att-page .au-table tbody td { padding: 12px; }
+.att-page .au-table td, .att-page .au-table th { overflow-wrap: anywhere; }
+.att-page .au-table th { white-space: normal; }
+.att-page .au-table .au-nowrap { white-space: nowrap; }
+.att-page .att-range { gap: 10px; }
+.att-page .att-range label,
+.att-page .att-form label { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 600; color: #6b7280; text-transform: uppercase; letter-spacing: 0.04em; }
+.att-page .att-form {
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px;
+  margin: 0 0 14px; padding: 14px; background: #fff;
+  border: 1px solid var(--border); border-radius: 14px;
+}
+.att-page .att-form .att-form__wide { flex: 1 1 220px; }
+.att-page .att-form .date-nav__input { text-transform: none; }
+.att-page .att-add {
+  display: inline-flex; align-items: center; gap: 6px; margin-left: auto;
+  padding: 8px 14px; font: inherit; font-size: 13px; font-weight: 600; color: var(--text-h);
+  background: #f5f6f8; border: 0; border-radius: 10px; cursor: pointer;
+}
+.att-page .att-add:hover { background: var(--hover); }
+.att-page .att-add--solid { margin-left: 0; color: #fff; background: #f97316; }
+.att-page .att-add--solid:hover { background: #ea580c; }
+.att-page .att-add:disabled { opacity: 0.5; cursor: not-allowed; }
+.att-page .att-leave { display: flex; flex-direction: column; gap: 2px; }
+.att-page .att-leave span, .att-page .att-by { font-size: 12px; color: #6b7280; }
+.att-page .att-by { display: block; margin-top: 4px; }
+.att-page .att-reason { max-width: 220px; }
+.att-page .att-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.att-page .att-act {
+  display: inline-flex; align-items: center; gap: 4px; padding: 5px 10px;
+  font: inherit; font-size: 12px; font-weight: 600; border: 0; border-radius: 8px; cursor: pointer;
+}
+.att-page .att-act:disabled { opacity: 0.5; cursor: wait; }
+.att-page .att-act--ok { color: #166534; background: #dcfce7; }
+.att-page .att-act--no { color: #b91c1c; background: #fee2e2; }
+html[data-theme='dark'] .att-page .att-form { background: #1b1d22; }
+html[data-theme='dark'] .att-page .att-add { background: #202227; }
+html[data-theme='dark'] .att-page .att-act--ok { color: #86efac; background: #14301f; }
+html[data-theme='dark'] .att-page .att-act--no { color: #fca5a5; background: #3a1a1a; }
+
+/* ---------- Attendance: monthly charts ---------- */
+.att-page .att-charts { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; margin: 0 0 16px; }
+.att-page .att-chart {
+  min-width: 0; padding: 16px 18px; background: #fff;
+  border: 1px solid var(--border); border-radius: 14px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+.att-page .att-chart header { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; }
+.att-page .att-chart header strong { font-size: 14px; font-weight: 600; color: var(--text-h); }
+.att-page .att-chart header span { font-size: 12px; color: #9ca3af; }
+.att-page .att-chart__empty { margin: 24px 0; text-align: center; }
+.att-page .att-bars { display: flex; align-items: stretch; gap: 3px; height: 170px; }
+.att-page .att-bars__col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+.att-page .att-bars__stack {
+  width: 100%; max-width: 26px; min-height: 3px; display: flex; flex-direction: column;
+  overflow: hidden; border-radius: 4px 4px 0 0;
+}
+.att-page .att-bars__stack i { display: block; min-height: 2px; }
+.att-page .att-bars__col small { font-size: 10px; line-height: 1; color: #9ca3af; font-variant-numeric: tabular-nums; }
+.att-page .att-bars__col:hover .att-bars__stack { opacity: 0.8; }
+.att-page .att-donut { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; justify-content: center; }
+.att-page .att-donut svg { width: 140px; height: 140px; flex-shrink: 0; }
+.att-page .att-donut__track { fill: none; stroke: var(--chart-track, #eef1f5); stroke-width: 16; }
+.att-page .att-donut__big { font-size: 22px; font-weight: 700; fill: var(--text-h); }
+.att-page .att-donut__small { font-size: 11px; fill: #9ca3af; }
+.att-page .att-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; }
+.att-page .att-legend li { display: grid; grid-template-columns: 10px auto auto auto; align-items: center; gap: 8px; color: var(--text); }
+.att-page .att-legend i { width: 10px; height: 10px; border-radius: 50%; }
+.att-page .att-legend b { color: var(--text-h); font-variant-numeric: tabular-nums; }
+.att-page .att-legend em { font-style: normal; font-size: 12px; color: #9ca3af; }
+html[data-theme='dark'] .att-page .att-chart { background: #1b1d22; }
+@media (max-width: 900px) { .att-page .att-charts { grid-template-columns: minmax(0, 1fr); } }

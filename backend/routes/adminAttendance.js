@@ -1,7 +1,9 @@
 import { Router } from 'express'
 import User from '../models/User.js'
 import Session from '../models/Session.js'
+import Leave from '../models/Leave.js'
 import presenceRoutes from './adminPresence.js'
+import mongoose from 'mongoose'
 import {
   MONTH_RE,
   halfDayAfter,
@@ -67,6 +69,21 @@ function parseRole(req, res) {
 
 const activeUsers = { isActive: { $ne: false } }
 
+// 'YYYY-MM-DD' -> the next calendar day.
+const nextDay = (key) => {
+  const [y, m, d] = key.split('-').map(Number)
+  const dt = new Date(Date.UTC(y, m - 1, d + 1))
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`
+}
+
+// Fields every attendance row shows next to the name.
+const PROFILE_FIELDS = 'employeeId employment.department employment.designation'
+const profileOf = (u) => ({
+  employeeId: u.employeeId || '',
+  designation: u.employment?.designation || '',
+  department: u.employment?.department || '',
+})
+
 // Live view of today: who is online, signed out, late or not in yet.
 router.get('/today', async (req, res) => {
   const now = new Date()
@@ -76,9 +93,25 @@ router.get('/today', async (req, res) => {
   const half = halfDayAfter()
 
   const [users, sessions] = await Promise.all([
-    User.find(activeUsers).select('name email role').sort({ name: 1 }),
+    User.find(activeUsers).select(`name email role ${PROFILE_FIELDS}`).sort({ name: 1 }),
     Session.find({ loginAt: windowFor(today, today) }),
   ])
+
+  // Leave requests that cover today, split into full-day and half-day, each by status.
+  const leaves = await Leave.find({
+    employee: { $in: users.map((u) => u._id) },
+    fromDate: { $lte: today },
+    toDate: { $gte: today },
+  }).select('dayType status')
+
+  const tally = (type) => {
+    const list = leaves.filter((l) => (l.dayType || 'full') === type)
+    return {
+      total: list.length,
+      approved: list.filter((l) => l.status === 'approved').length,
+      rejected: list.filter((l) => l.status === 'rejected').length,
+    }
+  }
 
   const byUser = new Map()
   for (const s of sessions) {
@@ -103,6 +136,7 @@ router.get('/today', async (req, res) => {
     const first = list[0]?.loginAt || null
     return {
       id: u._id,
+      ...profileOf(u),
       name: u.name,
       email: u.email,
       role: u.role,
@@ -122,6 +156,7 @@ router.get('/today', async (req, res) => {
     lateAfter: late.label,
     halfDayAfter: half.label,
     updatedAt: now,
+    leave: { full: tally('full'), half: tally('half') },
     people,
   })
 })
@@ -138,7 +173,7 @@ router.get('/history', async (req, res) => {
   const nowMs = Date.now()
   const sessions = await Session.find({ loginAt: windowFor(date, date) })
     .sort({ loginAt: 1 })
-    .populate('user', 'name email role')
+    .populate('user', `name email role ${PROFILE_FIELDS}`)
 
   const records = sessions
     .filter((s) => s.user && localParts(s.loginAt).dayKey === date)
@@ -148,6 +183,7 @@ router.get('/history', async (req, res) => {
       return {
         id: s._id,
         userId: s.user._id,
+        ...profileOf(s.user),
         name: s.user.name,
         email: s.user.email,
         role: s.user.role,
@@ -166,6 +202,9 @@ router.get('/history', async (req, res) => {
     if (!merged.has(key)) {
       merged.set(key, {
         userId: r.userId,
+        employeeId: r.employeeId,
+        designation: r.designation,
+        department: r.department,
         name: r.name,
         email: r.email,
         role: r.role,
@@ -192,35 +231,30 @@ router.get('/history', async (req, res) => {
   res.json({ date, timeZone: timeZone(), records, people })
 })
 
-// Month overview per person (?month=YYYY-MM, optional ?role=). Sundays are excluded.
-router.get('/monthly', async (req, res) => {
-  const { month } = req.query
-  if (!MONTH_RE.test(String(month))) {
-    return res.status(400).json({ message: 'month must be YYYY-MM' })
-  }
-  const roleFilter = parseRole(req, res)
-  if (!roleFilter) return
-
+// Attendance per person over a list of calendar days. Sundays are excluded and days
+// before a person (or tracking) existed are never counted as absent.
+async function buildRows(days, roleFilter) {
   const now = new Date()
   const nowMs = now.getTime()
   const today = localParts(now).dayKey
-  const days = monthDays(month)
   const half = halfDayAfter()
+  const inRange = new Set(days)
 
   const [users, sessions, firstEver] = await Promise.all([
-    User.find({ ...activeUsers, ...roleFilter }).select('name email role createdAt').sort({ name: 1 }),
+    User.find({ ...activeUsers, ...roleFilter })
+      .select(`name email role createdAt ${PROFILE_FIELDS}`)
+      .sort({ name: 1 }),
     Session.find({ loginAt: windowFor(days[0], days[days.length - 1]) }),
     Session.findOne().sort({ loginAt: 1 }).select('loginAt'),
   ])
 
-  // Days before tracking existed can't be judged, so never count them as absent.
   const trackingStart = firstEver ? localParts(firstEver.loginAt).dayKey : today
 
   // userId -> dayKey -> sessions
   const byUser = new Map()
   for (const s of sessions) {
     const dayKey = localParts(s.loginAt).dayKey
-    if (!dayKey.startsWith(`${month}-`)) continue
+    if (!inRange.has(dayKey)) continue
     const key = String(s.user)
     if (!byUser.has(key)) byUser.set(key, new Map())
     const perDay = byUser.get(key)
@@ -274,6 +308,7 @@ router.get('/monthly', async (req, res) => {
     const absentDays = daily.filter((x) => x.status === 'absent').length
     return {
       id: u._id,
+      ...profileOf(u),
       name: u.name,
       email: u.email,
       role: u.role,
@@ -287,7 +322,139 @@ router.get('/monthly', async (req, res) => {
     }
   })
 
-  res.json({ month, timeZone: timeZone(), halfDayAfter: half.label, rows })
+  return { rows, halfDayAfter: half.label }
+}
+
+// Month overview per person (?month=YYYY-MM, optional ?role=). Sundays are excluded.
+router.get('/monthly', async (req, res) => {
+  const { month } = req.query
+  if (!MONTH_RE.test(String(month))) {
+    return res.status(400).json({ message: 'month must be YYYY-MM' })
+  }
+  const roleFilter = parseRole(req, res)
+  if (!roleFilter) return
+
+  const { rows, halfDayAfter: halfLabel } = await buildRows(monthDays(month), roleFilter)
+  res.json({ month, timeZone: timeZone(), halfDayAfter: halfLabel, rows })
+})
+
+// Any date range per person (?from=YYYY-MM-DD&to=YYYY-MM-DD, optional ?role=).
+// Powers the Yesterday, Last 7 days and Custom range tabs.
+const MAX_RANGE_DAYS = 92
+router.get('/range', async (req, res) => {
+  const from = String(req.query.from)
+  const to = String(req.query.to)
+  if (!isRealDate(from) || !isRealDate(to)) {
+    return res.status(400).json({ message: 'from and to must be valid YYYY-MM-DD dates' })
+  }
+  if (from > to) return res.status(400).json({ message: 'from must be on or before to' })
+
+  const days = []
+  for (let d = from; d <= to; d = nextDay(d)) {
+    days.push(d)
+    if (days.length > MAX_RANGE_DAYS) {
+      return res.status(400).json({ message: `Range can be at most ${MAX_RANGE_DAYS} days` })
+    }
+  }
+  const roleFilter = parseRole(req, res)
+  if (!roleFilter) return
+
+  const { rows, halfDayAfter: halfLabel } = await buildRows(days, roleFilter)
+  res.json({ from, to, timeZone: timeZone(), halfDayAfter: halfLabel, rows })
+})
+
+/* ------------------------------ Leave requests ------------------------------ */
+
+const LEAVE_STATUSES = ['pending', 'approved', 'rejected']
+const leaveShape = (l) => ({
+  id: l._id,
+  employee: l.employee
+    ? { id: l.employee._id, name: l.employee.name, email: l.employee.email, role: l.employee.role, ...profileOf(l.employee) }
+    : null,
+  dayType: l.dayType || 'full',
+  fromDate: l.fromDate,
+  toDate: l.toDate,
+  reason: l.reason || '',
+  status: l.status,
+  reviewedBy: l.reviewedBy ? { id: l.reviewedBy._id, name: l.reviewedBy.name } : null,
+  reviewedAt: l.reviewedAt,
+  createdAt: l.createdAt,
+})
+
+// List leave requests (?status=pending|approved|rejected, ?from=&to= to find ones overlapping that range).
+router.get('/leaves', async (req, res) => {
+  const { status, from, to } = req.query
+  const filter = {}
+  if (status) {
+    if (!LEAVE_STATUSES.includes(String(status))) return res.status(400).json({ message: 'Invalid status' })
+    filter.status = String(status)
+  }
+  if (from) {
+    if (!isRealDate(String(from))) return res.status(400).json({ message: 'from must be YYYY-MM-DD' })
+    filter.toDate = { $gte: String(from) }
+  }
+  if (to) {
+    if (!isRealDate(String(to))) return res.status(400).json({ message: 'to must be YYYY-MM-DD' })
+    filter.fromDate = { $lte: String(to) }
+  }
+
+  const leaves = await Leave.find(filter)
+    .sort({ createdAt: -1 })
+    .limit(500)
+    .populate('employee', `name email role ${PROFILE_FIELDS}`)
+    .populate('reviewedBy', 'name')
+
+  const all = await Leave.aggregate([{ $group: { _id: '$status', n: { $sum: 1 } } }])
+  const counts = { pending: 0, approved: 0, rejected: 0 }
+  for (const x of all) if (x._id in counts) counts[x._id] = x.n
+
+  res.json({ counts, leaves: leaves.filter((l) => l.employee).map(leaveShape) })
+})
+
+// Log a leave request for an employee.
+router.post('/leaves', async (req, res) => {
+  const { employee, dayType = 'full', fromDate, toDate, reason = '' } = req.body || {}
+  if (!mongoose.isValidObjectId(employee)) return res.status(400).json({ message: 'Choose an employee' })
+  if (!['full', 'half'].includes(dayType)) return res.status(400).json({ message: 'Invalid leave type' })
+  if (!isRealDate(String(fromDate)) || !isRealDate(String(toDate))) {
+    return res.status(400).json({ message: 'Dates must be valid' })
+  }
+  if (fromDate > toDate) return res.status(400).json({ message: 'From date must be on or before the To date' })
+  if (dayType === 'half' && fromDate !== toDate) {
+    return res.status(400).json({ message: 'A half day covers a single date' })
+  }
+  const user = await User.findOne({ _id: employee, ...activeUsers }).select('_id')
+  if (!user) return res.status(404).json({ message: 'Employee not found' })
+
+  const leave = await Leave.create({
+    employee: user._id,
+    dayType,
+    fromDate,
+    toDate,
+    reason: String(reason).slice(0, 500),
+  })
+  await leave.populate('employee', `name email role ${PROFILE_FIELDS}`)
+  res.status(201).json(leaveShape(leave))
+})
+
+// Approve or reject (or put back to pending) a leave request.
+router.patch('/leaves/:id', async (req, res) => {
+  const { status } = req.body || {}
+  if (!LEAVE_STATUSES.includes(status)) return res.status(400).json({ message: 'Invalid status' })
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(404).json({ message: 'Leave request not found' })
+
+  const leave = await Leave.findById(req.params.id)
+  if (!leave) return res.status(404).json({ message: 'Leave request not found' })
+
+  leave.status = status
+  leave.reviewedBy = status === 'pending' ? null : req.user._id
+  leave.reviewedAt = status === 'pending' ? null : new Date()
+  await leave.save()
+  await leave.populate([
+    { path: 'employee', select: `name email role ${PROFILE_FIELDS}` },
+    { path: 'reviewedBy', select: 'name' },
+  ])
+  res.json(leaveShape(leave))
 })
 
 export default router
