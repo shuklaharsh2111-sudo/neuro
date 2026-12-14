@@ -10,7 +10,7 @@ const ONLINE_WINDOW_MS = 5 * 60 * 1000 // no activity for 5 min => offline
 router.get('/', async (req, res) => {
   const now = Date.now()
   const [users, latest] = await Promise.all([
-    User.find({ isActive: { $ne: false } }).select('name email role').sort({ name: 1 }),
+    User.find({ isActive: { $ne: false } }).select('name email role employeeId employment.department employment.designation').sort({ name: 1 }),
     Session.aggregate([
       { $sort: { loginAt: -1 } },
       { $group: { _id: '$user', session: { $first: '$$ROOT' } } },
@@ -26,6 +26,9 @@ router.get('/', async (req, res) => {
       name: u.name,
       email: u.email,
       role: u.role,
+      employeeId: u.employeeId || '',
+      designation: u.employment?.designation || '',
+      department: u.employment?.department || '',
       online,
       since: online ? s.loginAt : null,
       lastSeen: s ? (online ? s.lastSeenAt : s.logoutAt || s.lastSeenAt) : null,
