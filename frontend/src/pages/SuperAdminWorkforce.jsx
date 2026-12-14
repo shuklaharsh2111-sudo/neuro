@@ -71,19 +71,16 @@ export default function SuperAdminWorkforce({ me, onChanged }) {
         onRequestAction={(user, action) => setActionTarget({ user, action })}
         direct
         detailsApiBase="/api/superadmin"
+        // The requests card renders its own heading/subtitle and reuses the
+        // Workforce table/pill styles, so it sits between Overview and the
+        // workforce table like any other Workforce section.
         afterOverview={
-          <section className="au-overview">
-            <h2 className="section-title">Employee Actions</h2>
-            <p className="content__date" style={{ margin: '0 0 12px' }}>
-              HR requests to deactivate, reactivate or delete an employee. Nothing changes until you approve it.
-            </p>
-            <EmployeeActionRequests
-              onReviewed={() => {
-                load()
-                onChanged?.()
-              }}
-            />
-          </section>
+          <EmployeeActionRequests
+            onReviewed={() => {
+              load()
+              onChanged?.()
+            }}
+          />
         }
       />
 

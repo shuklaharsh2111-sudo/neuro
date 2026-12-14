@@ -4,6 +4,24 @@
 .au-overview { margin-bottom: 18px; }
 .au-overview .section-title { margin-top: 0; }
 
+/* ---------- Super Admin: employee action requests (inside Workforce) ----------
+   Layout-only rules on top of the Workforce classes above (au-overview,
+   au-table-card, au-table, au-filters--pills, au-status-pill, au-emp-cell),
+   so this card takes the Workforce spacing/colours - including dark mode,
+   which already overrides those shared classes in dark.generated.css. */
+.sa-emp-actions__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.sa-emp-actions__sub { margin: 0 0 12px; font-size: 13px; color: var(--text); }
+.sa-emp-actions__refresh { flex-shrink: 0; margin-top: 2px; }
+.sa-emp-actions__toolbar { padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.sa-emp-actions__tabs { margin: 0; }
+.sa-emp-actions__alerts { padding: 14px 16px 0; }
+.sa-emp-actions__loading { margin: 0; padding: 28px 16px; }
+.sa-emp-actions__reason { max-width: 280px; white-space: normal; }
+.sa-emp-actions__person { display: flex; flex-direction: column; min-width: 0; }
+.sa-emp-actions__decision-meta { margin-top: 4px; }
+.sa-emp-actions__modal-line { text-align: left; margin-top: 12px; }
+.sa-emp-actions__modal-field { margin-bottom: 12px; }
+
 .success-message {
   padding: 9px 12px;
   margin: 0 0 12px;

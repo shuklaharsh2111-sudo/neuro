@@ -1,12 +1,20 @@
 import { useEffect, useState } from 'react'
 import axios from 'axios'
-import { Check, X, RefreshCw, ShieldCheck, Ban, Trash2 } from 'lucide-react'
-import { api, errMsg, roleLabel } from '../admin/users/userHelpers'
+import { Check, ClipboardCheck, X, RefreshCw, ShieldCheck, Ban, Trash2 } from 'lucide-react'
+import { api, errMsg, initialsOf, roleLabel } from '../admin/users/userHelpers'
 
 const ACTION_LABEL = {
   deactivate: 'Deactivate (ban) account',
   reactivate: 'Reactivate account',
   delete: 'Delete account',
+}
+
+// Short badge text + Workforce status-pill tone (same pills the Workforce
+// table uses for ONLINE / DEACTIVATED), so the request column blends in.
+const ACTION_BADGE = {
+  deactivate: { text: 'Deactivate', tone: 'au-status-pill--absent' },
+  reactivate: { text: 'Reactivate', tone: 'au-status-pill--online' },
+  delete: { text: 'Delete', tone: 'au-status-pill--absent' },
 }
 const TABS = [
   ['pending', 'Pending'],
@@ -15,6 +23,11 @@ const TABS = [
 ]
 const fmt = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—')
 
+// Employee action requests, shown inside the Super Admin Workforce page
+// (between the Overview cards and the workforce table). Markup and classes
+// deliberately reuse the Workforce pieces (au-overview / au-table-card /
+// au-table / au-emp-cell / au-filters--pills / au-status-pill) so the section
+// follows the page layout instead of looking like a separate page dropped in.
 export default function EmployeeActionRequests({ onReviewed }) {
   const [status, setStatus] = useState('pending')
   const [requests, setRequests] = useState([])
@@ -39,7 +52,8 @@ export default function EmployeeActionRequests({ onReviewed }) {
   }
 
   useEffect(() => {
-    load(status)
+    const timer = setTimeout(() => load(status), 0)
+    return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status])
 
@@ -86,79 +100,121 @@ export default function EmployeeActionRequests({ onReviewed }) {
 
   return (
     <>
-      <section className="au-table-card" style={{ marginBottom: 24 }}>
-        <div className="au-toolbar au-toolbar--wide">
-          <div className="au-filters" style={{ margin: 0 }}>
-            {TABS.map(([key, label]) => (
-              <button key={key} type="button" className={status === key ? 'active' : ''} onClick={() => setStatus(key)}>
-                {label}
-              </button>
-            ))}
+      <section className="au-overview sa-emp-actions">
+        <div className="sa-emp-actions__head">
+          <div>
+            <h2 className="section-title">Employee Actions</h2>
+            <p className="sa-emp-actions__sub">
+              HR requests to deactivate, reactivate or delete an employee. Nothing changes until you approve it.
+            </p>
           </div>
-          <button type="button" className="icon-btn" title="Refresh requests" onClick={() => load()}>
+          <button type="button" className="icon-btn sa-emp-actions__refresh" title="Refresh requests" aria-label="Refresh requests" onClick={() => load()}>
             <RefreshCw size={15} />
           </button>
         </div>
 
-        {error && <p className="form-error">{error}</p>}
-        {notice && <p className="success-message">{notice}</p>}
+        <div className="au-table-card sa-emp-actions__card">
+          <div className="sa-emp-actions__toolbar">
+            <div className="au-filters au-filters--pills sa-emp-actions__tabs">
+              {TABS.map(([key, label]) => (
+                <button key={key} type="button" className={status === key ? 'active' : ''} onClick={() => setStatus(key)}>
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
 
-        {loading ? (
-          <p className="muted">Loading requests…</p>
-        ) : requests.length === 0 ? (
-          <div className="au-empty">
-            <p>No {status} employee action requests.</p>
-          </div>
-        ) : (
-          <div className="au-table-scroll">
-            <table className="au-table">
-              <thead>
-                <tr>
-                  <th>EMPLOYEE</th>
-                  <th>REQUEST</th>
-                  <th>REASON</th>
-                  <th>REQUESTED BY</th>
-                  <th>DATE</th>
-                  {pendingTab ? <th>ACTIONS</th> : <th>DECISION</th>}
-                </tr>
-              </thead>
-              <tbody>
-                {requests.map(r => (
-                  <tr key={r._id}>
-                    <td>
-                      <strong>{r.employee?.name || 'Employee unavailable'}</strong>
-                      <div className="au-emp-email">{r.employee?.email || ''}</div>
-                    </td>
-                    <td>{ACTION_LABEL[r.action] || r.action}</td>
-                    <td style={{ maxWidth: 280, whiteSpace: 'normal' }}>{r.reason || '—'}</td>
-                    <td>
-                      {r.requestedBy?.name || 'Unknown'}
-                      {r.requestedBy?.role && <div className="au-emp-email">{roleLabel(r.requestedBy.role)}</div>}
-                    </td>
-                    <td className="au-nowrap">{fmt(r.createdAt)}</td>
-                    {pendingTab ? (
-                      <td>
-                        <div className="au-row-actions">
-                          <button type="button" className="icon-btn" title="Approve" onClick={() => openReview(r, 'approve')}>
-                            <Check size={15} />
-                          </button>
-                          <button type="button" className="icon-btn icon-btn--danger" title="Reject" onClick={() => openReview(r, 'reject')}>
-                            <X size={15} />
-                          </button>
-                        </div>
-                      </td>
-                    ) : (
-                      <td style={{ whiteSpace: 'normal' }}>
-                        {fmt(r.reviewedAt)}
-                        {r.reviewNote && <div className="au-emp-email">Note: {r.reviewNote}</div>}
-                      </td>
-                    )}
+          {(error || notice) && (
+            <div className="sa-emp-actions__alerts">
+              {error && <p className="form-error" role="alert">{error}</p>}
+              {notice && <p className="success-message" role="status">{notice}</p>}
+            </div>
+          )}
+
+          {loading ? (
+            <p className="muted sa-emp-actions__loading">Loading requests…</p>
+          ) : requests.length === 0 ? (
+            <div className="au-empty">
+              <ClipboardCheck size={30} />
+              <p>No {status} employee action requests.</p>
+            </div>
+          ) : (
+            <div className="au-table-scroll">
+              <table className="au-table">
+                <thead>
+                  <tr>
+                    <th>EMPLOYEE</th>
+                    <th>REQUEST</th>
+                    <th>REASON</th>
+                    <th>REQUESTED BY</th>
+                    <th>DATE</th>
+                    {pendingTab ? <th aria-label="Actions" /> : <th>DECISION</th>}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+                </thead>
+                <tbody>
+                  {requests.map(r => {
+                    const badge = ACTION_BADGE[r.action] || { text: r.action, tone: 'au-status-pill--left' }
+                    return (
+                      <tr key={r._id}>
+                        <td>
+                          <div className="au-emp-cell">
+                            <div className="au-emp-avatar">
+                              {r.employee?.avatar
+                                ? <img src={r.employee.avatar} alt={r.employee.name} />
+                                : <span>{initialsOf(r.employee?.name || '')}</span>}
+                            </div>
+                            <div className="au-emp-info">
+                              <div className="au-emp-name">
+                                <strong>{r.employee?.name || 'Employee unavailable'}</strong>
+                              </div>
+                              <span className="au-emp-email">{r.employee?.email || ''}</span>
+                            </div>
+                          </div>
+                        </td>
+                        <td>
+                          <span className={`au-status-pill ${badge.tone}`} title={ACTION_LABEL[r.action] || r.action}>
+                            {badge.text.toUpperCase()}
+                          </span>
+                        </td>
+                        <td className="au-td-muted sa-emp-actions__reason">{r.reason || '—'}</td>
+                        <td>
+                          <div className="sa-emp-actions__person">
+                            <span>{r.requestedBy?.name || 'Unknown'}</span>
+                            {r.requestedBy?.role && <span className="au-emp-email">{roleLabel(r.requestedBy.role)}</span>}
+                          </div>
+                        </td>
+                        <td className="au-td-muted au-nowrap">{fmt(r.createdAt)}</td>
+                        {pendingTab ? (
+                          <td>
+                            <div className="au-row-actions">
+                              <button type="button" className="icon-btn" title="Approve" aria-label={`Approve request for ${r.employee?.name || 'employee'}`} onClick={() => openReview(r, 'approve')}>
+                                <Check size={15} />
+                              </button>
+                              <button type="button" className="icon-btn icon-btn--danger" title="Reject" aria-label={`Reject request for ${r.employee?.name || 'employee'}`} onClick={() => openReview(r, 'reject')}>
+                                <X size={15} />
+                              </button>
+                            </div>
+                          </td>
+                        ) : (
+                          <td>
+                            <span className={`au-status-pill ${status === 'approved' ? 'au-status-pill--online' : 'au-status-pill--absent'}`}>
+                              {status.toUpperCase()}
+                            </span>
+                            <div className="au-emp-email sa-emp-actions__decision-meta">
+                              {fmt(r.reviewedAt)}
+                              {r.reviewedByLabel ? ` · ${r.reviewedByLabel}` : ''}
+                            </div>
+                            {r.reviewNote && <div className="au-emp-email">Note: {r.reviewNote}</div>}
+                          </td>
+                        )}
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
       </section>
 
       {reviewTarget && (
@@ -183,11 +239,11 @@ export default function EmployeeActionRequests({ onReviewed }) {
               {isApprove ? consequence : ' The account will remain unchanged.'}
             </p>
 
-            <p style={{ textAlign: 'left' }}>
+            <p className="sa-emp-actions__modal-line">
               <strong>Reason given:</strong> {reviewTarget.request.reason || '—'}
             </p>
 
-            <label className="x-field" style={{ textAlign: 'left', marginBottom: 12 }}>
+            <label className="x-field sa-emp-actions__modal-line sa-emp-actions__modal-field">
               <span>Your note (optional)</span>
               <textarea
                 rows={3}
