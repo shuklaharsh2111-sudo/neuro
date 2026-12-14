@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import User from '../models/User.js'
 import Session from '../models/Session.js'
+import presenceRoutes from './adminPresence.js'
 import {
   MONTH_RE,
   halfDayAfter,
@@ -16,6 +17,9 @@ import {
 // Mounted under /api/admin/attendance (admins) and /api/hr/attendance (HR + admins);
 // the role check happens where it is mounted.
 const router = Router()
+
+// Who is online right now; the "Present today" tab on the Attendance page reads this.
+router.use('/presence', presenceRoutes)
 
 const ROLES = ['user', 'hr', 'admin']
 const ONLINE_WINDOW_MS = 5 * 60 * 1000 // no activity for 5 min => not online

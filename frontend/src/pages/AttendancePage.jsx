@@ -3,6 +3,7 @@ import axios from 'axios'
 import { ChevronDown, ChevronLeft, ChevronRight, RefreshCw, Search } from 'lucide-react'
 import '../styles/admin.css'
 import { roleLabel } from '../utils/roles'
+import PresentToday from '../components/PresentToday'
 
 const roleName = roleLabel
 
@@ -132,6 +133,7 @@ const EmptyRow = ({ cols, children }) => (
 
 const TABS = [
   ['current', 'Today'],
+  ['present', 'Present today'],
   ['history', 'History'],
   ['monthly', 'Monthly'],
 ]
@@ -162,6 +164,7 @@ export default function AttendancePage({ base = ADMIN_BASE }) {
       </div>
 
       {tab === 'current' && <CurrentDay base={base} />}
+      {tab === 'present' && <PresentToday base={base} />}
       {tab === 'history' && <DayHistory base={base} />}
       {tab === 'monthly' && <MonthlyAttendance base={base} />}
     </div>

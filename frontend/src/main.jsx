@@ -9,7 +9,6 @@ import AdminLayout from './pages/AdminLayout.jsx'
 import AdminPanel from './pages/AdminPanel.jsx'
 import AttendancePage from './pages/AttendancePage.jsx'
 import AdminCompanies from './pages/AdminCompanies.jsx'
-import AdminOnline from './pages/AdminOnline.jsx'
 import AdminAnnouncements from './pages/AdminAnnouncements.jsx'
 import HrLayout from './pages/hr/HrLayout.jsx'
 import HrDashboard from './pages/hr/HrDashboard.jsx'
@@ -27,7 +26,7 @@ createRoot(document.getElementById('root')).render(
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<AdminPanel />} />
           <Route path="attendance" element={<AttendancePage />} />
-          <Route path="online" element={<AdminOnline />} />
+          <Route path="online" element={<Navigate to="/admin/attendance" replace />} />
           <Route path="companies" element={<AdminCompanies />} />
           <Route path="announcements" element={<AdminAnnouncements />} />
         </Route>
