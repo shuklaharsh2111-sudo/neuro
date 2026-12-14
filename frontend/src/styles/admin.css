@@ -963,3 +963,46 @@ html[data-theme='dark'] .att-page .att-act--no { color: #fca5a5; background: #3a
 .att-page .att-legend em { font-style: normal; font-size: 12px; color: #9ca3af; }
 html[data-theme='dark'] .att-page .att-chart { background: #1b1d22; }
 @media (max-width: 900px) { .att-page .att-charts { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- Attendance summary badges: a tidy grid, one row on wide screens ---------- */
+.att-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  align-items: start;               /* only the badges with a leave breakdown grow taller */
+  gap: 12px;
+  overflow: visible;
+}
+.att-summary > div,
+.att-summary > div.att-summary__has-extra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 8px;
+  min-width: 0;
+  padding: 11px 16px;
+  white-space: normal;
+}
+.att-summary dt { order: 1; flex: 1 1 auto; min-width: 0; font-size: 13px; line-height: 1.25; }
+.att-summary dd { order: 2; flex: 0 0 auto; margin-left: auto; }
+.att-summary__extra {
+  order: 3;
+  flex: 0 0 100%;
+  display: flex;
+  flex-direction: column;   /* leave breakdown stacked vertically: the box grows taller, not wider */
+  gap: 6px;
+  margin-top: 0;
+  padding-top: 10px;
+  font-size: 12px;
+}
+.att-summary__extra span,
+.att-summary__extra span:first-child,
+.att-summary__extra span + span {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0;
+  border-left: 0;
+  white-space: nowrap;
+  opacity: 0.9;
+}
