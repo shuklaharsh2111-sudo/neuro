@@ -8,7 +8,7 @@ import {
   Trash2,
   Users
 } from 'lucide-react'
-import { fmtJoined, getId, initialsOf, roleLabel } from './userHelpers'
+import { DOCUMENT_TYPES, countAttachedDocs, fmtJoined, getId, initialsOf, roleLabel } from './userHelpers'
 import EmployeeDetailsModal from '../../hr/EmployeeDetailsModal'
 import { useState } from 'react'
 
@@ -28,6 +28,18 @@ function StatusBadge({ user, todayState }) {
     return <span className="au-status-pill au-status-pill--left">LEFT</span>
   }
   return <span className="au-status-pill au-status-pill--absent">ABSENT</span>
+}
+
+function BgvBadge({ status }) {
+  const value = status || 'Pending'
+  const tone = /^verified/i.test(value)
+    ? 'online'
+    : /progress|^verify/i.test(value)
+      ? 'left'
+      : 'absent'
+  const text = /^verified/i.test(value) ? 'Verified' : /^verify/i.test(value) ? 'In Progress' : value
+
+  return <span className={`au-status-pill au-status-pill--${tone}`}>{text.toUpperCase()}</span>
 }
 
 export default function UsersList({
@@ -73,8 +85,13 @@ export default function UsersList({
         <table className="au-table">
           <thead>
             <tr>
-              <th>Workforce</th>
-              <th>ROLE</th>
+              <th>EMPLOYEE ID</th>
+              <th>FULL NAME</th>
+              <th>DESIGNATION</th>
+              <th>DEPARTMENT</th>
+              <th>FILES ATTACHED</th>
+              <th>BGV STATUS</th>
+              <th>ASSETS</th>
               <th>CONTACT</th>
               <th>REPORTING MANAGER</th>
               <th>JOINED</th>
@@ -100,9 +117,13 @@ export default function UsersList({
               const total = monthly?.total ?? 0
               const pct = total > 0 ? Math.min(100, Math.round((present / total) * 100)) : 0
               const todayState = todayAttendance[id]
+              const attachedDocs = countAttachedDocs(u)
+              const assetCount = (u.assets || []).length
 
               return (
                 <tr key={id} className={u.isActive ? '' : 'is-inactive'}>
+                  <td className="au-td-muted au-nowrap">{u.employeeId || '—'}</td>
+
                   <td>
                     <div className="au-emp-cell">
                       <div className="au-emp-avatar">
@@ -127,6 +148,14 @@ export default function UsersList({
                       )}
                     </div>
                   </td>
+
+                  <td className="au-td-muted">{u.employment?.department?.trim() || '—'}</td>
+
+                  <td className="au-nowrap">{attachedDocs}/{DOCUMENT_TYPES.length}</td>
+
+                  <td><BgvBadge status={u.verification?.status} /></td>
+
+                  <td className="au-nowrap">{assetCount}</td>
 
                   <td className="au-td-muted">{contact}</td>
 

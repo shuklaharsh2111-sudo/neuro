@@ -3,6 +3,7 @@ import { Router } from 'express'
 import User from '../models/User.js'
 import Task from '../models/Task.js'
 import Session from '../models/Session.js'
+import EmployeeActionRequest from '../models/EmployeeActionRequest.js'
 import attendanceRoutes from './adminAttendance.js'
 import companyRoutes from './adminCompanies.js'
 import presenceRoutes from './adminPresence.js'
@@ -34,18 +35,35 @@ const ROLES = ['user', 'hr', 'admin']
 // Overview numbers for the admin dashboard.
 router.get('/stats', async (req, res, next) => {
   try {
-    const [users, admins, inactive, tasks, overdue] = await Promise.all([
-      User.countDocuments(),
-      User.countDocuments({ role: 'admin' }),
-      User.countDocuments({ isActive: false }),
-      Task.countDocuments(),
-      Task.countDocuments({
-        status: { $ne: 'completed' },
-        dueDate: { $lt: new Date() },
-      }),
-    ])
+    const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
+    const notDeleted = { accountStatus: { $ne: 'deleted' } }
 
-    res.json({ users, admins, inactive, tasks, overdue })
+    const [users, newUsers, deactivatedNow, approvedDeactivations, deleted, onboardingPending] =
+      await Promise.all([
+        // Total workforce: everyone who has not been deleted.
+        User.countDocuments(notDeleted),
+        // Joined (account created) in the last 30 days.
+        User.countDocuments({ createdAt: { $gte: since } }),
+        // Accounts deactivated in the last 30 days (stamped when the Super Admin approves).
+        User.find({ deactivatedAt: { $gte: since } }).distinct('_id'),
+        // Older approvals that were made before deactivatedAt existed.
+        EmployeeActionRequest.find({
+          action: 'deactivate',
+          status: 'approved',
+          reviewedAt: { $gte: since },
+        }).distinct('employee'),
+        // Deleted in the last 30 days.
+        User.countDocuments({ accountStatus: 'deleted', deletedAt: { $gte: since } }),
+        // Onboarding / document verification not finished yet.
+        User.countDocuments({
+          ...notDeleted,
+          'verification.status': { $nin: ['Verified', 'Rejected'] },
+        }),
+      ])
+
+    const deactivated = new Set([...deactivatedNow, ...approvedDeactivations].map(String)).size
+
+    res.json({ users, newUsers, deactivated, deleted, onboardingPending })
   } catch (error) {
     next(error)
   }

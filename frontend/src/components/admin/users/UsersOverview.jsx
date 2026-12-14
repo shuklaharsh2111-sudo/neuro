@@ -1,4 +1,4 @@
-import { ShieldCheck, Users } from 'lucide-react'
+import { UserPlus, UserMinus, UserX, ClipboardList, Users } from 'lucide-react'
 import StatCard from '../../StatCard'
 
 export default function UsersOverview({ stats }) {
@@ -8,31 +8,27 @@ export default function UsersOverview({ stats }) {
     {
       label: 'Total Workforce',
       value: stats.users,
-      hint: 'Registered accounts',
       icon: Users
     },
     {
-      label: 'Admins',
-      value: stats.admins,
-      hint: 'With full access',
-      icon: ShieldCheck
+      label: 'New Users (Last 30 Days)',
+      value: stats.newUsers,
+      icon: UserPlus
     },
     {
-      label: 'Deactivated',
-      value: stats.inactive,
-      hint: stats.inactive ? 'Cannot sign in' : 'Everyone can sign in',
-      hintTone: stats.inactive ? 'bad' : 'good'
+      label: 'Deactivated (Last 30 Days)',
+      value: stats.deactivated,
+      icon: UserMinus
     },
     {
-      label: 'Total Tasks',
-      value: stats.tasks,
-      hint: 'Across all users'
+      label: 'Deleted (Last 30 Days)',
+      value: stats.deleted,
+      icon: UserX
     },
     {
-      label: 'Overdue',
-      value: stats.overdue,
-      hint: stats.overdue ? 'Past due date' : 'Nothing overdue',
-      hintTone: stats.overdue ? 'bad' : 'good'
+      label: 'Onboarding Pending',
+      value: stats.onboardingPending,
+      icon: ClipboardList
     }
   ]
 

@@ -179,6 +179,7 @@ router.patch('/employee-action-requests/:id/review', async (req, res, next) => {
         employee.isActive = true
         employee.accountStatus = 'active'
         employee.statusReason = ''
+        employee.deactivatedAt = null
       } else {
         employee.isActive = false
         employee.statusReason = request.reason
@@ -188,6 +189,7 @@ router.patch('/employee-action-requests/:id/review', async (req, res, next) => {
           employee.deletedBy = null // the super admin has no user document
         } else {
           employee.accountStatus = 'deactivated'
+          employee.deactivatedAt = new Date()
         }
         await Session.deleteMany({ user: employee._id })
       }
