@@ -1,55 +1,595 @@
-.my-att-page{padding:28px;color:var(--text,#20243a);width:100%;min-width:0}
-.my-att-header,.my-att-topbar,.my-att-section-head{display:flex;align-items:center;justify-content:space-between;gap:16px}
-.my-att-header{margin-bottom:24px}
-.my-att-header h1{font-size:28px;margin:6px 0;font-weight:750}
-.my-att-header p,.my-att-section-head p{margin:5px 0;color:var(--muted,#7b8196);font-size:13px}
-.my-att-eyebrow{font-size:10px;font-weight:800;letter-spacing:1.5px;color:#5865c5}
-.my-att-header-actions{display:flex;align-items:center;gap:10px}
-.my-att-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid #dfe2ee;background:#fff;color:#343950;padding:10px 15px;border-radius:10px;font-size:13px;font-weight:650;cursor:pointer;transition:.2s}
-.my-att-btn:hover{transform:translateY(-1px);box-shadow:0 5px 15px #252b4812}
-.my-att-btn--primary{background:#3949ab;color:#fff;border-color:#3949ab}
-.my-att-btn--icon{width:40px;height:40px;padding:0}
-.my-att-topbar{margin-bottom:20px}
-.my-att-tabs{display:flex;gap:6px;padding:5px;background:#eef0fa;border-radius:12px}
-.my-att-tabs button{border:0;background:transparent;color:#737992;padding:10px 20px;border-radius:9px;font-size:13px;font-weight:650;cursor:pointer}
-.my-att-tabs button.active{background:#fff;color:#3949ab;box-shadow:0 2px 8px #20243a12}
-.my-att-topbar input,.my-att-leave-form input,.my-att-leave-form select,.my-att-leave-form textarea{border:1px solid #dfe2ee;background:#fff;border-radius:9px;padding:10px 12px;color:#252941;font:inherit;min-width:0}
-.my-att-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:20px}
-.my-att-summary-card{display:flex;align-items:center;gap:13px;padding:18px;background:#fff;border:1px solid #e7e9f2;border-radius:14px;box-shadow:0 4px 15px #20243a05}
-.my-att-summary-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:#eef0ff;color:#3949ab}
-.my-att-summary-card small{display:block;color:#7b8196;font-size:11px;margin-bottom:6px}
-.my-att-summary-card strong{display:block;font-size:15px;font-weight:750}
-.my-att-card,.my-att-leaves{background:#fff;border:1px solid #e7e9f2;border-radius:15px;padding:20px;margin-bottom:20px;box-shadow:0 4px 15px #20243a05}
-.my-att-section-head{margin-bottom:18px}
-.my-att-section-head h2{font-size:17px;margin:0;font-weight:750}
-.my-att-status{display:inline-flex;align-items:center;border-radius:20px;padding:5px 10px;font-size:11px;font-weight:700;white-space:nowrap}
-.my-att-status.present{background:#e7f8ee;color:#16834c}
-.my-att-status.late{background:#fff3db;color:#a66a0a}
-.my-att-status.half{background:#f0eaff;color:#7450b5}
-.my-att-status.leave{background:#e9edff;color:#3949ab}
-.my-att-status.absent{background:#ffe9e9;color:#bd3f49}
-.my-att-table-wrap{width:100%;overflow-x:auto}
-.my-att-table{width:100%;border-collapse:collapse;min-width:650px}
-.my-att-table th{text-align:left;background:#f7f8fc;color:#7a8095;font-size:11px;text-transform:uppercase;letter-spacing:.4px;padding:13px 14px;font-weight:750}
-.my-att-table td{padding:15px 14px;border-bottom:1px solid #edf0f6;font-size:13px;color:#3b4058}
-.my-att-table tbody tr:last-child td{border-bottom:0}
-.my-att-table tbody tr:hover{background:#fafbff}
-.my-att-empty{padding:25px;text-align:center;color:#8b90a3;font-size:13px}
-.my-att-alert{padding:12px 15px;border-radius:10px;margin:0 0 16px;font-size:13px}
-.my-att-alert--error{background:#fff0f0;color:#b53a45}
-.my-att-alert--success{background:#eaf8ef;color:#187b49}
-.my-att-leave-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;background:#fff;border:1px solid #e7e9f2;border-radius:15px;padding:20px;margin-bottom:20px}
-.my-att-leave-form h3{grid-column:1/-1;margin:0;font-size:17px}
-.my-att-leave-form label{display:flex;flex-direction:column;gap:8px;font-size:12px;font-weight:650;color:#555b72}
-.my-att-leave-reason{grid-column:1/-1}
-.my-att-leave-form textarea{min-height:75px;resize:vertical}
-.my-att-form-actions{grid-column:1/-1;display:flex;justify-content:flex-end;gap:10px}
-.my-att-leave-list{display:flex;flex-direction:column}
-.my-att-leave-row{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:15px 0;border-bottom:1px solid #edf0f6}
-.my-att-leave-row:last-child{border-bottom:0}
-.my-att-leave-row strong,.my-att-leave-row span,.my-att-leave-row small{display:block}
-.my-att-leave-row strong{font-size:13px;margin-bottom:5px}
-.my-att-leave-row span{font-size:12px;color:#777d92}
-.my-att-leave-row small{font-size:11px;color:#999fb0;margin-top:5px}
-@media(max-width:900px){.my-att-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.my-att-page{padding:20px}}
-@media(max-width:600px){.my-att-header{align-items:flex-start;flex-direction:column}.my-att-header h1{font-size:23px}.my-att-header-actions{width:100%}.my-att-topbar{align-items:flex-start;flex-direction:column}.my-att-summary{grid-template-columns:1fr}.my-att-leave-form{grid-template-columns:1fr}.my-att-leave-form h3,.my-att-leave-reason,.my-att-form-actions{grid-column:auto}.my-att-card,.my-att-leaves{padding:14px}}
+/* My Attendance (employee/user section).
+   Styles mirror the Admin/HR attendance page (AttendancePage.jsx):
+   admin.css ".att-page" skin + ".att-summary" badges, and the Workforce
+   table used there (adminusers.css ".au-table-card" / ".au-table" /
+   ".au-status-pill", with the att-page late/half tones).
+   The scrolling shell (.content in App.css) already supplies the page
+   padding, so this page adds none - same as the Admin attendance page
+   inside .admin-shell. Dark values copy dark.generated.css. */
+
+/* ---------- page + header (admin .admin-header / .att-page) ---------- */
+.my-att-page {
+  width: 100%;
+  min-width: 0;
+  color: var(--text-h);
+}
+
+.my-att-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 14px; /* .att-page .admin-header */
+}
+
+.my-att-eyebrow {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8b93a1;
+}
+
+.my-att-header h1 {
+  margin: 6px 0 0;
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.4px;
+  color: var(--text-h);
+}
+
+.my-att-header p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.my-att-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- buttons (admin .btn / .icon-btn, att .att-add--solid) ---------- */
+.my-att-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-h);
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.my-att-btn:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.my-att-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* the solid button on the attendance pages (.att-add--solid) */
+.my-att-btn--primary {
+  font-weight: 600;
+  color: #fff;
+  background: #f97316;
+  border-color: #f97316;
+}
+
+.my-att-btn--primary:hover:not(:disabled) {
+  background: #ea580c;
+  border-color: #ea580c;
+}
+
+/* refresh = admin .icon-btn */
+.my-att-btn--icon {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+}
+
+.my-att-btn--icon:hover:not(:disabled) {
+  color: var(--text-h);
+  background: var(--hover);
+}
+
+/* ---------- tabs + toolbar (att-page underline tabs) ---------- */
+.my-att-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 0 0 18px;
+}
+
+.my-att-tabs {
+  display: flex;
+  flex: 1 1 200px;
+  gap: 22px;
+  padding: 0;
+  background: transparent;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+}
+
+.my-att-tabs button {
+  padding: 8px 0;
+  margin-bottom: -1px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #9ca3af;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.my-att-tabs button:hover {
+  color: var(--text-h);
+}
+
+.my-att-tabs button.active {
+  color: var(--text-h);
+  background: transparent;
+  border-bottom-color: var(--ink);
+}
+
+/* inputs: plain .date-nav__input, quiet field on att toolbars/forms */
+.my-att-topbar input,
+.my-att-leave-form input,
+.my-att-leave-form select,
+.my-att-leave-form textarea {
+  padding: 7px 10px;
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--text-h);
+  background: #f5f6f8;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  min-width: 0;
+}
+
+.my-att-topbar input:focus,
+.my-att-leave-form input:focus,
+.my-att-leave-form select:focus,
+.my-att-leave-form textarea:focus {
+  outline: none;
+  background: #fff;
+  border-color: var(--ink);
+}
+
+.my-att-page input:disabled {
+  opacity: 0.6;
+}
+
+/* ---------- alerts (admin .form-error / .success-message) ---------- */
+.my-att-alert {
+  padding: 9px 12px;
+  margin: 0 0 12px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+
+.my-att-alert--error {
+  color: #b42318;
+  background: #fdecec;
+  border: 1px solid #f7c9c9;
+}
+
+.my-att-alert--success {
+  color: #166534;
+  background: #e6f6ec;
+  border: 1px solid #c3e8cf;
+}
+
+/* ---------- summary cards (att-summary badges) ---------- */
+.my-att-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  align-items: start;
+  gap: 12px;
+  margin: 0 0 16px;
+}
+
+.my-att-summary-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 11px 16px;
+  background: #fff;
+  border: 1px solid rgba(15, 23, 42, 0.05);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 14px rgba(15, 23, 42, 0.05);
+}
+
+/* icon chip = Workforce avatar circle (.au-emp-avatar) */
+.my-att-summary-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  color: #374151;
+  background: #f3e4da;
+  border-radius: 50%;
+}
+
+.my-att-summary-card > div {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
+  min-width: 0;
+}
+
+.my-att-summary-card small {
+  order: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.25;
+  color: #6b7280;
+}
+
+.my-att-summary-card strong {
+  order: 2;
+  margin-left: auto;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.3px;
+  color: var(--text-h);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- cards + section heads (au-table-card / att-subhead) ---------- */
+.my-att-card,
+.my-att-leaves {
+  margin-bottom: 16px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.my-att-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 16px 12px;
+}
+
+.my-att-section-head > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+}
+
+.my-att-section-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.my-att-section-head p,
+.my-att-section-head > span:not(.my-att-status) {
+  margin: 0;
+  font-size: 12px;
+  color: #9ca3af;
+}
+
+/* ---------- status pills (au-status-pill + att late/half tones) ---------- */
+.my-att-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  border-radius: 999px;
+}
+
+.my-att-status.present { color: #166534; background: #dcfce7; }
+.my-att-status.late { color: #92400e; background: #fef3c7; }
+.my-att-status.half { color: #1d4ed8; background: #e0ecff; }
+.my-att-status.leave { color: #475569; background: #eef2f6; }
+.my-att-status.absent { color: #b91c1c; background: #fee2e2; }
+
+/* ---------- table (au-table, att-page paddings) ---------- */
+.my-att-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.my-att-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+  min-width: 650px;
+  font-size: 13px;
+}
+
+.my-att-table th {
+  padding: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-align: left;
+  text-transform: uppercase;
+  color: #6b7280;
+  background: #f9fafb;
+  border-bottom: 1px solid var(--border);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.my-att-table td {
+  padding: 12px;
+  color: var(--text-h);
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.my-att-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.my-att-table tbody tr:hover {
+  background: #fafafa;
+}
+
+/* ---------- empty state (admin .table-empty) ---------- */
+.my-att-empty {
+  padding: 28px 14px;
+  text-align: center;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.my-att-table .my-att-empty {
+  padding: 28px 14px;
+}
+
+/* ---------- leave form (att-page .att-form) ---------- */
+.my-att-leave-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  margin: 0 0 14px;
+  padding: 14px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+.my-att-leave-form h3 {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.my-att-leave-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #6b7280;
+}
+
+.my-att-leave-form label input,
+.my-att-leave-form label select,
+.my-att-leave-form label textarea {
+  width: 100%;
+  text-transform: none;
+}
+
+.my-att-leave-reason {
+  flex: 1 1 220px;
+}
+
+.my-att-leave-form textarea {
+  min-height: 75px;
+  resize: vertical;
+}
+
+.my-att-form-actions {
+  display: flex;
+  gap: 10px;
+  margin-left: auto;
+}
+
+/* ---------- my leave requests (attendance table rows) ---------- */
+.my-att-leave-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.my-att-leave-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.my-att-leave-row:last-child {
+  border-bottom: 0;
+}
+
+.my-att-leave-row:hover {
+  background: #fafafa;
+}
+
+.my-att-leave-row strong,
+.my-att-leave-row span,
+.my-att-leave-row small {
+  display: block;
+}
+
+.my-att-leave-row strong {
+  margin-bottom: 2px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.my-att-leave-row span {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.my-att-leave-row small {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--text);
+}
+
+/* ---------- dark theme (values from dark.generated.css) ---------- */
+html[data-theme='dark'] .my-att-btn {
+  background: #1b1d22;
+  border-color: #393c41;
+}
+
+html[data-theme='dark'] .my-att-btn--primary {
+  background: #f97316;
+  border-color: #f97316;
+}
+
+html[data-theme='dark'] .my-att-btn--primary:hover:not(:disabled) {
+  background: #ea580c;
+}
+
+html[data-theme='dark'] .my-att-btn--icon {
+  background: transparent;
+  border-color: transparent;
+}
+
+html[data-theme='dark'] .my-att-tabs button {
+  color: #9098a5;
+}
+
+html[data-theme='dark'] .my-att-topbar input,
+html[data-theme='dark'] .my-att-leave-form input,
+html[data-theme='dark'] .my-att-leave-form select,
+html[data-theme='dark'] .my-att-leave-form textarea {
+  background: #202227;
+}
+
+html[data-theme='dark'] .my-att-topbar input:focus,
+html[data-theme='dark'] .my-att-leave-form input:focus,
+html[data-theme='dark'] .my-att-leave-form select:focus,
+html[data-theme='dark'] .my-att-leave-form textarea:focus {
+  background: #1b1d22;
+}
+
+html[data-theme='dark'] .my-att-alert--error {
+  color: #e98d86;
+  background: #351414;
+  border-color: #592929;
+}
+
+html[data-theme='dark'] .my-att-alert--success {
+  color: #8ee1ae;
+  background: #1e3225;
+  border-color: #365540;
+}
+
+html[data-theme='dark'] .my-att-summary-card,
+html[data-theme='dark'] .my-att-card,
+html[data-theme='dark'] .my-att-leaves,
+html[data-theme='dark'] .my-att-leave-form {
+  background: #1b1d22;
+}
+
+html[data-theme='dark'] .my-att-summary-card small {
+  color: #acb0b9;
+}
+
+html[data-theme='dark'] .my-att-summary-icon {
+  color: #c1c9d5;
+  background: #382a20;
+}
+
+html[data-theme='dark'] .my-att-section-head p,
+html[data-theme='dark'] .my-att-section-head > span:not(.my-att-status) {
+  color: #9098a5;
+}
+
+html[data-theme='dark'] .my-att-status.present { color: #8ee1ae; background: #163c23; }
+html[data-theme='dark'] .my-att-status.late { color: #edab83; background: #473d16; }
+html[data-theme='dark'] .my-att-status.half { color: #93b4f5; background: #1e2a4a; }
+html[data-theme='dark'] .my-att-status.leave { color: #b5bfcd; background: #1f262c; }
+html[data-theme='dark'] .my-att-status.absent { color: #e78888; background: #3b1313; }
+
+html[data-theme='dark'] .my-att-table th {
+  color: #acb0b9;
+  background: #1e2125;
+}
+
+html[data-theme='dark'] .my-att-table tbody tr:hover,
+html[data-theme='dark'] .my-att-leave-row:hover {
+  background: #1d2025;
+}
+
+html[data-theme='dark'] .my-att-leave-form label {
+  color: #acb0b9;
+}
+
+/* ---------- responsive ---------- */
+@media (max-width: 600px) {
+  .my-att-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .my-att-summary {
+    grid-template-columns: 1fr;
+  }
+
+  .my-att-leave-form label {
+    flex-basis: 100%;
+  }
+
+  .my-att-leave-reason,
+  .my-att-form-actions {
+    flex-basis: auto;
+  }
+
+  .my-att-form-actions {
+    margin-left: 0;
+  }
+}
