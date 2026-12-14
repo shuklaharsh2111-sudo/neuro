@@ -1,5 +1,4 @@
-
-import { BriefcaseBusiness, LogOut, Building2, ShieldCheck, Users, Activity, Settings } from 'lucide-react'
+import { BriefcaseBusiness, LogOut, Building2, ShieldCheck, Users, Activity, Settings, LayoutDashboard, CalendarDays } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import axios from 'axios'
@@ -37,6 +36,10 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = ''
     { id: 'users', label: 'Workforce', icon: Users },
     { id: 'brands', label: 'Brands', icon: BriefcaseBusiness },
     { id: 'active-brands', label: 'Active Brands', icon: Activity },
+  ]
+  const employeeItems = [
+    { id: 'dashboard', label: 'Dashboard / Overview', icon: LayoutDashboard },
+    { id: 'attendance', label: 'Attendance', icon: CalendarDays }
   ]
 
   return (
@@ -96,6 +99,24 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = ''
             <h3 className="sidebar__manager-name">{managerName}</h3>
             <p className="sidebar__manager-designation">Reporting Manager</p>
           </div>
+
+          <nav className="sidebar__nav">
+            <p className="sidebar__nav-label">WORKSPACE</p>
+            {employeeItems.map(item => {
+              const Icon = item.icon
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`sidebar__nav-item ${activeSection === item.id ? 'sidebar__nav-item--active' : ''}`}
+                  onClick={() => onSectionChange?.(item.id)}
+                >
+                  <Icon size={18} />
+                  <span>{item.label}</span>
+                </button>
+              )
+            })}
+          </nav>
 
           {user.role === 'admin' && (
             <button

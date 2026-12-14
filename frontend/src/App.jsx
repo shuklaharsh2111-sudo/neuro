@@ -19,6 +19,7 @@ function App() {
   const [tasks, setTasks] = useState([])
   const [rawCompanies, setRawCompanies] = useState([])
   const [error, setError] = useState('')
+  const [activeSection, setActiveSection] = useState('dashboard')
 
   // Loads everything from the backend. A 401 means "not signed in" -> go to the login page.
   // Called again after a task is added so every number on the page stays in step.
@@ -116,30 +117,46 @@ function App() {
   return (
     <div className="app-bg">
       <div className="app-window">
-        <Sidebar user={user} />
+        <Sidebar user={user} activeSection={activeSection} onSectionChange={setActiveSection} />
 
         <div className="panel-column">
           <TopNavbar user={user} />
           <main className="content">
-          <AnnouncementFeed />
+            {activeSection === 'dashboard' && (
+              <>
+                <AnnouncementFeed />
 
-          <div className="dashboard-divider" />
+                <div className="dashboard-divider" />
 
-          <section>
-            <h2 className="section-title">Total Task Overview</h2>
-            <div className="stats-grid">
-              {cards.map((card) => (
-                <StatCard key={card.label} {...card} />
-              ))}
-            </div>
-          </section>
+                <section>
+                  <h2 className="section-title">Total Task Overview</h2>
+                  <div className="stats-grid">
+                    {cards.map((card) => (
+                      <StatCard key={card.label} {...card} />
+                    ))}
+                  </div>
+                </section>
 
-          <div className="dashboard-divider" />
+                <div className="dashboard-divider" />
 
-          <section>
-            <h2 className="section-title">Active Brands</h2>
-            <CompanyLogos user={user} companies={companies} tasks={tasks} onTaskSaved={load} />
-          </section>
+                <section>
+                  <h2 className="section-title">Active Brands</h2>
+                  <CompanyLogos
+                    user={user}
+                    companies={companies}
+                    tasks={tasks}
+                    onTaskSaved={load}
+                  />
+                </section>
+              </>
+            )}
+
+            {activeSection === 'attendance' && (
+              <section>
+                <h2 className="section-title">Attendance</h2>
+                <p>View your attendance details and daily attendance records here.</p>
+              </section>
+            )}
           </main>
         </div>
       </div>
