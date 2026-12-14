@@ -1,67 +1,47 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
-import axios from 'axios'
-import HrPageHeader from '../../components/hr/HrPageHeader'
-import HrDirectory from '../../components/hr/HrDirectory'
+import WorkforceView from '../../components/admin/users/WorkforceView'
+import ActionRequestModal from '../../components/ActionRequestModal'
+import useWorkforceExtras from '../../hooks/useWorkforceExtras'
 
+// HR's Workforce page: the same view the Admin panel has. HR can add and edit people and ask the
+// Super Admin to deactivate or delete them, but cannot change passwords.
 export default function HrEmployees() {
   const { me, users, loading, error, notice, openAdd, openEdit, requestAccountAction } = useOutletContext()
-  const [todayAttendance, setTodayAttendance] = useState({})
-  const [monthlyAttendance, setMonthlyAttendance] = useState({})
+  const [actionTarget, setActionTarget] = useState(null) // { user, action }
 
-  // The directory shows the same presence and monthly totals as the admin table.
-  useEffect(() => {
-    let cancelled = false
-
-    axios
-      .get('/api/hr/dashboard', { withCredentials: true })
-      .then(({ data }) => {
-        if (cancelled) return
-
-        const todayMap = {}
-        for (const person of data.presentToday || []) {
-          todayMap[person.id] = person.online ? 'online' : 'left'
-        }
-        for (const person of data.absentToday || []) {
-          todayMap[person.id] = 'absent'
-        }
-
-        // Make sure this says todayMap, NOT today
-        setTodayAttendance(todayMap)
-        setMonthlyAttendance(data.monthlyAttendance || {})
-      })
-      .catch(() => {
-        // Attendance is optional; the rest of the directory still works.
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [])
+  const { stats, todayAttendance, monthlyAttendance } = useWorkforceExtras({
+    statsUrl: '/api/hr/stats',
+    attendanceBase: '/api/hr/attendance',
+    refreshKey: users
+  })
 
   return (
-    <div className="admin-window au-page hp-page">
-      <HrPageHeader
-        title="workforce"
-        subtitle="Search the directory and open any employee record."
-        onOnboard={openAdd}
+    <>
+      <WorkforceView
+        users={users}
+        me={me}
+        stats={stats}
+        todayAttendance={todayAttendance}
+        monthlyAttendance={monthlyAttendance}
+        loading={loading}
+        error={error}
+        notice={notice}
+        subtitle="Add people, manage employee profiles and request account changes."
+        onAdd={openAdd}
+        onEdit={openEdit}
+        onRequestAction={(user, action) => setActionTarget({ user, action })}
+        detailsApiBase="/api/hr"
       />
 
-      {error && <p className="form-error" role="alert">{error}</p>}
-      {notice && <p className="success-message" role="status">{notice}</p>}
-
-      {loading ? (
-        <p className="muted">Loading…</p>
-      ) : (
-        <HrDirectory
-          users={users}
-          me={me}
-          todayAttendance={todayAttendance}
-          monthlyAttendance={monthlyAttendance}
-          onEdit={openEdit}
-          onActionRequest={requestAccountAction}
+      {actionTarget && (
+        <ActionRequestModal
+          user={actionTarget.user}
+          action={actionTarget.action}
+          onClose={() => setActionTarget(null)}
+          onSubmit={reason => requestAccountAction(actionTarget.user, actionTarget.action, reason)}
         />
       )}
-    </div>
+    </>
   )
 }

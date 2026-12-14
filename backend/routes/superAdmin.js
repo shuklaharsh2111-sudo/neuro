@@ -5,7 +5,11 @@ import Session from '../models/Session.js'
 import { protectAllowSuper, superAdminOnly } from '../middleware/auth.js'
 import { isSuperAdminEmail } from '../utils/superAdmin.js'
 import EmployeeActionRequest from '../models/EmployeeActionRequest.js'
-import { EMAIL_RE, escapeRegex, generateEmployeeId, serialize, validId } from '../utils/employees.js'
+import { EMAIL_RE, escapeRegex, generateEmployeeId, populatedUsers, serialize, validId } from '../utils/employees.js'
+import { ACTIONS, REASON_MAX, REASON_MIN, withPendingActions } from '../utils/actionRequests.js'
+import { loadHistory } from '../utils/editHistory.js'
+import { workforceStats } from '../utils/workforceStats.js'
+import attendanceRoutes from './adminAttendance.js'
 
 const router = Router()
 router.use(protectAllowSuper, superAdminOnly)
@@ -36,6 +40,30 @@ async function findAdmin(id) {
   return user
 }
 
+// Deactivate, reactivate or delete an account (shared by request approval and direct action).
+async function applyAction(employee, action, reason) {
+  if (employee.accountStatus === 'deleted') throw bad('This account has already been deleted')
+  if (action === 'reactivate') {
+    employee.isActive = true
+    employee.accountStatus = 'active'
+    employee.statusReason = ''
+    employee.deactivatedAt = null
+  } else {
+    employee.isActive = false
+    employee.statusReason = reason
+    if (action === 'delete') {
+      employee.accountStatus = 'deleted'
+      employee.deletedAt = new Date()
+      employee.deletedBy = null // the super admin has no user document
+    } else {
+      employee.accountStatus = 'deactivated'
+      employee.deactivatedAt = new Date()
+    }
+    await Session.deleteMany({ user: employee._id })
+  }
+  await employee.save()
+}
+
 // Numbers for the top of the panel.
 router.get('/overview', async (req, res, next) => {
   try {
@@ -52,6 +80,62 @@ router.get('/overview', async (req, res, next) => {
     next(err)
   }
 })
+
+/* ------------------------------ Workforce ------------------------------ */
+// The same Workforce page the Admin and HR panels have: records, headcount, attendance.
+
+router.get('/stats', async (req, res, next) => {
+  try {
+    res.json(await workforceStats())
+  } catch (err) {
+    next(err)
+  }
+})
+
+router.get('/users', async (req, res, next) => {
+  try {
+    const users = await populatedUsers()
+    res.json(await withPendingActions(users.map(serialize)))
+  } catch (err) {
+    next(err)
+  }
+})
+
+router.get('/users/:id/edit-history', async (req, res, next) => {
+  try {
+    const { id } = req.params
+    if (!validId(id)) throw bad('Invalid user id')
+    if (!(await User.exists({ _id: id }))) throw bad('User not found', 404)
+    res.json(await loadHistory(id))
+  } catch (err) {
+    next(err)
+  }
+})
+
+// The Super Admin decides straight away: no request needs approving.
+router.post('/users/:id/action', async (req, res, next) => {
+  try {
+    const { id } = req.params
+    const { action } = req.body || {}
+    const reason = String(req.body?.reason || '').trim()
+    if (!validId(id)) throw bad('Invalid user id')
+    if (!ACTIONS.includes(action)) throw bad('Action must be deactivate, reactivate or delete')
+    if (reason.length < REASON_MIN) throw bad(`Please give a reason (at least ${REASON_MIN} characters)`)
+    if (reason.length > REASON_MAX) throw bad(`Reason can be at most ${REASON_MAX} characters`)
+
+    const employee = await User.findById(id)
+    if (!employee) throw bad('Employee not found', 404)
+    if (isSuperAdminEmail(employee.email)) throw bad('The Super Admin account cannot be changed here', 403)
+
+    await applyAction(employee, action, reason)
+    res.json({ message: 'Account updated', employee: serialize(employee) })
+  } catch (err) {
+    next(err)
+  }
+})
+
+// Attendance (today / range / monthly / leave requests), same as the Admin panel.
+router.use('/attendance', attendanceRoutes)
 
 router.get('/admins', async (req, res, next) => {
   try {
@@ -174,26 +258,7 @@ router.patch('/employee-action-requests/:id/review', async (req, res, next) => {
     request.reviewNote = String(reviewNote).trim()
 
     if (decision === 'approve') {
-      if (employee.accountStatus === 'deleted') throw bad('This account has already been deleted')
-      if (request.action === 'reactivate') {
-        employee.isActive = true
-        employee.accountStatus = 'active'
-        employee.statusReason = ''
-        employee.deactivatedAt = null
-      } else {
-        employee.isActive = false
-        employee.statusReason = request.reason
-        if (request.action === 'delete') {
-          employee.accountStatus = 'deleted'
-          employee.deletedAt = new Date()
-          employee.deletedBy = null // the super admin has no user document
-        } else {
-          employee.accountStatus = 'deactivated'
-          employee.deactivatedAt = new Date()
-        }
-        await Session.deleteMany({ user: employee._id })
-      }
-      await employee.save()
+      await applyAction(employee, request.action, request.reason)
     }
     await request.save()
     res.json({

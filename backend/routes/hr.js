@@ -4,6 +4,7 @@ import Session from '../models/Session.js'
 import { protect, hrAccess } from '../middleware/auth.js'
 import upload from '../middleware/upload.js'
 import { isSuperAdminEmail } from '../utils/superAdmin.js'
+import { workforceStats } from '../utils/workforceStats.js'
 import uploadToCloudinary from '../utils/uploadToCloudinary.js'
 import recruitmentRoutes from './recruitment.js'
 import roleSkillRoutes from './roleSkills.js'
@@ -254,6 +255,15 @@ router.get('/dashboard', async (req, res, next) => {
       monthlyAttendance,
       lateAfter: late.label,
     })
+  } catch (error) {
+    next(error)
+  }
+})
+
+// Headcount overview for the Workforce page (same numbers as the Admin panel).
+router.get('/stats', async (req, res, next) => {
+  try {
+    res.json(await workforceStats())
   } catch (error) {
     next(error)
   }
