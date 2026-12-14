@@ -28,6 +28,11 @@ const employeeActionRequestSchema = new mongoose.Schema(
       ref: 'User',
       default: null,
     },
+    // The super admin has no User document, so reviewedBy stays empty and this records who reviewed.
+    reviewedByLabel: {
+      type: String,
+      default: '',
+    },
     reviewedAt: {
       type: Date,
       default: null,

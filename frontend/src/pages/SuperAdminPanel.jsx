@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import axios from 'axios'
-import { Ban, Eye, EyeOff, KeyRound, Search, ShieldCheck, Trash2, UserPlus, Users, X } from 'lucide-react'
+import { Ban, ClipboardCheck, Eye, EyeOff, KeyRound, Search, ShieldCheck, Trash2, UserPlus, Users, X } from 'lucide-react'
 import PanelSidebar from '../components/PanelSidebar'
 import TopNavbar from '../components/TopNavbar'
 import StatCard from '../components/StatCard'
 import ConfirmLogoutModal from '../components/ConfirmLogoutModal'
+import EmployeeActionRequests from '../components/superadmin/EmployeeActionRequests'
 import { homeFor } from '../utils/roles'
 import '../styles/admin.css'
 import '../styles/adminshell.css'
@@ -13,7 +14,10 @@ import '../styles/adminusers.css'
 import '../styles/dark.generated.css'
 import '../styles/theme.css'
 
-const NAV = [{ to: '/superadmin', label: 'Admins', icon: ShieldCheck, end: true }]
+const NAV = [
+  { to: '/superadmin', label: 'Admins', icon: ShieldCheck, end: true },
+  { to: '/superadmin/requests', label: 'Employee Requests', icon: ClipboardCheck }
+]
 
 const api = (path) => `/api/superadmin${path}`
 const opts = { withCredentials: true }
@@ -45,6 +49,7 @@ function PasswordInput({ value, onChange, show, onToggle, autoFocus }) {
 
 export default function SuperAdminPanel() {
   const navigate = useNavigate()
+  const onRequests = useLocation().pathname.startsWith('/superadmin/requests')
   const [me, setMe] = useState(null)
   const [overview, setOverview] = useState(null)
   const [admins, setAdmins] = useState([])
@@ -186,6 +191,17 @@ export default function SuperAdminPanel() {
           <TopNavbar user={me} />
 
           <main className="content admin-content">
+            {onRequests ? (
+              <div className="admin-window au-page">
+                <header className="admin-header">
+                  <div>
+                    <h1>Employee Requests</h1>
+                    <p className="content__date">HR requests to deactivate or delete an employee. Nothing changes until you approve it.</p>
+                  </div>
+                </header>
+                <EmployeeActionRequests onReviewed={load} />
+              </div>
+            ) : (
             <div className="admin-window au-page">
               <header className="admin-header">
                 <div>
@@ -387,6 +403,7 @@ export default function SuperAdminPanel() {
                 </div>
               )}
             </div>
+            )}
           </main>
         </div>
       </div>

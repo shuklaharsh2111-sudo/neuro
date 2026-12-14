@@ -10,7 +10,6 @@ import { protect, adminOnly } from '../middleware/auth.js'
 import { isSuperAdminEmail } from '../utils/superAdmin.js'
 import upload from '../middleware/upload.js'
 import uploadToCloudinary from '../utils/uploadToCloudinary.js'
-import EmployeeActionRequest from '../models/EmployeeActionRequest.js'
 import UserEditHistory from '../models/UserEditHistory.js'
 import {
   EMAIL_RE,
@@ -96,96 +95,6 @@ router.get('/users/:id/edit-history', async (req, res, next) => {
       totalEdits: history.length,
       history,
     })
-  } catch (error) {
-    next(error)
-  }
-})
-
-router.get('/employee-action-requests', async (req, res, next) => {
-  try {
-    const status = String(req.query.status || 'pending')
-    const filter = ['pending', 'approved', 'rejected'].includes(status)
-      ? { status }
-      : {}
-    const requests = await EmployeeActionRequest.find(filter)
-      .populate('employee', 'name email employeeId role avatar isActive accountStatus')
-      .populate('requestedBy', 'name email role')
-      .populate('reviewedBy', 'name email role')
-      .sort({ createdAt: -1 })
-
-    res.json(requests)
-  } catch (error) {
-    next(error)
-  }
-})
-
-
-router.patch('/employee-action-requests/:id/review', async (req, res, next) => {
-  try {
-    const { id } = req.params
-    const { decision, reviewNote = '' } = req.body || {}
-    if (!validId(id)) {
-      return res.status(400).json({ message: 'Invalid request id' })
-    }
-    if (!['approve', 'reject'].includes(decision)) {
-      return res.status(400).json({ message: 'Decision must be approve or reject' })
-    }
-    const request = await EmployeeActionRequest.findById(id)
-    if (!request) {
-      return res.status(404).json({ message: 'Request not found' })
-    }
-    if (request.status !== 'pending') {
-      return res.status(400).json({ message: 'This request has already been reviewed' })
-    }
-    const employee = await User.findById(request.employee)
-    if (!employee) {
-      return res.status(404).json({ message: 'Employee no longer exists' })
-    }
-    request.status = decision === 'approve' ? 'approved' : 'rejected'
-    request.reviewedBy = req.user._id
-    request.reviewedAt = new Date()
-    request.reviewNote = String(reviewNote).trim()
-    if (decision === 'approve') {
-      if (request.action === 'deactivate') {
-        employee.isActive = false
-        employee.accountStatus = 'deactivated'
-      }
-      if (request.action === 'delete') {
-        employee.isActive = false
-        employee.accountStatus = 'deleted'
-        employee.deletedAt = new Date()
-        employee.deletedBy = req.user._id
-      }
-      await employee.save()
-      await Session.deleteMany({ user: employee._id })
-    }
-    await request.save()
-    res.json({
-      message: decision === 'approve'
-        ? 'Request approved and employee account updated'
-        : 'Request rejected. Employee account remains unchanged',
-      request,
-      employee: serialize(employee),
-    })
-  } catch (error) {
-    next(error)
-  }
-})
-
-router.get('/employee-action-requests', async (req, res, next) => {
-  try {
-    const status = String(req.query.status || 'pending')
-    const filter = ['pending', 'approved', 'rejected'].includes(status)
-      ? { status }
-      : {}
-
-    const requests = await EmployeeActionRequest.find(filter)
-      .populate('employee', 'name email employeeId role avatar isActive accountStatus')
-      .populate('requestedBy', 'name email role')
-      .populate('reviewedBy', 'name email role')
-      .sort({ createdAt: -1 })
-
-    res.json(requests)
   } catch (error) {
     next(error)
   }

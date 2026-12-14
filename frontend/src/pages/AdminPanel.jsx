@@ -11,7 +11,6 @@ import ChangePasswordModal from '../components/admin/users/ChangePasswordModal'
 import DeleteUserModal from '../components/admin/users/DeleteUserModal'
 import '../styles/admin.css'
 import '../styles/adminusers.css'
-import EmployeeActionRequests from '../components/admin/users/EmployeeActionRequests'
 
 export default function AdminPanel() {
   const outletContext = useOutletContext() || {}
@@ -21,7 +20,7 @@ export default function AdminPanel() {
     users, stats, todayAttendance, monthlyAttendance,
     loading, error, notice, setError, setNotice, clearNotes,
     query, setQuery, filter, setFilter, filterOptions, searched, shown, counts, clearFilters,
-    onSaved, toggleActive, onDeleted, load,
+    onSaved, toggleActive, onDeleted,
   } = useAdminUsers()
 
   const [adding, setAdding] = useState(false)
@@ -47,7 +46,6 @@ export default function AdminPanel() {
       ) : (
         <>
           <UsersOverview stats={stats} />
-          <EmployeeActionRequests onReviewed={load} />
           <UsersToolbar
             query={query}
             onQueryChange={setQuery}

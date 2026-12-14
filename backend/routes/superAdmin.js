@@ -4,7 +4,8 @@ import Task from '../models/Task.js'
 import Session from '../models/Session.js'
 import { protectAllowSuper, superAdminOnly } from '../middleware/auth.js'
 import { isSuperAdminEmail } from '../utils/superAdmin.js'
-import { EMAIL_RE, escapeRegex, generateEmployeeId, validId } from '../utils/employees.js'
+import EmployeeActionRequest from '../models/EmployeeActionRequest.js'
+import { EMAIL_RE, escapeRegex, generateEmployeeId, serialize, validId } from '../utils/employees.js'
 
 const router = Router()
 router.use(protectAllowSuper, superAdminOnly)
@@ -131,6 +132,67 @@ router.delete('/admins/:id', async (req, res, next) => {
       User.updateMany({ 'employment.functionalManager': id }, { $set: { 'employment.functionalManager': null } }),
     ])
     res.json({ message: 'Admin deleted' })
+  } catch (err) {
+    next(err)
+  }
+})
+
+// Requests from HR to deactivate or delete an employee. Only the super admin can decide them.
+router.get('/employee-action-requests', async (req, res, next) => {
+  try {
+    const status = String(req.query.status || 'pending')
+    const filter = ['pending', 'approved', 'rejected'].includes(status) ? { status } : {}
+    const requests = await EmployeeActionRequest.find(filter)
+      .populate('employee', 'name email employeeId role avatar isActive accountStatus')
+      .populate('requestedBy', 'name email role')
+      .populate('reviewedBy', 'name email role')
+      .sort({ createdAt: -1 })
+    res.json(requests)
+  } catch (err) {
+    next(err)
+  }
+})
+
+router.patch('/employee-action-requests/:id/review', async (req, res, next) => {
+  try {
+    const { id } = req.params
+    const { decision, reviewNote = '' } = req.body || {}
+    if (!validId(id)) throw bad('Invalid request id')
+    if (!['approve', 'reject'].includes(decision)) throw bad('Decision must be approve or reject')
+
+    const request = await EmployeeActionRequest.findById(id)
+    if (!request) throw bad('Request not found', 404)
+    if (request.status !== 'pending') throw bad('This request has already been reviewed')
+
+    const employee = await User.findById(request.employee)
+    if (!employee) throw bad('Employee no longer exists', 404)
+
+    request.status = decision === 'approve' ? 'approved' : 'rejected'
+    request.reviewedBy = null // the super admin has no user document
+    request.reviewedByLabel = req.user.name || 'Super Admin'
+    request.reviewedAt = new Date()
+    request.reviewNote = String(reviewNote).trim()
+
+    if (decision === 'approve') {
+      employee.isActive = false
+      if (request.action === 'delete') {
+        employee.accountStatus = 'deleted'
+        employee.deletedAt = new Date()
+        employee.deletedBy = null
+      } else {
+        employee.accountStatus = 'deactivated'
+      }
+      await employee.save()
+      await Session.deleteMany({ user: employee._id })
+    }
+    await request.save()
+    res.json({
+      message: decision === 'approve'
+        ? 'Request approved and employee account updated'
+        : 'Request rejected. Employee account remains unchanged',
+      request,
+      employee: serialize(employee),
+    })
   } catch (err) {
     next(err)
   }
