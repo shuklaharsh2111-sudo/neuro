@@ -10,6 +10,7 @@ import '../../../styles/adminusers.css'
 // The Workforce page, shared by the Admin, HR and Super Admin panels.
 // The panel supplies the data and decides what the signed-in role may do:
 //   onAdd / onEdit / onChangePassword are optional - leave one out and its button disappears.
+//   afterOverview is an optional section shown right under the overview cards (Super Admin: employee actions).
 //   direct = true means deactivate/delete happen at once (Super Admin) instead of filing a request.
 export default function WorkforceView({
   users,
@@ -28,7 +29,8 @@ export default function WorkforceView({
   onChangePassword,
   onRequestAction,
   direct = false,
-  detailsApiBase
+  detailsApiBase,
+  afterOverview
 }) {
   const { query, setQuery, filter, setFilter, filterOptions, searched, shown, counts, clearFilters } =
     useWorkforceFilters(users)
@@ -45,6 +47,7 @@ export default function WorkforceView({
       ) : (
         <>
           <UsersOverview stats={stats} />
+          {afterOverview}
           <UsersToolbar query={query} onQueryChange={setQuery} />
 
           {users.length > 0 && (

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import axios from 'axios'
 import WorkforceView from '../components/admin/users/WorkforceView'
 import ActionRequestModal from '../components/ActionRequestModal'
+import EmployeeActionRequests from '../components/superadmin/EmployeeActionRequests'
 import useWorkforceExtras from '../hooks/useWorkforceExtras'
 import { errMsg, getId } from '../components/admin/users/userHelpers'
 
@@ -70,6 +71,20 @@ export default function SuperAdminWorkforce({ me, onChanged }) {
         onRequestAction={(user, action) => setActionTarget({ user, action })}
         direct
         detailsApiBase="/api/superadmin"
+        afterOverview={
+          <section className="au-overview">
+            <h2 className="section-title">Employee Actions</h2>
+            <p className="content__date" style={{ margin: '0 0 12px' }}>
+              HR requests to deactivate, reactivate or delete an employee. Nothing changes until you approve it.
+            </p>
+            <EmployeeActionRequests
+              onReviewed={() => {
+                load()
+                onChanged?.()
+              }}
+            />
+          </section>
+        }
       />
 
       {actionTarget && (
