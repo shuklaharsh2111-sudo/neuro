@@ -19,6 +19,9 @@ const leaveDayCount = (from, to) => {
   return count
 }
 
+// Leave days charged for one request: working days in range, half day = 0.5.
+const leaveUnits = (l) => leaveDayCount(l.fromDate, l.toDate) * (l.dayType === 'half' ? 0.5 : 1)
+
 const addDays = (date, days) => {
   const d = new Date(`${date}T12:00:00Z`)
   d.setUTCDate(d.getUTCDate() + days)
@@ -50,6 +53,8 @@ const getLeavePolicy = (user) => {
   const isProbation = user.employment?.status === 'Probation'
   const isFullTime = user.employment?.type === 'Full-time' && user.employment?.status === 'Confirmed'
 
+  // Probation (default first phase, 6 months): 3 Paid Sick + 3 Privileged
+  // (normal) leaves, max one leave per month - see the POST /leaves rules.
   if (isProbation) {
     return {
       policy: 'probation',
@@ -58,7 +63,7 @@ const getLeavePolicy = (user) => {
       policyStart: joiningDate,
       policyEnd: probationEndDate,
       paidSickEntitlement: 3,
-      privilegedEntitlement: 0,
+      privilegedEntitlement: 3,
       isProbation: true,
       isFullTime: false,
     }
@@ -79,7 +84,8 @@ const getLeavePolicy = (user) => {
       policyStart: yearStart,
       policyEnd: addDays(addMonths(yearStart, 12), -1),
       paidSickEntitlement: 6,
-      privilegedEntitlement: 6,
+      // After probation (per policy year): 6 Paid Sick + 12 Privileged.
+      privilegedEntitlement: 12,
       isProbation: false,
       isFullTime: true,
     }
@@ -164,6 +170,42 @@ const duration = (start, end) => Math.max(0, Math.floor((new Date(end) - new Dat
 
 const formatMinutes = (mins) => `${Math.floor(mins / 60)}h ${pad(mins % 60)}m`
 
+// Working-time calculation, identical to the Admin/HR attendance page
+// (routes/adminAttendance.js) so both pages show the same hours for a day:
+// time spent logged in, with same-day sessions merged - overlapping
+// sessions (two tabs/devices) count once, gaps between a logout and the
+// next login are not counted, an active session counts until now, and an
+// open session that stopped pinging ends at its last activity.
+const ONLINE_WINDOW_MS = 5 * 60 * 1000 // no activity for 5 min => not online
+
+function sessionState(s, nowMs) {
+  const open = !s.logoutAt
+  const active = open && nowMs - new Date(s.lastSeenAt).getTime() <= ONLINE_WINDOW_MS
+  const endedAt = s.logoutAt || (active ? null : s.lastSeenAt)
+  return { active, endedAt: endedAt ? new Date(endedAt) : null }
+}
+
+function workedMinutes(intervals) {
+  const sorted = intervals
+    .map(([start, end]) => [new Date(start).getTime(), new Date(end).getTime()])
+    .filter(([start, end]) => end > start)
+    .sort((a, b) => a[0] - b[0])
+  let total = 0
+  let curStart = null
+  let curEnd = null
+  for (const [start, end] of sorted) {
+    if (curEnd === null || start > curEnd) {
+      if (curEnd !== null) total += curEnd - curStart
+      curStart = start
+      curEnd = end
+    } else if (end > curEnd) {
+      curEnd = end
+    }
+  }
+  if (curEnd !== null) total += curEnd - curStart
+  return Math.round(total / 60000)
+}
+
 const getStatus = (firstLogin, approvedLeave) => {
   if (approvedLeave) return approvedLeave.dayType === 'half' ? 'Half Day Leave' : 'On Leave'
   if (!firstLogin) return 'Absent'
@@ -189,10 +231,10 @@ const getDayData = (sessions, date, leave) => {
   }, null)
 
   const now = new Date()
-  const minutes = daySessions.reduce((sum, s) => {
-    const end = s.logoutAt || (dayKey(now) === date ? s.lastSeenAt || now : s.lastSeenAt || s.loginAt)
-    return sum + duration(s.loginAt, end)
-  }, 0)
+  const nowMs = now.getTime()
+  const minutes = workedMinutes(
+    daySessions.map((s) => [s.loginAt, sessionState(s, nowMs).endedAt || now])
+  )
 
   const approvedLeave = leave.find((l) => l.status === 'approved' && l.fromDate <= date && l.toDate >= date)
 
@@ -205,15 +247,19 @@ const getDayData = (sessions, date, leave) => {
     minutes,
     workingHours: formatMinutes(minutes),
     status: getStatus(firstLogin, approvedLeave),
-    sessions: daySessions.map((s) => ({
-      loginAt: s.loginAt,
-      logoutAt: s.logoutAt,
-      loginTime: timeLabel(s.loginAt),
-      logoutTime: timeLabel(s.logoutAt),
-      minutes: duration(s.loginAt, s.logoutAt || s.lastSeenAt || new Date()),
-      workingHours: formatMinutes(duration(s.loginAt, s.logoutAt || s.lastSeenAt || new Date())),
-      active: !s.logoutAt,
-    })),
+    sessions: daySessions.map((s) => {
+      const { active, endedAt } = sessionState(s, nowMs)
+      const mins = duration(s.loginAt, endedAt || now)
+      return {
+        loginAt: s.loginAt,
+        logoutAt: s.logoutAt,
+        loginTime: timeLabel(s.loginAt),
+        logoutTime: timeLabel(s.logoutAt),
+        minutes: mins,
+        workingHours: formatMinutes(mins),
+        active,
+      }
+    }),
   }
 }
 
@@ -385,18 +431,16 @@ router.post('/leaves', protect, async (req, res) => {
     }
 
     if (balance.isProbation) {
-      if (leaveType !== 'paid_sick') {
-        return res.status(400).json({ message: 'Privileged Leave is not available during probation' })
-      }
-
+      // Probation rules (both types): one full working day per application,
+      // only one leave in a calendar month, and 3 leaves per type in the
+      // 6-month probation period (3 Paid Sick + 3 Privileged/normal).
       if (days !== 1 || dayType !== 'full') {
-        return res.status(400).json({ message: 'Probation Paid Sick Leave can only be applied for one full working day' })
+        return res.status(400).json({ message: 'Probation leave can only be applied for one full working day at a time' })
       }
 
       const month = fromDate.slice(0, 7)
       const existing = await Leave.find({
         employee: user._id,
-        leaveType: 'paid_sick',
         status: { $in: ['approved', 'pending'] },
         fromDate: { $gte: `${month}-01`, $lte: `${month}-31` },
       }).lean()
@@ -404,21 +448,22 @@ router.post('/leaves', protect, async (req, res) => {
       const alreadyInMonth = existing.some((l) => l.fromDate.slice(0, 7) === month)
 
       if (alreadyInMonth) {
-        return res.status(400).json({ message: 'You can apply for only one Paid Sick Leave per month during probation' })
+        return res.status(400).json({ message: 'You can apply for only one leave per month during probation' })
       }
 
       const probationLeaves = await Leave.find({
         employee: user._id,
-        leaveType: 'paid_sick',
+        leaveType,
         status: { $in: ['approved', 'pending'] },
         fromDate: { $gte: balance.joiningDate },
         toDate: { $lte: balance.probationEndDate },
       }).lean()
 
       const probationUsed = probationLeaves.reduce((sum, l) => sum + leaveUnits(l), 0)
+      const entitlement = leaveType === 'paid_sick' ? balance.paidSickEntitlement : balance.privilegedEntitlement
 
-      if (probationUsed + days > 3) {
-        return res.status(400).json({ message: 'Your 3 probation Paid Sick Leaves have been used or reserved' })
+      if (probationUsed + days > entitlement) {
+        return res.status(400).json({ message: `Your ${entitlement} probation ${leaveType === 'paid_sick' ? 'Paid Sick' : 'Privileged'} Leaves have been used or reserved` })
       }
 
       if (fromDate < balance.joiningDate || fromDate > balance.probationEndDate) {
@@ -429,21 +474,13 @@ router.post('/leaves', protect, async (req, res) => {
         return res.status(400).json({ message: 'Leave dates must be within your current leave policy year' })
       }
 
+      // Remaining already deducts approved + pending leaves (getLeaveBalance),
+      // so pending days must not be subtracted a second time here.
       const remaining = leaveType === 'paid_sick'
         ? balance.paidSickRemaining
         : balance.privilegedRemaining
 
-      const pending = await Leave.find({
-        employee: user._id,
-        leaveType,
-        status: 'pending',
-        fromDate: { $gte: balance.policyStart },
-        toDate: { $lte: balance.policyEnd },
-      }).lean()
-
-      const pendingDays = pending.reduce((sum, l) => sum + leaveUnits(l), 0)
-
-      if (days + pendingDays > remaining) {
+      if (days > remaining) {
         return res.status(400).json({ message: `Insufficient ${leaveType === 'paid_sick' ? 'Paid Sick' : 'Privileged'} Leave balance` })
       }
     }

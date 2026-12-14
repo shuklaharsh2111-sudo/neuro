@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import axios from 'axios'
-import { CalendarDays, Clock3, LogIn, LogOut, Plus, RefreshCw } from 'lucide-react'
+import { CalendarDays, Clock3, LogIn, LogOut, Plus, RefreshCw, X } from 'lucide-react'
 import '../styles/myAttendance.css'
 
 const api = { withCredentials: true }
@@ -121,10 +121,7 @@ export default function MyAttendance() {
           <p>Track your daily presence, working hours and leave requests.</p>
         </div>
         <div className="my-att-header-actions">
-          <button className="my-att-btn my-att-btn--primary" onClick={() => setShowLeave((v) => !v)}>
-            <Plus size={16} /> Apply Leave
-          </button>
-          <button className="my-att-btn my-att-btn--icon" onClick={() => setReload((v) => v + 1)} title="Refresh">
+          <button type="button" className="my-att-btn my-att-btn--icon" onClick={() => setReload((v) => v + 1)} title="Refresh">
             <RefreshCw size={16} />
           </button>
         </div>
@@ -170,7 +167,7 @@ export default function MyAttendance() {
 
           {balance.isProbation && (
             <p className="my-att-bank-note">
-              During probation, you can apply for one Paid Sick Leave per month, up to 3 leaves total.
+              During probation (6 months), you get 3 Paid Sick Leaves and 3 Privileged Leaves — one leave per month, one full working day at a time.
             </p>
           )}
 
@@ -183,12 +180,12 @@ export default function MyAttendance() {
       )}
 
       {showLeave && (
-        <form className="my-att-leave-form" onSubmit={submitLeave}>
+        <form id="my-att-leave-form" className="my-att-leave-form" onSubmit={submitLeave}>
           <h3>Apply for Leave</h3>
           <label>Leave Type
             <select value={form.leaveType} onChange={(e) => setField('leaveType', e.target.value)}>
               <option value="paid_sick">Paid Sick Leave</option>
-              {!balance?.isProbation && balance?.isFullTime && <option value="privileged">Privileged Leave</option>}
+              {(balance?.isProbation || balance?.isFullTime) && <option value="privileged">Privileged Leave</option>}
             </select>
           </label>
           <label>Day Type
@@ -244,6 +241,16 @@ export default function MyAttendance() {
           </div>
         )}
       </section>
+
+      <button
+        type="button"
+        className="my-att-btn my-att-btn--primary my-att-floating-leave"
+        onClick={() => setShowLeave((v) => !v)}
+        aria-expanded={showLeave}
+        aria-controls="my-att-leave-form"
+      >
+        {showLeave ? <X size={16} /> : <Plus size={16} />} {showLeave ? 'Close' : 'Apply Leave'}
+      </button>
     </div>
   )
 }

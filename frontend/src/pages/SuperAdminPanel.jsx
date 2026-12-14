@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import axios from 'axios'
-import { Ban, ClipboardCheck, Eye, EyeOff, KeyRound, Search, ShieldCheck, Trash2, UserPlus, Users, X } from 'lucide-react'
+import { Ban, Eye, EyeOff, KeyRound, Search, ShieldCheck, Trash2, UserPlus, Users, X } from 'lucide-react'
 import PanelSidebar from '../components/PanelSidebar'
 import TopNavbar from '../components/TopNavbar'
 import StatCard from '../components/StatCard'
 import ConfirmLogoutModal from '../components/ConfirmLogoutModal'
-import EmployeeActionRequests from '../components/superadmin/EmployeeActionRequests'
 import SuperAdminWorkforce from './SuperAdminWorkforce'
 import { homeFor } from '../utils/roles'
 import '../styles/admin.css'
@@ -15,10 +14,11 @@ import '../styles/adminusers.css'
 import '../styles/dark.generated.css'
 import '../styles/theme.css'
 
+// Employee action requests live in the Workforce section (see SuperAdminWorkforce),
+// so there is no separate requests page in the sidebar any more.
 const NAV = [
   { to: '/superadmin', label: 'Admins', icon: ShieldCheck, end: true },
-  { to: '/superadmin/workforce', label: 'Workforce', icon: Users },
-  { to: '/superadmin/requests', label: 'Employee Requests', icon: ClipboardCheck }
+  { to: '/superadmin/workforce', label: 'Workforce', icon: Users }
 ]
 
 const api = (path) => `/api/superadmin${path}`
@@ -52,6 +52,7 @@ function PasswordInput({ value, onChange, show, onToggle, autoFocus }) {
 export default function SuperAdminPanel() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
+  // Old /superadmin/requests links/bookmarks: the section now lives in Workforce.
   const onRequests = pathname.startsWith('/superadmin/requests')
   const onWorkforce = pathname.startsWith('/superadmin/workforce')
   const [me, setMe] = useState(null)
@@ -162,6 +163,8 @@ export default function SuperAdminPanel() {
 
   if (!me) return <div className="admin-loading">{error || 'Loading super admin panel…'}</div>
 
+  if (onRequests) return <Navigate to="/superadmin/workforce" replace />
+
   const cards = overview
     ? [
         { label: 'Admins', value: overview.admins, hint: 'With full access', icon: ShieldCheck },
@@ -197,16 +200,6 @@ export default function SuperAdminPanel() {
           <main className="content admin-content">
             {onWorkforce ? (
               <SuperAdminWorkforce me={me} onChanged={load} />
-            ) : onRequests ? (
-              <div className="admin-window au-page">
-                <header className="admin-header">
-                  <div>
-                    <h1>Employee Requests</h1>
-                    <p className="content__date">HR requests to deactivate or delete an employee. Nothing changes until you approve it.</p>
-                  </div>
-                </header>
-                <EmployeeActionRequests onReviewed={load} />
-              </div>
             ) : (
             <div className="admin-window au-page">
               <header className="admin-header">
