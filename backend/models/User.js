@@ -146,6 +146,8 @@ const userSchema = new mongoose.Schema(
       enum: ['active', 'deactivated', 'deleted'],
       default: 'active',
     },
+    // Why the account was deactivated or deleted (from the approved request). Cleared on reactivation.
+    statusReason: { type: String, default: '' },
     deletedAt: { type: Date, default: null },
     deletedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
   },

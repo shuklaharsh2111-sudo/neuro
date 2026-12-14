@@ -50,7 +50,9 @@ export default function useHrUsers(enabled = true) {
     await load()
   }, [load])
 
-  const requestAccountAction = useCallback(async (user, action) => {
+  // Files a request (with the reason) for the Super Admin to approve. Resolves to '' on success,
+  // or an error message for the dialog to show.
+  const requestAccountAction = useCallback(async (user, action, reason) => {
     clearNotes()
 
     try {
@@ -58,16 +60,15 @@ export default function useHrUsers(enabled = true) {
 
       const { data } = await axios.post(
         `/api/hr/users/${id}/action-request`,
-        { action },
+        { action, reason },
         api
       )
 
       setNotice(data.message || 'Request sent to Super Admin for approval.')
       await load()
-      return true
+      return ''
     } catch (err) {
-      setError(errMsg(err, 'Could not send action request'))
-      return false
+      return errMsg(err, 'Could not send action request')
     }
   }, [clearNotes, load])
 

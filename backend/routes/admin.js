@@ -8,6 +8,7 @@ import companyRoutes from './adminCompanies.js'
 import presenceRoutes from './adminPresence.js'
 import { protect, adminOnly } from '../middleware/auth.js'
 import { isSuperAdminEmail } from '../utils/superAdmin.js'
+import { submitActionRequest, withPendingActions } from '../utils/actionRequests.js'
 import upload from '../middleware/upload.js'
 import uploadToCloudinary from '../utils/uploadToCloudinary.js'
 import UserEditHistory from '../models/UserEditHistory.js'
@@ -70,7 +71,7 @@ router.get('/users', async (req, res, next) => {
 
     const users = await populatedUsers(filter)
 
-    res.json(users.map(serialize))
+    res.json(await withPendingActions(users.map(serialize)))
   } catch (error) {
     next(error)
   }
@@ -260,18 +261,12 @@ router.patch('/users/:id', async (req, res, next) => {
     }
 
 
-    if (isActive !== undefined) {
-      if (isSelf && !isActive) {
-        return res.status(400).json({
-          message: 'You cannot deactivate your own account',
-        })
-      }
-
-      user.isActive = Boolean(isActive)
-
-      if (user.accountStatus !== 'deleted') {
-        user.accountStatus = user.isActive ? 'active' : 'deactivated'
-      }
+    // Activating or deactivating an account is never done directly: it needs a request that the
+    // super admin approves (POST /users/:id/action-request).
+    if (isActive !== undefined && Boolean(isActive) !== (user.isActive !== false)) {
+      return res.status(403).json({
+        message: 'Activating or deactivating an account needs Super Admin approval. Send an action request instead.',
+      })
     }
 
     if (manager !== undefined) {
@@ -424,30 +419,18 @@ router.post('/upload', upload.single('file'), async (req, res, next) => {
   }
 })
 
-// Delete user and everything tied to them.
-
-router.delete('/users/:id', async (req, res, next) => {
+// Ask the super admin to deactivate, reactivate or delete an account. Nothing changes until it is
+// approved, and a reason is required.
+router.post('/users/:id/action-request', async (req, res, next) => {
   try {
-    const { id } = req.params
-    if (!validId(id)) {
-      return res.status(400).json({ message: 'Invalid user id' })
-    }
-    if (String(id) === String(req.user._id)) {
-      return res.status(400).json({
-        message: 'You cannot delete your own account',
-      })
-    }
-    const user = await User.findById(id)
-    if (!user) {
-      return res.status(404).json({ message: 'User not found' })
-    }
-    user.isActive = false
-    user.accountStatus = 'deleted'
-    user.deletedAt = new Date()
-    user.deletedBy = req.user._id
-    await user.save()
-    await Session.deleteMany({ user: id })
-    res.json({ message: 'User soft-deleted. Employee record has been retained.' })
+    const { action, reason } = req.body || {}
+    const request = await submitActionRequest({
+      targetId: req.params.id,
+      action,
+      reason,
+      requester: req.user,
+    })
+    res.status(201).json({ message: 'Request sent to Super Admin for approval', request })
   } catch (error) {
     next(error)
   }
