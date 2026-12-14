@@ -2,8 +2,7 @@ import {
   Building2,
   CalendarCheck,
   Megaphone,
-  Users,
-  Wifi
+  Users
 } from 'lucide-react'
 import PanelSidebar from './PanelSidebar'
 
@@ -11,7 +10,6 @@ import PanelSidebar from './PanelSidebar'
 const NAV = [
   { to: '/admin', label: 'Workforce', icon: Users, end: true },
   { to: '/admin/attendance', label: 'Attendance', icon: CalendarCheck },
-  { to: '/admin/online', label: 'Workforce Present today', icon: Wifi },
   { to: '/admin/companies', label: 'Brands', icon: Building2 },
   { to: '/admin/announcements', label: 'Announcements', icon: Megaphone }
 ]
