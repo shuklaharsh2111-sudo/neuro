@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 /* My Attendance (employee/user section).
    Styles mirror the Admin/HR attendance page (AttendancePage.jsx):
    admin.css ".att-page" skin + ".att-summary" badges, and the Workforce
@@ -593,3 +594,72 @@ html[data-theme='dark'] .my-att-leave-form label {
     margin-left: 0;
   }
 }
+=======
+.my-att-page{padding:28px;color:var(--text,#20243a);width:100%;min-width:0}
+.my-att-header,.my-att-topbar,.my-att-section-head{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.my-att-header{margin-bottom:24px}
+.my-att-header h1{font-size:28px;margin:6px 0;font-weight:750}
+.my-att-header p,.my-att-section-head p{margin:5px 0;color:var(--muted,#7b8196);font-size:13px}
+.my-att-eyebrow{font-size:10px;font-weight:800;letter-spacing:1.5px;color:#5865c5}
+.my-att-header-actions{display:flex;align-items:center;gap:10px}
+.my-att-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid #dfe2ee;background:#fff;color:#343950;padding:10px 15px;border-radius:10px;font-size:13px;font-weight:650;cursor:pointer;transition:.2s}
+.my-att-btn:hover{transform:translateY(-1px);box-shadow:0 5px 15px #252b4812}
+.my-att-btn--primary{background:#3949ab;color:#fff;border-color:#3949ab}
+.my-att-btn--icon{width:40px;height:40px;padding:0}
+.my-att-topbar{margin-bottom:20px}
+.my-att-tabs{display:flex;gap:6px;padding:5px;background:#eef0fa;border-radius:12px}
+.my-att-tabs button{border:0;background:transparent;color:#737992;padding:10px 20px;border-radius:9px;font-size:13px;font-weight:650;cursor:pointer}
+.my-att-tabs button.active{background:#fff;color:#3949ab;box-shadow:0 2px 8px #20243a12}
+.my-att-topbar input,.my-att-leave-form input,.my-att-leave-form select,.my-att-leave-form textarea{border:1px solid #dfe2ee;background:#fff;border-radius:9px;padding:10px 12px;color:#252941;font:inherit;min-width:0}
+.my-att-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:20px}
+.my-att-summary-card{display:flex;align-items:center;gap:13px;padding:18px;background:#fff;border:1px solid #e7e9f2;border-radius:14px;box-shadow:0 4px 15px #20243a05}
+.my-att-summary-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:#eef0ff;color:#3949ab}
+.my-att-summary-card small{display:block;color:#7b8196;font-size:11px;margin-bottom:6px}
+.my-att-summary-card strong{display:block;font-size:15px;font-weight:750}
+.my-att-card,.my-att-leaves{background:#fff;border:1px solid #e7e9f2;border-radius:15px;padding:20px;margin-bottom:20px;box-shadow:0 4px 15px #20243a05}
+.my-att-section-head{margin-bottom:18px}
+.my-att-section-head h2{font-size:17px;margin:0;font-weight:750}
+.my-att-status{display:inline-flex;align-items:center;border-radius:20px;padding:5px 10px;font-size:11px;font-weight:700;white-space:nowrap}
+.my-att-status.present{background:#e7f8ee;color:#16834c}
+.my-att-status.late{background:#fff3db;color:#a66a0a}
+.my-att-status.half{background:#f0eaff;color:#7450b5}
+.my-att-status.leave{background:#e9edff;color:#3949ab}
+.my-att-status.absent{background:#ffe9e9;color:#bd3f49}
+.my-att-table-wrap{width:100%;overflow-x:auto}
+.my-att-table{width:100%;border-collapse:collapse;min-width:650px}
+.my-att-table th{text-align:left;background:#f7f8fc;color:#7a8095;font-size:11px;text-transform:uppercase;letter-spacing:.4px;padding:13px 14px;font-weight:750}
+.my-att-table td{padding:15px 14px;border-bottom:1px solid #edf0f6;font-size:13px;color:#3b4058}
+.my-att-table tbody tr:last-child td{border-bottom:0}
+.my-att-table tbody tr:hover{background:#fafbff}
+.my-att-empty{padding:25px;text-align:center;color:#8b90a3;font-size:13px}
+.my-att-alert{padding:12px 15px;border-radius:10px;margin:0 0 16px;font-size:13px}
+.my-att-alert--error{background:#fff0f0;color:#b53a45}
+.my-att-alert--success{background:#eaf8ef;color:#187b49}
+.my-att-leave-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;background:#fff;border:1px solid #e7e9f2;border-radius:15px;padding:20px;margin-bottom:20px}
+.my-att-leave-form h3{grid-column:1/-1;margin:0;font-size:17px}
+.my-att-leave-form label{display:flex;flex-direction:column;gap:8px;font-size:12px;font-weight:650;color:#555b72}
+.my-att-leave-reason{grid-column:1/-1}
+.my-att-leave-form textarea{min-height:75px;resize:vertical}
+.my-att-form-actions{grid-column:1/-1;display:flex;justify-content:flex-end;gap:10px}
+.my-att-leave-list{display:flex;flex-direction:column}
+.my-att-leave-row{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:15px 0;border-bottom:1px solid #edf0f6}
+.my-att-leave-row:last-child{border-bottom:0}
+.my-att-leave-row strong,.my-att-leave-row span,.my-att-leave-row small{display:block}
+.my-att-leave-row strong{font-size:13px;margin-bottom:5px}
+.my-att-leave-row span{font-size:12px;color:#777d92}
+.my-att-leave-row small{font-size:11px;color:#999fb0;margin-top:5px}
+@media(max-width:900px){.my-att-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.my-att-page{padding:20px}}
+@media(max-width:600px){.my-att-header{align-items:flex-start;flex-direction:column}.my-att-header h1{font-size:23px}.my-att-header-actions{width:100%}.my-att-topbar{align-items:flex-start;flex-direction:column}.my-att-summary{grid-template-columns:1fr}.my-att-leave-form{grid-template-columns:1fr}.my-att-leave-form h3,.my-att-leave-reason,.my-att-form-actions{grid-column:auto}.my-att-card,.my-att-leaves{padding:14px}}
+.my-att-leave-bank{background:#fff;border:1px solid #e7e9f2;border-radius:15px;padding:20px;margin-bottom:20px;box-shadow:0 4px 15px #20243a05}
+.my-att-leave-policy{background:#eef0ff;color:#3949ab;border-radius:20px;padding:6px 12px;font-size:11px;font-weight:750;white-space:nowrap}
+.my-att-bank-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.my-att-bank-card{display:flex;flex-direction:column;gap:8px;padding:20px;border-radius:13px}
+.my-att-bank-card.sick{background:#eef1ff;color:#3949ab}
+.my-att-bank-card.privileged{background:#f2edff;color:#7054b8}
+.my-att-bank-card span{font-size:12px;font-weight:700}
+.my-att-bank-card strong{font-size:30px;font-weight:800}
+.my-att-bank-card small{font-size:11px;opacity:.75}
+.my-att-bank-note,.my-att-bank-period{font-size:12px;color:#7b8196;margin:15px 0 0}
+.my-att-leave-form select{width:100%}
+@media(max-width:600px){.my-att-bank-grid{grid-template-columns:1fr}.my-att-leave-bank{padding:14px}}
+>>>>>>> f712f02d936d474e6e37eaabd03a7fad55bd7015

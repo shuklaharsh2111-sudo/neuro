@@ -2,9 +2,139 @@ import express from 'express'
 import Session from '../models/Session.js'
 import Leave from '../models/Leave.js'
 import { protect } from '../middleware/auth.js'
+import User from '../models/User.js'
 
 const router = express.Router()
 const TZ = process.env.ATTENDANCE_TZ || 'Asia/Kolkata'
+
+const leaveDayCount = (from, to) => {
+  let count = 0
+  const start = new Date(`${from}T12:00:00Z`)
+  const end = new Date(`${to}T12:00:00Z`)
+
+  for (let d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
+    if (d.getUTCDay() !== 0) count++
+  }
+
+  return count
+}
+
+const addDays = (date, days) => {
+  const d = new Date(`${date}T12:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + days)
+  return d.toISOString().slice(0, 10)
+}
+
+const addMonths = (date, months) => {
+  const d = new Date(`${date}T12:00:00Z`)
+  const day = d.getUTCDate()
+  d.setUTCDate(1)
+  d.setUTCMonth(d.getUTCMonth() + months)
+  const lastDay = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()
+  d.setUTCDate(Math.min(day, lastDay))
+  return d.toISOString().slice(0, 10)
+}
+
+const getLeavePolicy = (user) => {
+  const joiningDate = user.employment?.joiningDate
+    ? dayKey(user.employment.joiningDate)
+    : null
+
+  const probationEndDate = user.employment?.probationEndDate
+    ? dayKey(user.employment.probationEndDate)
+    : joiningDate
+      ? addMonths(joiningDate, user.employment?.probationPeriod || 6)
+      : null
+
+  const confirmationDate = probationEndDate ? addDays(probationEndDate, 1) : null
+  const isProbation = user.employment?.status === 'Probation'
+  const isFullTime = user.employment?.type === 'Full-time' && user.employment?.status === 'Confirmed'
+
+  if (isProbation) {
+    return {
+      policy: 'probation',
+      joiningDate,
+      probationEndDate,
+      policyStart: joiningDate,
+      policyEnd: probationEndDate,
+      paidSickEntitlement: 3,
+      privilegedEntitlement: 0,
+      isProbation: true,
+      isFullTime: false,
+    }
+  }
+
+  if (isFullTime && confirmationDate) {
+    const today = dayKey(new Date())
+    let yearStart = confirmationDate
+
+    while (addMonths(yearStart, 12) <= today) {
+      yearStart = addMonths(yearStart, 12)
+    }
+
+    return {
+      policy: 'full_time',
+      joiningDate,
+      probationEndDate,
+      policyStart: yearStart,
+      policyEnd: addDays(addMonths(yearStart, 12), -1),
+      paidSickEntitlement: 6,
+      privilegedEntitlement: 6,
+      isProbation: false,
+      isFullTime: true,
+    }
+  }
+
+  return {
+    policy: 'not_eligible',
+    joiningDate,
+    probationEndDate,
+    policyStart: null,
+    policyEnd: null,
+    paidSickEntitlement: 0,
+    privilegedEntitlement: 0,
+    isProbation: false,
+    isFullTime: false,
+  }
+}
+
+const getLeaveBalance = async (user) => {
+  const policy = getLeavePolicy(user)
+  const allLeaves = await Leave.find({ employee: user._id }).lean()
+
+  const countLeave = (leaveType, start, end, statuses = ['approved', 'pending']) => {
+    return allLeaves
+      .filter((l) =>
+        (l.leaveType || 'paid_sick') === leaveType &&
+        statuses.includes(l.status) &&
+        l.fromDate >= start &&
+        l.toDate <= end
+      )
+      .reduce((sum, l) => sum + leaveUnits(l), 0)
+  }
+
+  const sickUsed = policy.policyStart
+    ? countLeave('paid_sick', policy.policyStart, policy.policyEnd)
+    : 0
+
+  const privilegedUsed = policy.policyStart
+    ? countLeave('privileged', policy.policyStart, policy.policyEnd)
+    : 0
+
+  const probationSickUsed = policy.joiningDate && policy.probationEndDate
+    ? countLeave('paid_sick', policy.joiningDate, policy.probationEndDate)
+    : 0
+
+  return {
+    ...policy,
+    paidSickUsed: sickUsed,
+    privilegedUsed,
+    paidSickRemaining: Math.max(0, policy.paidSickEntitlement - sickUsed),
+    privilegedRemaining: Math.max(0, policy.privilegedEntitlement - privilegedUsed),
+    probationSickUsed,
+    probationSickRemaining: Math.max(0, 3 - probationSickUsed),
+  }
+}
 
 const pad = (n) => String(n).padStart(2, '0')
 
@@ -23,11 +153,11 @@ const dateAt = (key) => new Date(`${key}T00:00:00+05:30`)
 
 const timeLabel = (date) => date
   ? new Date(date).toLocaleTimeString('en-IN', {
-      timeZone: TZ,
-      hour: '2-digit',
-      minute: '2-digit',
-      hour12: true,
-    })
+    timeZone: TZ,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  })
   : '—'
 
 const duration = (start, end) => Math.max(0, Math.floor((new Date(end) - new Date(start)) / 60000))
@@ -232,6 +362,19 @@ router.get('/monthly', protect, async (req, res) => {
   }
 })
 
+router.get('/leave-balance', protect, async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id).lean()
+
+    if (!user) return res.status(404).json({ message: 'Employee not found' })
+
+    const balance = await getLeaveBalance(user)
+    res.json({ balance })
+  } catch (err) {
+    console.error('Leave balance error:', err)
+    res.status(500).json({ message: 'Unable to load leave balance' })
+  }
+})
 
 router.get('/leaves', protect, async (req, res) => {
   try {
@@ -244,17 +387,121 @@ router.get('/leaves', protect, async (req, res) => {
 
 router.post('/leaves', protect, async (req, res) => {
   try {
-    const { dayType, fromDate, toDate, reason } = req.body
+    const { leaveType, dayType, fromDate, toDate, reason } = req.body
 
-    if (!['full', 'half'].includes(dayType)) return res.status(400).json({ message: 'Invalid leave type' })
+    if (!['paid_sick', 'privileged'].includes(leaveType)) {
+      return res.status(400).json({ message: 'Invalid leave type' })
+    }
+
+    if (!['full', 'half'].includes(dayType)) {
+      return res.status(400).json({ message: 'Invalid day type' })
+    }
+
     if (!/^\d{4}-\d{2}-\d{2}$/.test(fromDate || '') || !/^\d{4}-\d{2}-\d{2}$/.test(toDate || '')) {
       return res.status(400).json({ message: 'Valid leave dates are required' })
     }
-    if (toDate < fromDate) return res.status(400).json({ message: 'End date must be after start date' })
-    if (dayType === 'half' && fromDate !== toDate) return res.status(400).json({ message: 'Half day leave must be for one day' })
+
+    if (toDate < fromDate) {
+      return res.status(400).json({ message: 'End date must be after start date' })
+    }
+
+    if (dayType === 'half' && fromDate !== toDate) {
+      return res.status(400).json({ message: 'Half day leave must be for one day' })
+    }
+
+    const user = await User.findById(req.user._id).lean()
+
+    if (!user) return res.status(404).json({ message: 'Employee not found' })
+
+    const balance = await getLeaveBalance(user)
+    const days = leaveDayCount(fromDate, toDate) * (dayType === 'half' ? 0.5 : 1)
+
+    if (days < 1) {
+      return res.status(400).json({ message: 'Select at least one working day' })
+    }
+
+    if (balance.policy === 'not_eligible') {
+      return res.status(400).json({ message: 'Your employment leave policy is not active' })
+    }
+
+    if (balance.isProbation) {
+      if (leaveType !== 'paid_sick') {
+        return res.status(400).json({ message: 'Privileged Leave is not available during probation' })
+      }
+
+      if (days !== 1 || dayType !== 'full') {
+        return res.status(400).json({ message: 'Probation Paid Sick Leave can only be applied for one full working day' })
+      }
+
+      const month = fromDate.slice(0, 7)
+      const existing = await Leave.find({
+        employee: user._id,
+        leaveType: 'paid_sick',
+        status: { $in: ['approved', 'pending'] },
+        fromDate: { $gte: `${month}-01`, $lte: `${month}-31` },
+      }).lean()
+
+      const alreadyInMonth = existing.some((l) => l.fromDate.slice(0, 7) === month)
+
+      if (alreadyInMonth) {
+        return res.status(400).json({ message: 'You can apply for only one Paid Sick Leave per month during probation' })
+      }
+
+      const probationLeaves = await Leave.find({
+        employee: user._id,
+        leaveType: 'paid_sick',
+        status: { $in: ['approved', 'pending'] },
+        fromDate: { $gte: balance.joiningDate },
+        toDate: { $lte: balance.probationEndDate },
+      }).lean()
+
+      const probationUsed = probationLeaves.reduce((sum, l) => sum + leaveUnits(l), 0)
+
+      if (probationUsed + days > 3) {
+        return res.status(400).json({ message: 'Your 3 probation Paid Sick Leaves have been used or reserved' })
+      }
+
+      if (fromDate < balance.joiningDate || fromDate > balance.probationEndDate) {
+        return res.status(400).json({ message: 'Probation leave must be within your probation period' })
+      }
+    } else {
+      if (fromDate < balance.policyStart || toDate > balance.policyEnd) {
+        return res.status(400).json({ message: 'Leave dates must be within your current leave policy year' })
+      }
+
+      const remaining = leaveType === 'paid_sick'
+        ? balance.paidSickRemaining
+        : balance.privilegedRemaining
+
+      const pending = await Leave.find({
+        employee: user._id,
+        leaveType,
+        status: 'pending',
+        fromDate: { $gte: balance.policyStart },
+        toDate: { $lte: balance.policyEnd },
+      }).lean()
+
+      const pendingDays = pending.reduce((sum, l) => sum + leaveUnits(l), 0)
+
+      if (days + pendingDays > remaining) {
+        return res.status(400).json({ message: `Insufficient ${leaveType === 'paid_sick' ? 'Paid Sick' : 'Privileged'} Leave balance` })
+      }
+    }
+
+    const overlap = await Leave.findOne({
+      employee: user._id,
+      status: { $in: ['approved', 'pending'] },
+      fromDate: { $lte: toDate },
+      toDate: { $gte: fromDate },
+    })
+
+    if (overlap) {
+      return res.status(400).json({ message: 'You already have a pending or approved leave on these dates' })
+    }
 
     const leave = await Leave.create({
-      employee: req.user._id,
+      employee: user._id,
+      leaveType,
       dayType,
       fromDate,
       toDate,
@@ -263,7 +510,8 @@ router.post('/leaves', protect, async (req, res) => {
     })
 
     res.status(201).json({ leave, message: 'Leave request submitted' })
-  } catch {
+  } catch (err) {
+    console.error('Leave apply error:', err)
     res.status(500).json({ message: 'Unable to submit leave request' })
   }
 })
