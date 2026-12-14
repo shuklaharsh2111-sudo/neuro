@@ -62,7 +62,7 @@ export default function useHrUsers(enabled = true) {
         api
       )
 
-      setNotice(data.message || 'Request sent to Admin for approval.')
+      setNotice(data.message || 'Request sent to Super Admin for approval.')
       await load()
       return true
     } catch (err) {

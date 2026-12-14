@@ -310,7 +310,7 @@ router.post('/users/:id/action-request', async (req, res, next) => {
       action,
     })
     res.status(201).json({
-      message: 'Action request sent to Admin for approval',
+      message: 'Action request sent to Super Admin for approval',
       request,
     })
   } catch (error) {

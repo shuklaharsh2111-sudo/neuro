@@ -24,7 +24,7 @@ function AccountActionModal({ user, action, onClose, onConfirm, loading }) {
           for <strong>{user.name}</strong> to Admin?
         </p>
         <span className="hr-action-note">
-          Admin approval is required before this action takes effect.
+          Super Admin approval is required before this action takes effect.
         </span>
         <div className="hr-action-footer">
           <button type="button" className="hr-action-cancel" onClick={onClose} disabled={loading}>

@@ -30,7 +30,7 @@ createRoot(document.getElementById('root')).render(
           <Route path="companies" element={<AdminCompanies />} />
           <Route path="announcements" element={<AdminAnnouncements />} />
         </Route>
-        <Route path="/superadmin" element={<SuperAdminPanel />} />
+        <Route path="/superadmin/*" element={<SuperAdminPanel />} />
         <Route path="/hr" element={<HrLayout />}>
           <Route index element={<HrDashboard />} />
           <Route path="employees" element={<HrEmployees />} />
