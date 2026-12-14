@@ -579,6 +579,26 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
     })
   }
 
+  const handleAssetImageUpload = async (index, file) => {
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      setError('Please select an image file.')
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Asset image must be under 5MB.')
+      return
+    }
+    const uploaded = await uploadFile(file, 'neuro/employees/assets')
+    if (!uploaded) return
+    updateAsset(index, 'assetImage', {
+      name: file.name,
+      url: uploaded.secure_url || uploaded.url || '',
+      publicId: uploaded.public_id || uploaded.publicId || '',
+      resourceType: uploaded.resource_type || uploaded.resourceType || '',
+    })
+  }
+
   const addAsset = () => {
     setForm(prev => ({
       ...prev,
@@ -595,12 +615,21 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
           returnDate: '',
           condition: 'Good',
           conditionImage: '',
+          assetImage: {
+            name: '',
+            url: '',
+            publicId: '',
+            resourceType: '',
+          },
+          simType: '',
+          telecomProvider: '',
+          simContactNumber: '',
           ownershipType: 'Company Owned',
           ctcAmount: '',
           basicRent: '',
           gstAmount: '',
           totalRent: '',
-        }
+        },
       ],
     }))
   }
@@ -914,7 +943,6 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                 <div className="hr-asset-card" key={index}>
                   <div className="hr-asset-card-header">
                     <strong>Asset #{index + 1}</strong>
-                    {trailFor(`assets.Asset ${index + 1}`) && <small className="hr-field-trail">{trailFor(`assets.Asset ${index + 1}`)}</small>}
                     {!(isEdit && index < originalAssetCount) && (
                       <button type="button" onClick={() => removeAsset(index)}><Trash2 size={16} /></button>
                     )}
@@ -926,57 +954,32 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                     <Input label="Model" value={asset.model} onChange={value => updateAsset(index, 'model', value)} {...lkAsset(index, 'model')} />
                     <Input label="Serial Number" value={asset.serialNumber} onChange={value => updateAsset(index, 'serialNumber', value)} {...lkAsset(index, 'serialNumber')} />
                     <Input label="Asset ID" value={asset.assetId} onChange={value => updateAsset(index, 'assetId', value)} {...lkAsset(index, 'assetId')} />
-                    <Input label="Issue Date" type="date" value={asset.issueDate} onChange={value => updateAsset(index, 'issueDate', value)} />
-                    <Input label="Return Date" type="date" value={asset.returnDate} onChange={value => updateAsset(index, 'returnDate', value)} />
+                    <Input label="Issue Date" type="date" value={asset.issueDate} onChange={value => updateAsset(index, 'issueDate', value)} {...lkAsset(index, 'issueDate')} />
+                    <Input label="Return Date" type="date" value={asset.returnDate} onChange={value => updateAsset(index, 'returnDate', value)} {...lkAsset(index, 'returnDate')} />
                     <Select label="Condition" value={asset.condition} options={['New', 'Good', 'Fair', 'Damaged']} onChange={value => updateAsset(index, 'condition', value)} {...lkAsset(index, 'condition')} />
-                    <Select
-                      label="Ownership Type"
-                      value={asset.ownershipType || 'Company Owned'}
-                      options={['Company Owned', 'Rented']}
-                      onChange={value => updateAsset(index, 'ownershipType', value)}
-                      {...lkAsset(index, 'ownershipType')}
-                    />
-
-                    <Input
-                      label="CTC / Asset Cost (₹)"
-                      type="number"
-                      value={asset.ctcAmount}
-                      onChange={value => updateAsset(index, 'ctcAmount', value)}
-                      {...lkAsset(index, 'ctcAmount')}
-                      placeholder="Enter asset cost"
-                    />
-
+                    <Select label="Ownership Type" value={asset.ownershipType || 'Company Owned'} options={['Company Owned', 'Rented']} onChange={value => updateAsset(index, 'ownershipType', value)} {...lkAsset(index, 'ownershipType')} />
+                    <Input label="CTC / Asset Cost (₹)" type="number" value={asset.ctcAmount} onChange={value => updateAsset(index, 'ctcAmount', value)} {...lkAsset(index, 'ctcAmount')} placeholder="Enter asset cost" />
                     {asset.ownershipType === 'Rented' && (
                       <>
-                        <Input
-                          label="Basic Rent (₹)"
-                          type="number"
-                          value={asset.basicRent}
-                          onChange={value => updateAsset(index, 'basicRent', value)}
-                          {...lkAsset(index, 'basicRent')}
-                      {...lkAsset(index, 'basicRent')}
-                          placeholder="Rent excluding GST"
-                        />
-
-                        <Input
-                          label="GST Amount (₹)"
-                          type="number"
-                          value={asset.gstAmount}
-                          onChange={value => updateAsset(index, 'gstAmount', value)}
-                          {...lkAsset(index, 'gstAmount')}
-                      {...lkAsset(index, 'gstAmount')}
-                          placeholder="Enter GST amount"
-                        />
-
-                        <Input
-                          label="Total Rent Amount (₹)"
-                          type="number"
-                          value={
-                            (Number(asset.basicRent) || 0) +
-                            (Number(asset.gstAmount) || 0)
-                          }
-                          readOnly
-                        />
+                        <Input label="Basic Rent (₹)" type="number" value={asset.basicRent} onChange={value => updateAsset(index, 'basicRent', value)} {...lkAsset(index, 'basicRent')} placeholder="Rent excluding GST" />
+                        <Input label="GST Amount (₹)" type="number" value={asset.gstAmount} onChange={value => updateAsset(index, 'gstAmount', value)} {...lkAsset(index, 'gstAmount')} placeholder="Enter GST amount" />
+                        <Input label="Total Rent Amount (₹)" type="number" value={(Number(asset.basicRent) || 0) + (Number(asset.gstAmount) || 0)} readOnly />
+                      </>
+                    )}
+                    <Field label="Asset Image">
+                      <input type="file" accept="image/png,image/jpeg,image/webp" onChange={e => handleAssetImageUpload(index, e.target.files?.[0])} />
+                      {asset.assetImage?.url && (
+                        <div className="hr-upload-control">
+                          <img src={asset.assetImage.url} alt="Asset" className="hr-avatar-preview" />
+                          <small>{asset.assetImage.name}</small>
+                        </div>
+                      )}
+                    </Field>
+                    {asset.assetType === 'SIM Card' && (
+                      <>
+                        <Select label="SIM Type" value={asset.simType} options={['Prepaid', 'Postpaid']} onChange={value => updateAsset(index, 'simType', value)} />
+                        <Input label="Telecom Provider" value={asset.telecomProvider} onChange={value => updateAsset(index, 'telecomProvider', value)} placeholder="Jio, Airtel, Vi, BSNL" />
+                        <Input label="SIM Contact Number" type="tel" value={asset.simContactNumber} onChange={value => updateAsset(index, 'simContactNumber', value)} placeholder="Enter SIM mobile number" />
                       </>
                     )}
                   </div>
@@ -1001,7 +1004,6 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                 </span>
               </div>
             </Field>
-            {/*<Textarea label="Social Media / Brand Access" value={form.systemAccess.socialsAccess.join(', ')} onChange={value => updateSystemAccess('socialsAccess', value.split(',').map(item => item.trim()).filter(Boolean))} /> */}
           </Section>
 
           <Section title="09 · HR Notes & Recruitment" icon={ClipboardList}>
