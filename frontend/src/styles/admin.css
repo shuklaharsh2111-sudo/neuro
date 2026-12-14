@@ -930,3 +930,36 @@ html[data-theme='dark'] .att-page .att-form { background: #1b1d22; }
 html[data-theme='dark'] .att-page .att-add { background: #202227; }
 html[data-theme='dark'] .att-page .att-act--ok { color: #86efac; background: #14301f; }
 html[data-theme='dark'] .att-page .att-act--no { color: #fca5a5; background: #3a1a1a; }
+
+/* ---------- Attendance: monthly charts ---------- */
+.att-page .att-charts { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; margin: 0 0 16px; }
+.att-page .att-chart {
+  min-width: 0; padding: 16px 18px; background: #fff;
+  border: 1px solid var(--border); border-radius: 14px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+.att-page .att-chart header { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; }
+.att-page .att-chart header strong { font-size: 14px; font-weight: 600; color: var(--text-h); }
+.att-page .att-chart header span { font-size: 12px; color: #9ca3af; }
+.att-page .att-chart__empty { margin: 24px 0; text-align: center; }
+.att-page .att-bars { display: flex; align-items: stretch; gap: 3px; height: 170px; }
+.att-page .att-bars__col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+.att-page .att-bars__stack {
+  width: 100%; max-width: 26px; min-height: 3px; display: flex; flex-direction: column;
+  overflow: hidden; border-radius: 4px 4px 0 0;
+}
+.att-page .att-bars__stack i { display: block; min-height: 2px; }
+.att-page .att-bars__col small { font-size: 10px; line-height: 1; color: #9ca3af; font-variant-numeric: tabular-nums; }
+.att-page .att-bars__col:hover .att-bars__stack { opacity: 0.8; }
+.att-page .att-donut { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; justify-content: center; }
+.att-page .att-donut svg { width: 140px; height: 140px; flex-shrink: 0; }
+.att-page .att-donut__track { fill: none; stroke: var(--chart-track, #eef1f5); stroke-width: 16; }
+.att-page .att-donut__big { font-size: 22px; font-weight: 700; fill: var(--text-h); }
+.att-page .att-donut__small { font-size: 11px; fill: #9ca3af; }
+.att-page .att-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 13px; }
+.att-page .att-legend li { display: grid; grid-template-columns: 10px auto auto auto; align-items: center; gap: 8px; color: var(--text); }
+.att-page .att-legend i { width: 10px; height: 10px; border-radius: 50%; }
+.att-page .att-legend b { color: var(--text-h); font-variant-numeric: tabular-nums; }
+.att-page .att-legend em { font-style: normal; font-size: 12px; color: #9ca3af; }
+html[data-theme='dark'] .att-page .att-chart { background: #1b1d22; }
+@media (max-width: 900px) { .att-page .att-charts { grid-template-columns: minmax(0, 1fr); } }
