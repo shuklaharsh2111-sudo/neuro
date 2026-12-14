@@ -19,6 +19,9 @@ const leaveDayCount = (from, to) => {
   return count
 }
 
+// Leave days charged for one request: working days in range, half day = 0.5.
+const leaveUnits = (l) => leaveDayCount(l.fromDate, l.toDate) * (l.dayType === 'half' ? 0.5 : 1)
+
 const addDays = (date, days) => {
   const d = new Date(`${date}T12:00:00Z`)
   d.setUTCDate(d.getUTCDate() + days)
@@ -50,6 +53,8 @@ const getLeavePolicy = (user) => {
   const isProbation = user.employment?.status === 'Probation'
   const isFullTime = user.employment?.type === 'Full-time' && user.employment?.status === 'Confirmed'
 
+  // Probation (default first phase, 6 months): 3 Paid Sick + 3 Privileged
+  // (normal) leaves, max one leave per month - see the POST /leaves rules.
   if (isProbation) {
     return {
       policy: 'probation',
@@ -58,7 +63,7 @@ const getLeavePolicy = (user) => {
       policyStart: joiningDate,
       policyEnd: probationEndDate,
       paidSickEntitlement: 3,
-      privilegedEntitlement: 0,
+      privilegedEntitlement: 3,
       isProbation: true,
       isFullTime: false,
     }
@@ -79,7 +84,8 @@ const getLeavePolicy = (user) => {
       policyStart: yearStart,
       policyEnd: addDays(addMonths(yearStart, 12), -1),
       paidSickEntitlement: 6,
-      privilegedEntitlement: 6,
+      // After probation (per policy year): 6 Paid Sick + 12 Privileged.
+      privilegedEntitlement: 12,
       isProbation: false,
       isFullTime: true,
     }
@@ -425,18 +431,16 @@ router.post('/leaves', protect, async (req, res) => {
     }
 
     if (balance.isProbation) {
-      if (leaveType !== 'paid_sick') {
-        return res.status(400).json({ message: 'Privileged Leave is not available during probation' })
-      }
-
+      // Probation rules (both types): one full working day per application,
+      // only one leave in a calendar month, and 3 leaves per type in the
+      // 6-month probation period (3 Paid Sick + 3 Privileged/normal).
       if (days !== 1 || dayType !== 'full') {
-        return res.status(400).json({ message: 'Probation Paid Sick Leave can only be applied for one full working day' })
+        return res.status(400).json({ message: 'Probation leave can only be applied for one full working day at a time' })
       }
 
       const month = fromDate.slice(0, 7)
       const existing = await Leave.find({
         employee: user._id,
-        leaveType: 'paid_sick',
         status: { $in: ['approved', 'pending'] },
         fromDate: { $gte: `${month}-01`, $lte: `${month}-31` },
       }).lean()
@@ -444,21 +448,22 @@ router.post('/leaves', protect, async (req, res) => {
       const alreadyInMonth = existing.some((l) => l.fromDate.slice(0, 7) === month)
 
       if (alreadyInMonth) {
-        return res.status(400).json({ message: 'You can apply for only one Paid Sick Leave per month during probation' })
+        return res.status(400).json({ message: 'You can apply for only one leave per month during probation' })
       }
 
       const probationLeaves = await Leave.find({
         employee: user._id,
-        leaveType: 'paid_sick',
+        leaveType,
         status: { $in: ['approved', 'pending'] },
         fromDate: { $gte: balance.joiningDate },
         toDate: { $lte: balance.probationEndDate },
       }).lean()
 
       const probationUsed = probationLeaves.reduce((sum, l) => sum + leaveUnits(l), 0)
+      const entitlement = leaveType === 'paid_sick' ? balance.paidSickEntitlement : balance.privilegedEntitlement
 
-      if (probationUsed + days > 3) {
-        return res.status(400).json({ message: 'Your 3 probation Paid Sick Leaves have been used or reserved' })
+      if (probationUsed + days > entitlement) {
+        return res.status(400).json({ message: `Your ${entitlement} probation ${leaveType === 'paid_sick' ? 'Paid Sick' : 'Privileged'} Leaves have been used or reserved` })
       }
 
       if (fromDate < balance.joiningDate || fromDate > balance.probationEndDate) {
@@ -469,21 +474,13 @@ router.post('/leaves', protect, async (req, res) => {
         return res.status(400).json({ message: 'Leave dates must be within your current leave policy year' })
       }
 
+      // Remaining already deducts approved + pending leaves (getLeaveBalance),
+      // so pending days must not be subtracted a second time here.
       const remaining = leaveType === 'paid_sick'
         ? balance.paidSickRemaining
         : balance.privilegedRemaining
 
-      const pending = await Leave.find({
-        employee: user._id,
-        leaveType,
-        status: 'pending',
-        fromDate: { $gte: balance.policyStart },
-        toDate: { $lte: balance.policyEnd },
-      }).lean()
-
-      const pendingDays = pending.reduce((sum, l) => sum + leaveUnits(l), 0)
-
-      if (days + pendingDays > remaining) {
+      if (days > remaining) {
         return res.status(400).json({ message: `Insufficient ${leaveType === 'paid_sick' ? 'Paid Sick' : 'Privileged'} Leave balance` })
       }
     }
