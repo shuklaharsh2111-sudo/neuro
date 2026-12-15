@@ -103,7 +103,7 @@ router.get('/today', async (req, res) => {
     employee: { $in: users.map((u) => u._id) },
     fromDate: { $lte: today },
     toDate: { $gte: today },
-  }).select('dayType status')
+  }).select('dayType status leaveType')
 
   const tally = (type) => {
     const list = leaves.filter((l) => (l.dayType || 'full') === type)
@@ -112,6 +112,17 @@ router.get('/today', async (req, res) => {
       approved: list.filter((l) => l.status === 'approved').length,
       rejected: list.filter((l) => l.status === 'rejected').length,
     }
+  }
+
+  // Full-day leave covering today, by kind: approved sick, approved paid (privileged),
+  // and unapproved (still pending or rejected). Shown under "Workforce Absent".
+  const fullDay = leaves.filter((l) => (l.dayType || 'full') === 'full')
+  const approvedOfType = (type) =>
+    fullDay.filter((l) => l.status === 'approved' && (l.leaveType || 'paid_sick') === type).length
+  const absentLeave = {
+    sick: approvedOfType('paid_sick'),
+    paid: approvedOfType('privileged'),
+    unapproved: fullDay.filter((l) => l.status !== 'approved').length,
   }
 
   const byUser = new Map()
@@ -158,6 +169,7 @@ router.get('/today', async (req, res) => {
     halfDayAfter: half.label,
     updatedAt: now,
     leave: { full: tally('full'), half: tally('half') },
+    absentLeave,
     people,
   })
 })
