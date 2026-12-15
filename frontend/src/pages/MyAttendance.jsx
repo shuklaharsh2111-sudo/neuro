@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import axios from 'axios'
 import { createPortal } from 'react-dom'
-import { CalendarDays, Clock3, LogIn, LogOut, Plus, RefreshCw, X } from 'lucide-react'
+import { Plus, RefreshCw, X } from 'lucide-react'
 import '../styles/myAttendance.css'
 
 const api = { withCredentials: true }
@@ -125,6 +125,15 @@ export default function MyAttendance() {
           <button type="button" className="my-att-btn my-att-btn--icon" onClick={() => setReload((v) => v + 1)} title="Refresh">
             <RefreshCw size={16} />
           </button>
+          <button
+            type="button"
+            className="my-att-btn my-att-btn--primary my-att-apply-leave"
+            onClick={() => setShowLeave(true)}
+            aria-expanded={showLeave}
+            aria-controls="my-att-leave-form"
+          >
+            <Plus size={16} /> Apply Leave
+          </button>
         </div>
       </header>
 
@@ -141,10 +150,12 @@ export default function MyAttendance() {
       {error && <div className="my-att-alert my-att-alert--error">{error}</div>}
       {message && <div className="my-att-alert my-att-alert--success">{message}</div>}
       {showLeave && createPortal(
-        <form id="my-att-leave-form" className="my-att-leave-form" onSubmit={submitLeave}>
+        <div className="my-att-modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setShowLeave(false) }}>
+        <form id="my-att-leave-form" className="my-att-leave-form" onSubmit={submitLeave} role="dialog" aria-modal="true" aria-label="Apply for leave">
           <div className="my-att-form-heading">
             <h3>Apply for Leave</h3>
             <span>{balance?.isFirstYear ? 'First Year' : balance?.isRegular ? 'Regular' : 'Leave Balance'}</span>
+            <button type="button" className="my-att-form-close" onClick={() => setShowLeave(false)} aria-label="Close"><X size={18} /></button>
           </div>
 
           {balance && (
@@ -222,7 +233,8 @@ export default function MyAttendance() {
             <button type="button" className="my-att-btn" onClick={() => setShowLeave(false)}>Cancel</button>
             <button type="submit" className="my-att-btn my-att-btn--primary" disabled={saving}>{saving ? 'Submitting…' : 'Submit Request'}</button>
           </div>
-        </form>,
+        </form>
+        </div>,
         document.body
       )}
 
@@ -258,19 +270,6 @@ export default function MyAttendance() {
         )}
       </section>
 
-      {createPortal(
-        <button
-          type="button"
-          className="my-att-btn my-att-btn--primary my-att-floating-leave"
-          onClick={() => setShowLeave((v) => !v)}
-          aria-expanded={showLeave}
-          aria-controls="my-att-leave-form"
-        >
-          {showLeave ? <X size={16} /> : <Plus size={16} />} {showLeave ? 'Close' : 'Apply Leave'}
-        </button>
-        ,
-        document.body
-      )}
     </div>
   )
 }
@@ -281,19 +280,15 @@ function CurrentView({ data }) {
     <>
       <div className="my-att-summary">
         <div className="my-att-summary-card">
-          <span className="my-att-summary-icon"><CalendarDays size={18} /></span>
           <div><small>Today</small><strong>{formatDate(data.date)}</strong></div>
         </div>
         <div className="my-att-summary-card">
-          <span className="my-att-summary-icon"><Clock3 size={18} /></span>
           <div><small>Working Hours</small><strong>{data.workingHours}</strong></div>
         </div>
         <div className="my-att-summary-card">
-          <span className="my-att-summary-icon"><LogIn size={18} /></span>
           <div><small>First Login</small><strong>{data.loginTime}</strong></div>
         </div>
         <div className="my-att-summary-card">
-          <span className="my-att-summary-icon"><LogOut size={18} /></span>
           <div><small>Last Logout</small><strong>{data.logoutTime}</strong></div>
         </div>
       </div>

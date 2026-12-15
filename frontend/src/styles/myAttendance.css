@@ -219,18 +219,6 @@
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 14px rgba(15, 23, 42, 0.05);
 }
 
-/* icon chip = Workforce avatar circle (.au-emp-avatar) */
-.my-att-summary-icon {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 38px;
-  height: 38px;
-  color: #374151;
-  background: #f3e4da;
-  border-radius: 50%;
-}
-
 .my-att-summary-card > div {
   display: flex;
   flex: 1 1 auto;
@@ -377,39 +365,54 @@
   padding: 28px 14px;
 }
 
-/* ---------- leave form: floating panel under the top-right button ---------- */
-.my-att-leave-form {
+/* ---------- leave form: large floating popup ---------- */
+.my-att-modal-backdrop {
   position: fixed;
-  top: 126px; /* below the floating button (76px + ~42px height) */
-  right: 28px;
-  z-index: 45;
-  width: min(460px, calc(100vw - 56px));
-  max-height: calc(100dvh - 150px);
-  overflow-y: auto;
+  inset: 0;
+  z-index: 60;
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 12px;
-  margin: 0;
-  padding: 16px;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+  background: rgba(15, 23, 42, 0.48);
+  animation: my-att-backdrop-in 0.15s ease;
+}
+
+@keyframes my-att-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.my-att-leave-form {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px 18px;
+  width: min(760px, 100%);
+  max-height: calc(100dvh - 40px);
+  margin: auto;
+  padding: 26px 28px 24px;
+  overflow-y: auto;
   background: #fff;
   border: 1px solid var(--border);
-  border-radius: 14px;
-  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.22);
+  border-radius: 18px;
+  box-shadow: 0 28px 70px rgba(15, 23, 42, 0.32);
   animation: my-att-form-in 0.18s ease;
 }
 
 @keyframes my-att-form-in {
-  from { opacity: 0; transform: translateY(-6px); }
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
   to { opacity: 1; transform: none; }
 }
 
 @media (max-width: 600px) {
+  .my-att-modal-backdrop { padding: 10px; }
+
   .my-att-leave-form {
-    top: 122px;
-    right: 16px;
-    left: 16px;
-    width: auto;
+    grid-template-columns: 1fr;
+    padding: 18px 16px;
   }
 }
 
@@ -442,15 +445,18 @@
 
 .my-att-leave-reason {
   flex: 1 1 220px;
+  grid-column: 1 / -1;
 }
 
 .my-att-leave-form textarea {
-  min-height: 75px;
+  min-height: 96px;
   resize: vertical;
 }
 
 .my-att-form-actions {
   display: flex;
+  grid-column: 1 / -1;
+  justify-content: flex-end;
   gap: 10px;
   margin-left: auto;
 }
@@ -561,11 +567,6 @@ html[data-theme='dark'] .my-att-leave-form {
 
 html[data-theme='dark'] .my-att-summary-card small {
   color: #acb0b9;
-}
-
-html[data-theme='dark'] .my-att-summary-icon {
-  color: #c1c9d5;
-  background: #382a20;
 }
 
 html[data-theme='dark'] .my-att-section-head p,
@@ -729,39 +730,21 @@ html[data-theme='dark'] .my-att-bank-upcoming { color: #acb0b9; background: #1f2
   .my-att-bank-grid { grid-template-columns: 1fr; }
 }
 
-/* ---------- floating Apply Leave button: top-right corner ---------- */
-.my-att-floating-leave {
-  position: fixed;
-  top: 76px; /* just below the 60px top navbar */
-  right: 28px; /* aligns with the content padding */
-  z-index: 45;
-  padding: 10px 16px;
-  border-radius: 999px;
-  box-shadow: 0 8px 24px rgba(249, 115, 22, 0.35);
-}
-
-.my-att-floating-leave:hover:not(:disabled) {
-  transform: translateY(-1px);
-}
-
-@media (max-width: 600px) {
-  .my-att-floating-leave {
-    top: 72px;
-    right: 16px;
-  }
-}
-
-/* keep the header Refresh button clear of the floating button at the top */
-@media (min-width: 601px) {
-  .my-att-header-actions {
-    margin-right: 156px;
-  }
+/* ---------- Apply Leave button (in the page header) ---------- */
+.my-att-apply-leave {
+  padding: 8px 16px;
+  white-space: nowrap;
 }
 
 /* ---------- leave bank inside the apply leave popup ---------- */
 .my-att-form-bank {
+  grid-column: 1 / -1;
   flex-basis: 100%;
   min-width: 0;
+  padding: 14px 16px 6px;
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 14px;
 }
 
 .my-att-form-bank-title {
@@ -775,11 +758,15 @@ html[data-theme='dark'] .my-att-bank-upcoming { color: #acb0b9; background: #1f2
 
 .my-att-form-bank .my-att-bank-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-  padding: 0 0 10px;
+  gap: 12px;
+  padding: 0 0 12px;
 }
 
-.my-att-form-bank .my-att-bank-card { padding: 9px 12px; }
+.my-att-form-bank .my-att-bank-card { padding: 14px 18px; }
+.my-att-form-bank .my-att-bank-card strong { font-size: 28px; }
+.my-att-form-bank .my-att-bank-card.locked strong { font-size: 20px; }
+.my-att-form-bank .my-att-bank-card small { font-size: 12.5px; }
+.my-att-form-bank .my-att-bank-upcoming { background: #fff; }
 .my-att-form-bank .my-att-bank-upcoming { margin: 0 0 8px; }
 
 .my-att-form-bank .my-att-bank-note,
@@ -788,20 +775,40 @@ html[data-theme='dark'] .my-att-bank-upcoming { color: #acb0b9; background: #1f2
 }
 
 html[data-theme='dark'] .my-att-form-bank-title { color: #9098a5; }
+html[data-theme='dark'] .my-att-form-bank { background: #1f262c; }
+html[data-theme='dark'] .my-att-form-bank .my-att-bank-upcoming { background: #1b1d22; }
 
 /* ---------- compact leave balance inside apply leave popup ---------- */
 
 .my-att-form-heading {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  grid-column: 1 / -1;
   flex-basis: 100%;
   gap: 10px;
 }
 
 .my-att-form-heading h3 {
   margin: 0;
+  font-size: 20px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.3px;
 }
+
+.my-att-form-close {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-left: auto;
+  color: #6b7280;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 50%;
+}
+
+.my-att-form-close:hover { background: rgba(107, 114, 128, 0.14); }
 
 .my-att-form-heading > span {
   padding: 4px 8px;
