@@ -11,23 +11,19 @@ import ChangePasswordModal from '../components/admin/users/ChangePasswordModal'
 import ActionRequestModal from '../components/ActionRequestModal'
 import '../styles/admin.css'
 import '../styles/adminusers.css'
-
 export default function AdminPanel() {
   const outletContext = useOutletContext() || {}
   const me = outletContext.me || JSON.parse(localStorage.getItem('user') || 'null')
-
   const {
     users, stats, todayAttendance, monthlyAttendance,
     loading, error, notice, setError, setNotice, clearNotes,
     query, setQuery, filter, setFilter, filterOptions, searched, shown, counts, clearFilters,
     onSaved, requestAction,
   } = useAdminUsers()
-
   const [adding, setAdding] = useState(false)
   const [editUser, setEditUser] = useState(null)
   const [pwTarget, setPwTarget] = useState(null)
   const [actionTarget, setActionTarget] = useState(null) // { user, action }
-
   return (
     <div className="admin-window au-page">
       <UsersHeader
@@ -37,10 +33,8 @@ export default function AdminPanel() {
           clearNotes()
         }}
       />
-
       {error && <p className="form-error" role="alert">{error}</p>}
       {notice && <p className="success-message" role="status">{notice}</p>}
-
       {loading ? (
         <p className="muted">Loading…</p>
       ) : (
@@ -50,7 +44,6 @@ export default function AdminPanel() {
             query={query}
             onQueryChange={setQuery}
           />
-
           {users.length > 0 && (
             <UsersFilters
               filter={filter}
@@ -60,7 +53,6 @@ export default function AdminPanel() {
               inactiveCount={counts.INACTIVE}
             />
           )}
-
           <UsersList
             users={users}
             shown={shown}
@@ -81,7 +73,6 @@ export default function AdminPanel() {
           />
         </>
       )}
-
       {editUser && (
         <UserModal
           key={editUser.id}
@@ -96,7 +87,6 @@ export default function AdminPanel() {
           }}
         />
       )}
-
       {adding && (
         <UserModal
           key="new"
@@ -111,7 +101,6 @@ export default function AdminPanel() {
           }}
         />
       )}
-
       {pwTarget && (
         <ChangePasswordModal
           user={pwTarget}
@@ -122,7 +111,6 @@ export default function AdminPanel() {
           }}
         />
       )}
-
       {actionTarget && (
         <ActionRequestModal
           user={actionTarget.user}

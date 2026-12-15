@@ -1,18 +1,17 @@
-
+{/*AdminCompanies.jsx */ }
 import { useEffect, useMemo, useRef, useState } from 'react'
 import axios from 'axios'
-import { Building2, ImagePlus, Mail, Pencil, Plus, Search, Trash2, X, ChevronDown, ChevronUp, BriefcaseBusiness, FileText, Receipt, Users, ShieldCheck, FolderOpen, Globe, Save } from 'lucide-react'
+import { Building2, ImagePlus, Mail, Pencil, Plus, Search, Trash2, X, ChevronDown, ChevronUp, BriefcaseBusiness, FileText, Receipt, Users, ShieldCheck, FolderOpen, Globe, Save, ListChecks } from 'lucide-react'
 import '../styles/admin.css'
 import '../styles/adminusers.css'
 import '../styles/adminextra.css'
-
+import CompanyTasks from '../components/CompanyTasks'
+import '../styles/companytasks.css'
 const api = { withCredentials: true }
 const MAX_LOGO = 1024 * 1024
 const errMsg = (err, fallback = 'Something went wrong. Is the server running?') => err.response?.data?.message || fallback
 const initialsOf = (name = '') => name.trim().split(/\s+/).slice(0, 2).map(w => w[0]?.toUpperCase() || '').join('') || 'C'
-
 const industries = ['Advertising & Marketing', 'Automotive', 'Banking & Finance', 'Beauty & Cosmetics', 'Education', 'Entertainment & Media', 'Fashion & Lifestyle', 'FMCG', 'Food & Beverage', 'Healthcare & Pharma', 'Hospitality & Travel', 'IT & Technology', 'Real Estate & Construction', 'Retail & E-commerce', 'Telecommunications', 'Other']
-
 const sectors = {
   'Advertising & Marketing': ['Agency', 'Digital Marketing', 'Brand Consulting', 'Media'],
   Automotive: ['Cars', 'Two Wheeler', 'EV', 'Auto Components'],
@@ -32,7 +31,6 @@ const sectors = {
   Telecommunications: ['Telecom', 'Internet', 'Networking'],
   Other: ['Other']
 }
-
 const retainerServices = [
   'Social Media Management',
   'Creative Production & Design',
@@ -46,7 +44,6 @@ const retainerServices = [
   'Community Management',
   'Digital Analytics & Reporting'
 ]
-
 const projectServices = [
   'Short Films',
   'Videos / AV',
@@ -68,10 +65,8 @@ const projectServices = [
   'On-ground Activations',
   'Other Custom Projects'
 ]
-
 const platforms = ['Instagram', 'Facebook', 'LinkedIn', 'YouTube', 'X', 'Pinterest', 'Threads', 'Google', 'Website', 'Other']
 const deliverables = ['Static Posts', 'Reels', 'Carousels', 'Stories', 'Blogs', 'Long-form Videos', 'Shorts', 'Banners', 'Thumbnails']
-
 const serviceFields = {
   'Social Media Management': ['Platforms', 'Monthly Static Posts', 'Monthly Reels', 'Monthly Carousels', 'Monthly Stories', 'Monthly Blogs', 'Monthly Long-form Videos', 'Monthly Shorts', 'Monthly Banners', 'Monthly Thumbnails', 'Community Management Included', 'Remarks'],
   'Creative Production & Design': ['Platforms', 'Monthly Static Posts', 'Monthly Reels', 'Monthly Carousels', 'Monthly Stories', 'Monthly Banners', 'Monthly Thumbnails', 'Video Editing', 'Photography Included', 'Remarks'],
@@ -85,7 +80,6 @@ const serviceFields = {
   'Community Management': ['Platforms', 'Daily Coverage', 'Response SLA', 'Monthly Engagement Reports', 'Remarks'],
   'Digital Analytics & Reporting': ['Platforms', 'Tracking Setup', 'Dashboard', 'Reporting Frequency', 'Monthly Reports', 'Remarks']
 }
-
 const projectFields = {
   'Short Films': ['Film Title', 'Duration', 'Language', 'Concept', 'Script', 'Production', 'Casting', 'Shoot Days', 'Deliverables', 'Deadline', 'Budget', 'Remarks'],
   'Videos / AV': ['Video Type', 'Duration', 'Language', 'Script', 'Shoot', 'Editing', 'Voice Over', 'Deliverables', 'Deadline', 'Budget', 'Remarks'],
@@ -107,9 +101,7 @@ const projectFields = {
   'On-ground Activations': ['Activation Type', 'Locations', 'Markets', 'Dates', 'Duration', 'Manpower', 'Deliverables', 'Budget', 'Remarks'],
   'Other Custom Projects': ['Project Description', 'Scope', 'Deliverables', 'Timeline', 'Budget', 'Remarks']
 }
-
 const emptyContact = { name: '', designation: '', mobile: '', email: '' }
-
 const emptyAccount = () => ({
   accountType: 'Retainer',
   accountName: '',
@@ -121,7 +113,6 @@ const emptyAccount = () => ({
   agreement: { signingDate: '', startDate: '', endDate: '', number: '', document: '' },
   commercial: { retainerFee: '', feeFrequency: 'Monthly', projectValue: '', billingFrequency: 'Milestone Based', paymentTerms: '', billingTerms: '', milestones: '', additionalCosts: '', notes: '' }
 })
-
 const emptyForm = () => ({
   name: '',
   email: '',
@@ -135,7 +126,6 @@ const emptyForm = () => ({
   ownership: { businessDevelopmentOwner: '', accountManager: '', status: 'Active', internalNotes: '' },
   brandAssets: { guidelines: '', logoAssets: '', assetsFolder: '', credentialReference: '', communicationGroup: '', workspace: '' }
 })
-
 function Field({ label, value, onChange, type = 'text', options, required = false, placeholder = '', rows = 3, min, step }) {
   return (
     <label className="x-field">
@@ -153,7 +143,6 @@ function Field({ label, value, onChange, type = 'text', options, required = fals
     </label>
   )
 }
-
 function MultiSelect({ label, options, value = [], onChange }) {
   return (
     <div className="x-field">
@@ -169,7 +158,6 @@ function MultiSelect({ label, options, value = [], onChange }) {
     </div>
   )
 }
-
 function Section({ number, title, description, icon: Icon, children }) {
   return (
     <section className="brand-section">
@@ -181,7 +169,6 @@ function Section({ number, title, description, icon: Icon, children }) {
     </section>
   )
 }
-
 export default function AdminCompanies() {
   const [companies, setCompanies] = useState([])
   const [employees, setEmployees] = useState([])
@@ -202,36 +189,31 @@ export default function AdminCompanies() {
   const [delBusy, setDelBusy] = useState(false)
   const [agreementFiles, setAgreementFiles] = useState({})
   const [openToastId, setOpenToastId] = useState(null)
-
+  const [selectedCompany, setSelectedCompany] = useState(null)
+  const me = JSON.parse(localStorage.getItem('user') || 'null')
   useEffect(() => {
     axios.get('/api/admin/companies', api)
       .then(({ data }) => setCompanies(data))
       .catch(err => setError(errMsg(err)))
       .finally(() => setLoading(false))
-
     axios.get('/api/admin/users', api)
       .then(({ data }) => setEmployees(Array.isArray(data) ? data : data.users || []))
       .catch(() => setEmployees([]))
   }, [])
-
   useEffect(() => {
     if (!logo) return
     const url = URL.createObjectURL(logo)
     setPreview(url)
     return () => URL.revokeObjectURL(url)
   }, [logo])
-
   const shownPreview = logo ? preview : removeLogo ? '' : editing?.logo || ''
-
   const updateRoot = (key, value) =>
     setForm(f => ({ ...f, [key]: value }))
-
   const updateNested = (section, key, value) =>
     setForm(f => ({
       ...f,
       [section]: { ...f[section], [key]: value }
     }))
-
   const updateContact = (type, key, value) =>
     setForm(f => ({
       ...f,
@@ -240,7 +222,6 @@ export default function AdminCompanies() {
         [type]: { ...f.pocDetails[type], [key]: value }
       }
     }))
-
   const updateAccount = (index, key, value) =>
     setForm(f => ({
       ...f,
@@ -248,7 +229,6 @@ export default function AdminCompanies() {
         i === index ? { ...a, [key]: value } : a
       )
     }))
-
   const updateAccountNested = (index, section, key, value) =>
     setForm(f => ({
       ...f,
@@ -258,7 +238,6 @@ export default function AdminCompanies() {
           : a
       )
     }))
-
   const updateServiceDetail = (index, service, key, value) =>
     setForm(f => ({
       ...f,
@@ -277,7 +256,6 @@ export default function AdminCompanies() {
           : a
       )
     }))
-
   const updateProjectDetail = (index, service, key, value) =>
     setForm(f => ({
       ...f,
@@ -296,7 +274,6 @@ export default function AdminCompanies() {
           : a
       )
     }))
-
   const resetForm = () => {
     setAgreementFiles({})
     setFormOpen(false)
@@ -308,14 +285,12 @@ export default function AdminCompanies() {
     setExpandedAccounts([0])
     if (fileRef.current) fileRef.current.value = ''
   }
-
   const openNew = () => {
     resetForm()
     setFormOpen(true)
     setError('')
     setNotice('')
   }
-
   const openEdit = c => {
     resetForm()
     setEditing(c)
@@ -325,7 +300,6 @@ export default function AdminCompanies() {
     setNotice('')
     window.scrollTo?.({ top: 0 })
   }
-
   const pickLogo = e => {
     const file = e.target.files?.[0]
     if (!file) return
@@ -343,13 +317,11 @@ export default function AdminCompanies() {
     setRemoveLogo(false)
     setLogo(file)
   }
-
   const submit = async e => {
     e.preventDefault()
     setBusy(true)
     setError('')
     setNotice('')
-
     try {
       const payload = {
         ...form,
@@ -361,7 +333,6 @@ export default function AdminCompanies() {
           accountManager: form.ownership.accountManager || null
         }
       }
-
       const body = new FormData()
       body.append('data', JSON.stringify(payload))
       Object.entries(agreementFiles).forEach(([index, file]) => {
@@ -369,7 +340,6 @@ export default function AdminCompanies() {
       })
       if (logo) body.append('logo', logo)
       if (editing && removeLogo && !logo) body.append('removeLogo', 'true')
-
       if (editing) {
         const { data } = await axios.patch(`/api/admin/companies/${editing.id}`, body, api)
         setCompanies(list => list.map(c => c.id === data.id ? data : c).sort((a, b) => a.name.localeCompare(b.name)))
@@ -386,7 +356,6 @@ export default function AdminCompanies() {
       setBusy(false)
     }
   }
-
   const confirmDelete = async () => {
     const c = delTarget
     setDelBusy(true)
@@ -402,21 +371,23 @@ export default function AdminCompanies() {
       setDelTarget(null)
     }
   }
-
   const q = query.trim().toLowerCase()
   const shown = useMemo(() => companies.filter(c => `${c.name} ${c.email} ${c.industry || ''} ${c.sector || ''}`.toLowerCase().includes(q)), [companies, q])
-
   return (
     <div className="admin-window au-page brand-management-page">
       <header className="admin-header">
         <div><h1>Brand & Account Management</h1><p className="content__date">Manage brands, accounts, scope of work and commercial details.</p></div>
         <button type="button" className="btn btn--primary" onClick={openNew}><Plus size={16} /> Add Brand</button>
       </header>
-
       {error && <p className="form-error" role="alert">{error}</p>}
       {notice && <p className="success-message" role="status">{notice}</p>}
-
-
+      {selectedCompany && (
+        <CompanyTasks
+          company={selectedCompany}
+          user={me}
+          onClose={() => setSelectedCompany(null)}
+        />
+      )}
       {formOpen && (
         <form className="au-form brand-questionnaire" onSubmit={submit}>
           <div className="au-form-head">
@@ -426,7 +397,6 @@ export default function AdminCompanies() {
             </h3>
             <p>Complete the relevant sections. Fields marked * are required.</p>
           </div>
-
           <Section
             number="01"
             title="Brand Logo"
@@ -439,7 +409,6 @@ export default function AdminCompanies() {
                   ? <img src={shownPreview} alt="Logo preview" />
                   : <span>{initialsOf(form.name)}</span>}
               </div>
-
               <label className="ac-upload">
                 <ImagePlus size={15} />
                 {shownPreview ? 'Change logo' : 'Upload logo'}
@@ -451,7 +420,6 @@ export default function AdminCompanies() {
                   hidden
                 />
               </label>
-
               {shownPreview ? (
                 <button
                   type="button"
@@ -470,7 +438,6 @@ export default function AdminCompanies() {
               )}
             </div>
           </Section>
-
           <Section
             number="02"
             title="Brand Information"
@@ -485,7 +452,6 @@ export default function AdminCompanies() {
                 required
                 placeholder="e.g. Lumina Creative"
               />
-
               <label className="x-field">
                 <span>Industry *</span>
                 <select
@@ -504,7 +470,6 @@ export default function AdminCompanies() {
                   <option value="Other">Other</option>
                 </select>
               </label>
-
               {(!industries.includes(form.industry) || !form.industry) && (
                 <Field
                   label="Custom Industry"
@@ -514,7 +479,6 @@ export default function AdminCompanies() {
                   placeholder="Enter industry"
                 />
               )}
-
               <label className="x-field">
                 <span>Sector</span>
                 <select
@@ -535,7 +499,6 @@ export default function AdminCompanies() {
                   <option value="Other">Other</option>
                 </select>
               </label>
-
               {(!(sectors[form.industry] || []).includes(form.sector) || !form.sector) && (
                 <Field
                   label="Custom Sector"
@@ -544,7 +507,6 @@ export default function AdminCompanies() {
                   placeholder="Enter sector"
                 />
               )}
-
               <Field
                 label="Website"
                 value={form.website}
@@ -552,7 +514,6 @@ export default function AdminCompanies() {
                 placeholder="https://brand.com"
               />
             </div>
-
             <div className="brand-service-panel">
               <h4>Person of Contact</h4>
               <div className="brand-grid">
@@ -583,7 +544,6 @@ export default function AdminCompanies() {
                 />
               </div>
             </div>
-
             <div className="brand-account-toolbar">
               <h4>Brand Accounts</h4>
               <button
@@ -597,11 +557,9 @@ export default function AdminCompanies() {
                 <Plus size={15} /> Add Retainer / Project
               </button>
             </div>
-
             <p className="brand-hint">
               A brand can have multiple Retainer and Project accounts simultaneously.
             </p>
-
             {form.accounts.map((account, index) => (
               <div className="brand-account-card" key={index}>
                 <button
@@ -623,7 +581,6 @@ export default function AdminCompanies() {
                     ? <ChevronUp size={18} />
                     : <ChevronDown size={18} />}
                 </button>
-
                 {expandedAccounts.includes(index) && (
                   <div className="brand-grid">
                     <Field
@@ -632,7 +589,6 @@ export default function AdminCompanies() {
                       onChange={v => updateAccount(index, 'accountName', v)}
                       placeholder="e.g. Social Media Retainer"
                     />
-
                     <Field
                       label="Account Type"
                       value={account.accountType}
@@ -640,14 +596,12 @@ export default function AdminCompanies() {
                       options={['Retainer', 'Project']}
                       required
                     />
-
                     <Field
                       label="Account Status"
                       value={account.status}
                       onChange={v => updateAccount(index, 'status', v)}
                       options={['Onboarding', 'Active', 'Completed', 'On Hold']}
                     />
-
                     <button
                       type="button"
                       className="btn btn--danger brand-remove-account"
@@ -661,7 +615,6 @@ export default function AdminCompanies() {
                     >
                       <Trash2 size={15} /> Remove Account
                     </button>
-
                     <div className="brand-service-panel brand-sow">
                       <div className="brand-account-toolbar">
                         <h4>Scope of Work</h4>
@@ -679,7 +632,6 @@ export default function AdminCompanies() {
                           <Plus size={15} /> Add Scope
                         </button>
                       </div>
-
                       <div className="brand-sow-table-wrap">
                         <table className="brand-sow-table">
                           <thead>
@@ -711,7 +663,6 @@ export default function AdminCompanies() {
                                     ))}
                                   </select>
                                 </td>
-
                                 <td>
                                   <select
                                     value={row.platform || ''}
@@ -727,7 +678,6 @@ export default function AdminCompanies() {
                                     ))}
                                   </select>
                                 </td>
-
                                 <td>
                                   <input
                                     type="number"
@@ -741,7 +691,6 @@ export default function AdminCompanies() {
                                     placeholder="Qty"
                                   />
                                 </td>
-
                                 <td>
                                   <button
                                     type="button"
@@ -764,7 +713,6 @@ export default function AdminCompanies() {
                         </table>
                       </div>
                     </div>
-
                     {account.accountType === 'Retainer' ? (
                       <>
                         <MultiSelect
@@ -773,7 +721,6 @@ export default function AdminCompanies() {
                           value={account.services || []}
                           onChange={v => updateAccount(index, 'services', v)}
                         />
-
                         {(account.services || []).map(service => (
                           <div className="brand-service-panel" key={service}>
                             <h4>{service}</h4>
@@ -825,7 +772,6 @@ export default function AdminCompanies() {
                           value={account.projectServices || []}
                           onChange={v => updateAccount(index, 'projectServices', v)}
                         />
-
                         {(account.projectServices || []).map(service => (
                           <div className="brand-service-panel" key={service}>
                             <h4>{service}</h4>
@@ -856,7 +802,6 @@ export default function AdminCompanies() {
               </div>
             ))}
           </Section>
-
           <Section
             number="03"
             title="Agreement & Commercials"
@@ -866,7 +811,6 @@ export default function AdminCompanies() {
             {form.accounts.map((a, i) => (
               <div className="brand-service-panel" key={i}>
                 <h4>Account {i + 1} — {a.accountName || a.accountType}</h4>
-
                 <div className="brand-grid">
                   <Field
                     label="Agreement Signing Date"
@@ -874,27 +818,23 @@ export default function AdminCompanies() {
                     value={a.agreement?.signingDate}
                     onChange={v => updateAccountNested(i, 'agreement', 'signingDate', v)}
                   />
-
                   <Field
                     label="Account Start Date"
                     type="date"
                     value={a.agreement?.startDate}
                     onChange={v => updateAccountNested(i, 'agreement', 'startDate', v)}
                   />
-
                   <Field
                     label="Account End Date"
                     type="date"
                     value={a.agreement?.endDate}
                     onChange={v => updateAccountNested(i, 'agreement', 'endDate', v)}
                   />
-
                   <Field
                     label="Agreement / PO Number"
                     value={a.agreement?.number}
                     onChange={v => updateAccountNested(i, 'agreement', 'number', v)}
                   />
-
                   <label className="x-field">
                     <span>Agreement PDF</span>
                     <input
@@ -903,13 +843,11 @@ export default function AdminCompanies() {
                       onChange={e => {
                         const file = e.target.files?.[0]
                         if (!file) return
-
                         if (file.type !== 'application/pdf' || file.size > 5 * 1024 * 1024) {
                           setError('Agreement must be a PDF smaller than 5 MB')
                           e.target.value = ''
                           return
                         }
-
                         setError('')
                         setAgreementFiles(f => ({ ...f, [i]: file }))
                       }}
@@ -921,7 +859,6 @@ export default function AdminCompanies() {
                       <small>Existing agreement PDF saved</small>
                     )}
                   </label>
-
                   {a.accountType === 'Retainer' ? (
                     <>
                       <Field
@@ -931,7 +868,6 @@ export default function AdminCompanies() {
                         onChange={v => updateAccountNested(i, 'commercial', 'retainerFee', v)}
                         min="0"
                       />
-
                       <Field
                         label="Fee Frequency"
                         value={a.commercial?.feeFrequency}
@@ -948,7 +884,6 @@ export default function AdminCompanies() {
                         onChange={v => updateAccountNested(i, 'commercial', 'projectValue', v)}
                         min="0"
                       />
-
                       <Field
                         label="Billing Frequency"
                         value={a.commercial?.billingFrequency}
@@ -957,34 +892,29 @@ export default function AdminCompanies() {
                       />
                     </>
                   )}
-
                   <Field
                     label="Payment Terms"
                     value={a.commercial?.paymentTerms}
                     onChange={v => updateAccountNested(i, 'commercial', 'paymentTerms', v)}
                     placeholder="e.g. 30 days"
                   />
-
                   <Field
                     label="Billing Terms"
                     value={a.commercial?.billingTerms}
                     onChange={v => updateAccountNested(i, 'commercial', 'billingTerms', v)}
                   />
-
                   <Field
                     label="Milestones"
                     type="textarea"
                     value={a.commercial?.milestones}
                     onChange={v => updateAccountNested(i, 'commercial', 'milestones', v)}
                   />
-
                   <Field
                     label="Additional Costs"
                     type="textarea"
                     value={a.commercial?.additionalCosts}
                     onChange={v => updateAccountNested(i, 'commercial', 'additionalCosts', v)}
                   />
-
                   <Field
                     label="Commercial Notes"
                     type="textarea"
@@ -995,7 +925,6 @@ export default function AdminCompanies() {
               </div>
             ))}
           </Section>
-
           <Section
             number="04"
             title="Statutory & Billing"
@@ -1008,38 +937,32 @@ export default function AdminCompanies() {
                 value={form.statutoryBilling.legalEntity}
                 onChange={v => updateNested('statutoryBilling', 'legalEntity', v)}
               />
-
               <Field
                 label="GSTIN"
                 value={form.statutoryBilling.gstin}
                 onChange={v => updateNested('statutoryBilling', 'gstin', v)}
               />
-
               <Field
                 label="PAN"
                 value={form.statutoryBilling.pan}
                 onChange={v => updateNested('statutoryBilling', 'pan', v)}
               />
-
               <Field
                 label="State"
                 value={form.statutoryBilling.state}
                 onChange={v => updateNested('statutoryBilling', 'state', v)}
               />
-
               <Field
                 label="Billing Address"
                 type="textarea"
                 value={form.statutoryBilling.address}
                 onChange={v => updateNested('statutoryBilling', 'address', v)}
               />
-
               <Field
                 label="GST Certificate URL"
                 value={form.statutoryBilling.gstCertificate}
                 onChange={v => updateNested('statutoryBilling', 'gstCertificate', v)}
               />
-
               <Field
                 label="PAN Document URL"
                 value={form.statutoryBilling.panDocument}
@@ -1047,7 +970,6 @@ export default function AdminCompanies() {
               />
             </div>
           </Section>
-
           <Section
             number="05"
             title="Internal Account Ownership"
@@ -1061,21 +983,18 @@ export default function AdminCompanies() {
                 onChange={v => updateNested('ownership', 'businessDevelopmentOwner', v)}
                 options={employees.map(e => e.name ? `${e.name} (${e._id || e.id})` : e._id || e.id).filter(Boolean)}
               />
-
               <Field
                 label="Account Manager"
                 value={form.ownership.accountManager || ''}
                 onChange={v => updateNested('ownership', 'accountManager', v)}
                 options={employees.map(e => e.name ? `${e.name} (${e._id || e.id})` : e._id || e.id).filter(Boolean)}
               />
-
               <Field
                 label="Brand Status"
                 value={form.ownership.status}
                 onChange={v => updateNested('ownership', 'status', v)}
                 options={['Active', 'Prospect', 'Onboarding', 'Inactive', 'Archived']}
               />
-
               <Field
                 label="Internal Notes"
                 type="textarea"
@@ -1084,7 +1003,6 @@ export default function AdminCompanies() {
               />
             </div>
           </Section>
-
           <Section
             number="06"
             title="Brand Assets & Access"
@@ -1097,44 +1015,37 @@ export default function AdminCompanies() {
                 value={form.brandAssets.guidelines}
                 onChange={v => updateNested('brandAssets', 'guidelines', v)}
               />
-
               <Field
                 label="Logo / Brand Assets URL"
                 value={form.brandAssets.logoAssets}
                 onChange={v => updateNested('brandAssets', 'logoAssets', v)}
               />
-
               <Field
                 label="Assets Folder URL"
                 value={form.brandAssets.assetsFolder}
                 onChange={v => updateNested('brandAssets', 'assetsFolder', v)}
               />
-
               <Field
                 label="Credential Vault Reference"
                 value={form.brandAssets.credentialReference}
                 onChange={v => updateNested('brandAssets', 'credentialReference', v)}
                 placeholder="Vault item / secure reference only"
               />
-
               <Field
                 label="Communication Group URL"
                 value={form.brandAssets.communicationGroup}
                 onChange={v => updateNested('brandAssets', 'communicationGroup', v)}
               />
-
               <Field
                 label="Workspace URL"
                 value={form.brandAssets.workspace}
                 onChange={v => updateNested('brandAssets', 'workspace', v)}
               />
             </div>
-
             <p className="brand-security-note">
               Never store raw passwords here. Use a secure password manager or vault reference.
             </p>
           </Section>
-
           <div className="au-form-actions">
             <button
               type="button"
@@ -1144,7 +1055,6 @@ export default function AdminCompanies() {
             >
               Cancel
             </button>
-
             <button
               type="submit"
               className="btn btn--primary"
@@ -1156,16 +1066,12 @@ export default function AdminCompanies() {
           </div>
         </form>
       )}
-
-
-
       {!loading && companies.length > 0 && (
         <div className="au-toolbar">
           <div className="au-search"><Search size={16} className="au-search-icon" /><input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search brands…" autoComplete="off" /></div>
           <span className="au-search-count">{q ? `${shown.length} of ${companies.length}` : companies.length} brands</span>
         </div>
       )}
-
       {loading ? <p className="muted">Loading…</p> : companies.length === 0 ? (
         <div className="au-empty"><Building2 size={30} /><p>No brands yet. Press “Add Brand” to create the first one.</p></div>
       ) : shown.length === 0 ? (
@@ -1173,62 +1079,77 @@ export default function AdminCompanies() {
       ) : (
         <div className="au-list">
           {shown.map(c => (
-<div
-  key={c.id}
-  className={`au-card ${openToastId === c.id ? 'is-toast-open' : ''}`}
->
-  <div className="au-card-top">
-    <div
-      role="button"
-      tabIndex={0}
-      className="au-avatar ac-logo"
-      onClick={() => setOpenToastId(prev => (prev === c.id ? null : c.id))}
-      onKeyDown={e => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          setOpenToastId(prev => (prev === c.id ? null : c.id))
-        }
-      }}
-    >
-      {c.logo ? <img src={c.logo} alt={`${c.name} logo`} /> : <span>{initialsOf(c.name)}</span>}
-    </div>
-
-    <div className="au-id">
-      <h3>{c.name}</h3>
-    </div>
-  </div>
-
-  {openToastId === c.id && (
-    <div className="brand-toast" role="status">
-      <div className="brand-toast__title">{c.name}</div>
-      {c.email && <div className="brand-toast__row"><strong>Email:</strong> {c.email}</div>}
-      {(c.industry || c.sector) && (
-        <div className="brand-toast__row">
-          <strong>Domain:</strong> {[c.industry, c.sector].filter(Boolean).join(' · ')}
-        </div>
-      )}
-      {c.accounts?.length > 0 && (
-        <div className="brand-toast__row">
-          <strong>Accounts:</strong> {c.accounts.map(a => `${a.accountType} (${a.status})`).join(', ')}
-        </div>
-      )}
-      <div className="brand-toast__actions">
-
-        
-        <button type="button" className="brand-toast__btn" onClick={() => { setOpenToastId(null); openEdit(c) }}>
-          Edit
-        </button>
-        <button type="button" className="brand-toast__btn brand-toast__btn--danger" onClick={() => { setOpenToastId(null); setDelTarget(c) }}>
-          Delete
-        </button>
-      </div>
-    </div>
-  )}
-</div>
+            <div
+              key={c.id}
+              className={`au-card ${openToastId === c.id ? 'is-toast-open' : ''}`}
+            >
+              <div className="au-card-top">
+                <div
+                  role="button"
+                  tabIndex={0}
+                  className="au-avatar ac-logo"
+                  onClick={() => setOpenToastId(prev => (prev === c.id ? null : c.id))}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      setOpenToastId(prev => (prev === c.id ? null : c.id))
+                    }
+                  }}
+                >
+                  {c.logo ? <img src={c.logo} alt={`${c.name} logo`} /> : <span>{initialsOf(c.name)}</span>}
+                </div>
+                <div className="au-id">
+                  <h3>{c.name}</h3>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn--primary"
+                  onClick={() => {
+                    setOpenToastId(null)
+                    setSelectedCompany(c)
+                  }}
+                >
+                  <ListChecks size={15} /> Tasks
+                </button>
+              </div>
+              {openToastId === c.id && (
+                <div className="brand-toast" role="status">
+                  <div className="brand-toast__title">{c.name}</div>
+                  {c.email && <div className="brand-toast__row"><strong>Email:</strong> {c.email}</div>}
+                  {(c.industry || c.sector) && (
+                    <div className="brand-toast__row">
+                      <strong>Domain:</strong> {[c.industry, c.sector].filter(Boolean).join(' · ')}
+                    </div>
+                  )}
+                  {c.accounts?.length > 0 && (
+                    <div className="brand-toast__row">
+                      <strong>Accounts:</strong> {c.accounts.map(a => `${a.accountType} (${a.status})`).join(', ')}
+                    </div>
+                  )}
+                  <div className="brand-toast__actions">
+                    <button
+                      type="button"
+                      className="brand-toast__btn"
+                      onClick={() => {
+                        setOpenToastId(null)
+                        setSelectedCompany(c)
+                      }}
+                    >
+                      Tasks
+                    </button>
+                    <button type="button" className="brand-toast__btn" onClick={() => { setOpenToastId(null); openEdit(c) }}>
+                      Edit
+                    </button>
+                    <button type="button" className="brand-toast__btn brand-toast__btn--danger" onClick={() => { setOpenToastId(null); setDelTarget(c) }}>
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           ))}
         </div>
       )}
-
       {delTarget && (
         <div className="modal-overlay" onClick={() => setDelTarget(null)}>
           <div className="modal modal--narrow" onClick={e => e.stopPropagation()}>

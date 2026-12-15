@@ -1,3 +1,4 @@
+{/*NewTaskModal.jsx */}
 import { useEffect, useRef, useState } from 'react'
 import axios from 'axios'
 import {
@@ -510,11 +511,11 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
   const [submissions, setSubmissions] = useState(init.submissions)
   // Which role the person using this window reviews as (QC, Management or Client)
   // Management is the super admin only.
-  const reviewerOptions = REVIEWERS.filter((r) => r.id !== 'mgmt' || user.role === 'admin')
-  const [myRole, setMyRole] = useState(() => {
-    if (reviewerOptions.some((r) => r.id === user.reviewerRole)) return user.reviewerRole
-    return user.role === 'admin' ? 'mgmt' : 'qc'
-  })
+  const reviewerOptions = REVIEWERS.filter((r) => r.id !== 'mgmt' || user?.role === 'admin')
+const [myRole, setMyRole] = useState(() => {
+  if (reviewerOptions.some((r) => r.id === user?.reviewerRole)) return user?.reviewerRole
+  return user?.role === 'admin' ? 'mgmt' : 'qc'
+})
 
   // Comments
   const [comments, setComments] = useState(init.comments)
@@ -543,7 +544,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
   // Task owner / creator / admin may assign interns on any deliverable;
   // everyone else only on the deliverables they own. (A task not saved yet is yours.)
   const isLead =
-    !task || user.role === 'admin' || task.assignedTo === user.id || task.createdBy === user.id
+  !task || user?.role === 'admin' || task.assignedTo === user?.id || task.createdBy === user?.id
   const nameOf = (id) => teamMembers.find((m) => m.id === id)?.name || ''
   const todayKey = new Date().toISOString().slice(0, 10)
 
