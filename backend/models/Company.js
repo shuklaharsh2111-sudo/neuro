@@ -9,7 +9,6 @@ const companySchema = new mongoose.Schema(
     industry: { type: String, default: '' },
     sector: { type: String, default: '' },
     website: { type: String, default: '' },
-    accountType: { type: String, enum: ['Retainer', 'Project', 'Mixed'], default: 'Retainer' },
     accounts: { type: [mongoose.Schema.Types.Mixed], default: [] },
     statutoryBilling: { type: mongoose.Schema.Types.Mixed, default: {} },
     pocDetails: { type: mongoose.Schema.Types.Mixed, default: {} },

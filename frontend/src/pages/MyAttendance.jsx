@@ -279,10 +279,7 @@ function CurrentView({ data }) {
   return (
     <>
       <div className="my-att-summary">
-        <div className="my-att-summary-card">
-          <span className="my-att-summary-icon"><CalendarDays size={18} /></span>
-          <div><small>Today</small><strong>{formatDate(data.date)}</strong></div>
-        </div>
+
         <div className="my-att-summary-card">
           <span className="my-att-summary-icon"><Clock3 size={18} /></span>
           <div><small>Working Hours</small><strong>{data.workingHours}</strong></div>
