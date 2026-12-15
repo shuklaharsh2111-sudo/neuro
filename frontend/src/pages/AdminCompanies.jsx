@@ -201,6 +201,7 @@ export default function AdminCompanies() {
   const [delTarget, setDelTarget] = useState(null)
   const [delBusy, setDelBusy] = useState(false)
   const [agreementFiles, setAgreementFiles] = useState({})
+  const [openToastId, setOpenToastId] = useState(null)
 
   useEffect(() => {
     axios.get('/api/admin/companies', api)
@@ -1172,18 +1173,58 @@ export default function AdminCompanies() {
       ) : (
         <div className="au-list">
           {shown.map(c => (
-            <div key={c.id} className="au-card">
-              <div className="au-card-top">
-                <div className="au-avatar ac-logo">{c.logo ? <img src={c.logo} alt={`${c.name} logo`} /> : <span>{initialsOf(c.name)}</span>}</div>
-                <div className="au-id">
-                  <h3>{c.name}</h3>
-                  <span className="au-role">{c.email ? <><Mail size={12} /> {c.email}</> : c.industry || 'No email set'}</span>
-                  <div className="brand-list-tags">{c.industry && <span>{c.industry}</span>}{c.sector && <span>{c.sector}</span>}{c.accounts?.map((a, i) => <span key={i}>{a.accountType} · {a.status}</span>)}</div>
-                </div>
-                <button type="button" className="icon-btn" title="Edit" onClick={() => openEdit(c)}><Pencil size={15} /></button>
-                <button type="button" className="icon-btn icon-btn--danger" title="Delete" onClick={() => setDelTarget(c)}><Trash2 size={15} /></button>
-              </div>
-            </div>
+<div
+  key={c.id}
+  className={`au-card ${openToastId === c.id ? 'is-toast-open' : ''}`}
+>
+  <div className="au-card-top">
+    <div
+      role="button"
+      tabIndex={0}
+      className="au-avatar ac-logo"
+      onClick={() => setOpenToastId(prev => (prev === c.id ? null : c.id))}
+      onKeyDown={e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          setOpenToastId(prev => (prev === c.id ? null : c.id))
+        }
+      }}
+    >
+      {c.logo ? <img src={c.logo} alt={`${c.name} logo`} /> : <span>{initialsOf(c.name)}</span>}
+    </div>
+
+    <div className="au-id">
+      <h3>{c.name}</h3>
+    </div>
+  </div>
+
+  {openToastId === c.id && (
+    <div className="brand-toast" role="status">
+      <div className="brand-toast__title">{c.name}</div>
+      {c.email && <div className="brand-toast__row"><strong>Email:</strong> {c.email}</div>}
+      {(c.industry || c.sector) && (
+        <div className="brand-toast__row">
+          <strong>Domain:</strong> {[c.industry, c.sector].filter(Boolean).join(' · ')}
+        </div>
+      )}
+      {c.accounts?.length > 0 && (
+        <div className="brand-toast__row">
+          <strong>Accounts:</strong> {c.accounts.map(a => `${a.accountType} (${a.status})`).join(', ')}
+        </div>
+      )}
+      <div className="brand-toast__actions">
+
+        
+        <button type="button" className="brand-toast__btn" onClick={() => { setOpenToastId(null); openEdit(c) }}>
+          Edit
+        </button>
+        <button type="button" className="brand-toast__btn brand-toast__btn--danger" onClick={() => { setOpenToastId(null); setDelTarget(c) }}>
+          Delete
+        </button>
+      </div>
+    </div>
+  )}
+</div>
           ))}
         </div>
       )}

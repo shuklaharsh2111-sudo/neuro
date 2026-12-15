@@ -711,3 +711,192 @@ html[data-theme='dark'] .brand-section {
     display: none;
   }
 }
+
+/* ---------- Minimal Circle Logo Cards + Right Toast ---------- */
+.brand-management-page .au-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 20px;
+  align-items: flex-start;
+  overflow: visible;
+}
+
+.brand-management-page .au-card {
+  position: relative;
+  width: auto;
+  min-width: 96px;
+  max-width: 120px;
+  padding: 10px 8px;
+  gap: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.brand-management-page .au-card:hover {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.brand-management-page .au-card-top {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+/* Gol (Circle) Logo */
+.brand-management-page .au-avatar.ac-logo {
+  width: 64px;
+  height: 64px;
+  border-radius: 50% !important;
+  border: 2px solid #e5e7eb;
+  background: #f5f6f8;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.brand-management-page .au-avatar.ac-logo:hover,
+.brand-management-page .au-card.is-toast-open .au-avatar.ac-logo {
+  transform: scale(1.05);
+  border-color: var(--ink);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+}
+
+.brand-management-page .au-avatar.ac-logo img {
+  border-radius: 50%;
+  padding: 0;
+  object-fit: cover;
+}
+
+/* Logo ke neeche sirf Company ka Naam */
+.brand-management-page .au-id {
+  margin: 0;
+  width: 100%;
+  text-align: center;
+}
+
+.brand-management-page .au-id h3 {
+  justify-content: center;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-h);
+  word-break: break-word;
+}
+
+/* Card par baaki cheezein hide rakho, sirf toast mein dikhengi */
+.brand-management-page .au-id .au-role,
+.brand-management-page .au-id .brand-list-tags,
+.brand-management-page .au-card-top > .icon-btn {
+  display: none;
+}
+
+/* Hamesha Logo ke Right Side mein Toast */
+.brand-toast {
+  position: absolute;
+  top: 6px;
+  left: calc(100% + 10px);
+  right: auto;
+  z-index: 40;
+  width: 230px;
+  padding: 10px 12px;
+  background: #111827;
+  color: #f9fafb;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.24);
+  text-align: left;
+  font-size: 11.5px;
+  line-height: 1.45;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(-6px);
+  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s ease;
+}
+
+.brand-management-page .au-card.is-toast-open .brand-toast,
+.brand-management-page .au-card:focus-within .brand-toast {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateX(0);
+}
+
+.brand-toast::before {
+  content: '';
+  position: absolute;
+  top: 20px;
+  left: -5px;
+  right: auto;
+  width: 9px;
+  height: 9px;
+  background: #111827;
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  border-right: 0;
+  border-top: 0;
+  transform: rotate(45deg);
+}
+
+.brand-toast__title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #fff;
+  margin-bottom: 4px;
+}
+
+.brand-toast__row {
+  color: #d1d5db;
+  font-size: 11px;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+.brand-toast__row strong {
+  color: #9ca3af;
+  font-weight: 600;
+}
+
+.brand-toast__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.brand-toast__btn {
+  padding: 3px 8px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #f9fafb;
+  background: rgba(255, 255, 255, 0.1);
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.brand-toast__btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.brand-toast__btn--danger {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.18);
+}
+
+.brand-toast__btn--danger:hover {
+  background: rgba(239, 68, 68, 0.32);
+}
+
+html[data-theme='dark'] .brand-management-page .au-avatar.ac-logo {
+  border-color: #374151;
+  background: #1f2937;
+}
