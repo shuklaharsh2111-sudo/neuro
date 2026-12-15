@@ -4,6 +4,12 @@ const taskSchema = new mongoose.Schema(
   {
     title: { type: String, required: true, trim: true, maxlength: 200 },
     description: { type: String, default: '' },
+    // Files and links attached to the description (the client's brief). Same shape as `references`.
+    descriptionFiles: {
+      files: { type: [String], default: [] },
+      links: { type: [String], default: [] },
+      fileMeta: { type: mongoose.Schema.Types.Mixed, default: {} },
+    },
     status: {
       type: String,
       enum: ['new', 'in_progress', 'completed', 'approved'],
@@ -25,6 +31,8 @@ const taskSchema = new mongoose.Schema(
     assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     members: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+    // The super admin has no user record, so being assigned to a task is just this flag.
+    superAdmin: { type: Boolean, default: false },
 
     references: {
       files: { type: [String], default: [] },

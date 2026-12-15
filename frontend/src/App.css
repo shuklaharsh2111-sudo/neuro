@@ -1381,6 +1381,29 @@
   border-color: var(--ink);
 }
 
+/* Upload uses the same button as Add link, but is a <label> around a hidden file input. */
+.btn-add--upload {
+  align-self: stretch;
+  user-select: none;
+}
+
+.attach__linkrow {
+  flex-wrap: wrap;
+}
+
+.attach__linkrow input:not([type='file']) {
+  flex: 1 1 140px;
+}
+
+.attach-sep {
+  margin: 4px 0 -2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
 .chip a {
   max-width: 220px;
   overflow: hidden;
@@ -1779,6 +1802,41 @@ a.attach-item__name:hover {
   color: var(--text-h);
   border-radius: 8px;
   cursor: pointer;
+}
+
+/* Super admin: pinned first and highlighted in the members list. */
+.member-option--special {
+  background: #fffbeb;
+  border-bottom: 1px solid #fde68a;
+}
+
+.member-option--special b {
+  color: #b45309;
+  background: #fef3c7;
+}
+
+.member-badge {
+  flex: none;
+  padding: 1px 7px;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #b45309;
+  background: #fef3c7;
+  border-radius: 999px;
+}
+
+html[data-theme='dark'] .member-option--special {
+  background: #2a2412;
+  border-bottom-color: #4a3d14;
+}
+
+html[data-theme='dark'] .member-option--special b,
+html[data-theme='dark'] .member-badge {
+  color: #fbbf24;
+  background: #3a2f0f;
 }
 
 .member-option:hover {

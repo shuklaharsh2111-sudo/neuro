@@ -7,3 +7,8 @@ export const homeFor = (role) =>
 
 export const roleLabel = (role) =>
   role === 'hr' ? 'HR' : role === 'superadmin' ? 'Super Admin' : role ? role.charAt(0).toUpperCase() + role.slice(1) : '—'
+
+// Only Client Servicing, admins and the super admin may create tasks (keep in sync with canCreateTask in backend/routes/tasks.js).
+export const canCreateTask = (user) =>
+  ['admin', 'superadmin'].includes(user?.role) ||
+  String(user?.department || '').trim().toLowerCase() === 'client servicing'

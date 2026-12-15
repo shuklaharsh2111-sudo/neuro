@@ -1,5 +1,4 @@
-{/*NewTaskModal.jsx */}
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import axios from 'axios'
 import {
   X,
@@ -20,6 +19,7 @@ import {
   EyeOff,
   Maximize2,
   Download,
+  Crown,
 } from 'lucide-react'
 import DueCalendar from './DueCalendar'
 import DeliverablesTable, { alignMeta } from './DeliverablesTable'
@@ -229,27 +229,27 @@ function AttachBox({
     <div className="attach">
       {canUpload && (
         <>
-          <label className="upload upload--small">
-            <Paperclip size={15} />
-            <span>{fileLabel}</span>
-            <input
-              type="file"
-              multiple
-              hidden
-              onChange={(e) => {
-                const picked = Array.from(e.target.files)
-                if (onUploadFiles) {
-                  onUploadFiles(picked) // real upload: the server stores the file so it can be previewed
-                } else {
-                  const names = picked.map((f) => f.name)
-                  setFiles((prev) => [...prev, ...names.filter((n) => !prev.includes(n))])
-                }
-                e.target.value = ''
-              }}
-            />
-          </label>
-
           <div className="attach__linkrow">
+            {/* Same look as "Add link": click it, pick files, and they upload straight away. */}
+            <label className="btn-add btn-add--upload" title={fileLabel}>
+              <Upload size={14} /> Upload
+              <input
+                type="file"
+                multiple
+                hidden
+                aria-label={fileLabel}
+                onChange={(e) => {
+                  const picked = Array.from(e.target.files)
+                  if (onUploadFiles) {
+                    onUploadFiles(picked) // real upload: the server stores the file so it can be previewed
+                  } else {
+                    const names = picked.map((f) => f.name)
+                    setFiles((prev) => [...prev, ...names.filter((n) => !prev.includes(n))])
+                  }
+                  e.target.value = ''
+                }}
+              />
+            </label>
             <input
               value={linkText}
               onChange={(e) => setLinkText(e.target.value)}
@@ -278,10 +278,16 @@ function AttachBox({
         (setReviews || onPreview ? (
           <ul className="attach-items">
             {[
-              ...files.map((name) => ({ key: `f:${name}`, kind: 'file', label: name })),
+              ...[...files]
+                .sort((a, b) => Number(previewKind(fileMeta[b]) === 'image') - Number(previewKind(fileMeta[a]) === 'image'))
+                .map((name) => ({ key: `f:${name}`, kind: 'file', label: name })),
               ...links.map((url) => ({ key: `l:${url}`, kind: 'link', label: url })),
-            ].map((item) => (
-              <li key={item.key} className="attach-item">
+            ].map((item, idx, all) => (
+              <Fragment key={item.key}>
+              {item.kind === 'link' && all[idx - 1]?.kind !== 'link' && (
+                <li className="attach-sep" aria-hidden="true">Links</li>
+              )}
+              <li className="attach-item">
                 <div className="attach-item__row">
                   {item.kind === 'file' ? <Paperclip size={13} /> : <Link2 size={13} />}
                   {item.kind === 'file' ? (
@@ -380,6 +386,7 @@ function AttachBox({
                   />
                 )}
               </li>
+              </Fragment>
             ))}
           </ul>
         ) : (
@@ -416,6 +423,98 @@ function AttachBox({
         ))}
     </div>
   )
+}
+
+// Files attached to a Brief field (the description). Before the task is saved they only exist in the
+// browser (previewed from a local URL); they are uploaded as soon as the task is created.
+function useBriefFiles({ route, field, initFiles, initMeta, taskId, onSaved }) {
+  const [files, setFiles] = useState(initFiles)
+  const [meta, setMeta] = useState(initMeta) // name -> stored file details
+  const [status, setStatus] = useState({ uploading: false, error: '' })
+  const pending = useRef({}) // name -> { file, url }
+
+  // Forget the details of files that were removed from the list.
+  useEffect(() => {
+    const keep = new Set(files)
+    setMeta((prev) => {
+      const gone = Object.keys(prev).filter((n) => !keep.has(n))
+      if (!gone.length) return prev
+      const next = { ...prev }
+      gone.forEach((n) => delete next[n])
+      return next
+    })
+    for (const [n, p] of Object.entries(pending.current)) {
+      if (keep.has(n)) continue
+      URL.revokeObjectURL(p.url)
+      delete pending.current[n]
+    }
+  }, [files])
+
+  useEffect(() => () => Object.values(pending.current).forEach((p) => URL.revokeObjectURL(p.url)), [])
+
+  const upload = async (picked) => {
+    if (!picked.length) return
+    if (!taskId) {
+      const names = [...files]
+      const added = {}
+      for (const file of picked) {
+        const ext = file.name.includes('.') ? file.name.slice(file.name.lastIndexOf('.')) : ''
+        const base = ext ? file.name.slice(0, -ext.length) : file.name
+        let name = file.name
+        for (let n = 2; names.includes(name); n += 1) name = `${base} (${n})${ext}`
+        names.push(name)
+        const url = URL.createObjectURL(file)
+        pending.current[name] = { file, url }
+        added[name] = { id: `local:${name}`, ext: ext.toLowerCase(), mime: file.type || '', size: file.size, localUrl: url }
+      }
+      setFiles(names)
+      setMeta((prev) => ({ ...prev, ...added }))
+      return
+    }
+    setStatus({ uploading: true, error: '' })
+    for (const file of picked) {
+      const form = new FormData()
+      form.append('file', file)
+      try {
+        const { data } = await axios.post(`/api/tasks/${taskId}/${route}`, form, { withCredentials: true })
+        const stored = data.task[field]?.fileMeta?.[data.name]
+        setFiles((prev) => (prev.includes(data.name) ? prev : [...prev, data.name]))
+        setMeta((prev) => ({ ...prev, [data.name]: stored }))
+        onSaved?.()
+      } catch (err) {
+        setStatus({
+          uploading: false,
+          error: `${file.name}: ${err.response?.data?.message || 'Upload failed. Please try again.'}`,
+        })
+        return
+      }
+    }
+    setStatus({ uploading: false, error: '' })
+  }
+
+  // Send the files picked before the task existed. Returns the stored details by name.
+  const uploadPending = async (newTaskId) => {
+    const stored = {}
+    const failed = []
+    for (const [name, { file, url }] of Object.entries(pending.current)) {
+      const form = new FormData()
+      form.append('file', file, name)
+      try {
+        const { data } = await axios.post(`/api/tasks/${newTaskId}/${route}`, form, { withCredentials: true })
+        stored[data.name] = data.task[field]?.fileMeta?.[data.name]
+        URL.revokeObjectURL(url)
+        delete pending.current[name]
+      } catch (err) {
+        failed.push(`${name}: ${err.response?.data?.message || 'Upload failed.'}`)
+      }
+    }
+    if (Object.keys(stored).length) setMeta((prev) => ({ ...prev, ...stored }))
+    return { failed }
+  }
+
+  const hasPending = () => Object.keys(pending.current).length > 0
+
+  return { files, setFiles, meta, status, upload, uploadPending, hasPending }
 }
 
 const STATUS_LABEL = {
@@ -456,10 +555,16 @@ function initialFrom(task) {
     reminder: task?.reminder?.preset || 'none',
     customAmount: task?.reminder?.amount || 3,
     customUnit: task?.reminder?.unit || 'days',
-    members: (task?.people || [])
-      .filter((p) => memberIds.includes(p.id))
-      .map((p) => ({ id: p.id, name: p.name })),
+    members: [
+      ...(task?.superAdmin ? [{ id: 'superadmin', name: 'Super Admin' }] : []),
+      ...(task?.people || [])
+        .filter((p) => memberIds.includes(p.id))
+        .map((p) => ({ id: p.id, name: p.name })),
+    ],
     description: task?.description || '',
+    descriptionFiles: task?.descriptionFiles?.files || [],
+    descriptionLinks: task?.descriptionFiles?.links || [],
+    descriptionMeta: task?.descriptionFiles?.fileMeta || {},
     references: task?.references?.files || [],
     referenceLinks: task?.references?.links || [],
     referenceMeta: task?.references?.fileMeta || {},
@@ -506,6 +611,16 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
   const [teamMembers, setTeamMembers] = useState([])
+  // Attachments on the description (client's brief): upload button + preview, like the reference files.
+  const desc = useBriefFiles({
+    route: 'description-files',
+    field: 'descriptionFiles',
+    initFiles: init.descriptionFiles,
+    initMeta: init.descriptionMeta,
+    taskId,
+    onSaved,
+  })
+  const [descriptionLinks, setDescriptionLinks] = useState(init.descriptionLinks)
 
   // Work submission: attachments and links per deliverable (keyed by deliverable index)
   const [submissions, setSubmissions] = useState(init.submissions)
@@ -682,6 +797,12 @@ const [myRole, setMyRole] = useState(() => {
     if (files.length) setPreview({ files, index })
   }
 
+  const openDescriptionPreview = (name) => {
+    const files = desc.files.filter((n) => desc.meta[n]).map((n) => ({ name: n, meta: desc.meta[n] }))
+    const index = Math.max(0, files.findIndex((f) => f.name === name))
+    if (files.length) setPreview({ files, index })
+  }
+
   const togglePanel = (name) => setPanel((cur) => (cur === name ? null : name))
 
   const getSub = (i) => submissions[i] || { files: [], links: [], fileMeta: {}, reviews: {}, comments: {} }
@@ -731,8 +852,10 @@ const [myRole, setMyRole] = useState(() => {
     dueDate,
     dueTime,
     reminder: { preset: reminder, amount: Number(customAmount), unit: customUnit },
-    members: members.map((m) => m.id),
+    members: members.filter((m) => m.id !== 'superadmin').map((m) => m.id),
+    superAdmin: members.some((m) => m.id === 'superadmin'),
     references: { files: references, links: referenceLinks },
+    descriptionFiles: { files: desc.files, links: descriptionLinks },
     deliverables,
     deliverableMeta: alignMeta(deliverableMeta, deliverables.length),
     competitors,
@@ -819,6 +942,10 @@ const [myRole, setMyRole] = useState(() => {
         const { stored, failed } = await uploadPendingReferences(data.id)
         setReferenceMeta((prev) => ({ ...prev, ...stored }))
         if (failed.length) setSaveError(`Task saved, but a reference file could not be uploaded. ${failed.join(' ')}`)
+      }
+      if (desc.hasPending()) {
+        const { failed } = await desc.uploadPending(data.id)
+        if (failed.length) setSaveError(`Task saved, but a description attachment could not be uploaded. ${failed.join(' ')}`)
       }
       setTaskId(data.id)
       setStarted(true)
@@ -1083,10 +1210,14 @@ const [myRole, setMyRole] = useState(() => {
                     {teamMembers.map((m) => {
                       const checked = members.some((x) => x.id === m.id)
                       return (
-                        <label key={m.id} className={`member-option${checked ? ' member-option--on' : ''}`}>
+                        <label
+                          key={m.id}
+                          className={`member-option${checked ? ' member-option--on' : ''}${m.special ? ' member-option--special' : ''}`}
+                        >
                           <input type="checkbox" checked={checked} onChange={() => toggleMember(m)} />
-                          <b>{initials(m.name)}</b>
+                          <b>{m.special ? <Crown size={13} /> : initials(m.name)}</b>
                           <span>{m.name}</span>
+                          {m.special && <em className="member-badge">Super Admin</em>}
                           {checked && <Check size={14} />}
                         </label>
                       )
@@ -1106,6 +1237,25 @@ const [myRole, setMyRole] = useState(() => {
                   />
                   {errors.description && <em className="field__error">{errors.description}</em>}
                 </label>
+                {/* 4b. Description attachments */}
+                <div className="field">
+                  <span>
+                    <Paperclip size={12} /> Description attachment <small>(optional)</small>
+                  </span>
+                  <AttachBox
+                    files={desc.files}
+                    links={descriptionLinks}
+                    setFiles={desc.setFiles}
+                    setLinks={setDescriptionLinks}
+                    taskId={taskId}
+                    fileMeta={desc.meta}
+                    onUploadFiles={desc.upload}
+                    uploading={desc.status.uploading}
+                    uploadError={desc.status.error}
+                    onPreview={openDescriptionPreview}
+                    fileLabel="Attach description files"
+                  />
+                </div>
                 {/* 5. Reference (attachment) */}
                 <div className="field">
                   <span>
@@ -1134,7 +1284,7 @@ const [myRole, setMyRole] = useState(() => {
                     setDeliverables={setDeliverables}
                     meta={deliverableMeta}
                     setMeta={setDeliverableMeta}
-                    people={teamMembers}
+                    people={teamMembers.filter((m) => !m.special)}
                     currentUserId={user.id}
                     isLead={isLead}
                     onRemove={shiftSubmissions}
@@ -1243,8 +1393,8 @@ const [myRole, setMyRole] = useState(() => {
                       if (!m.owner && !m.intern && !m.dueDate) return null
                       return (
                         <p className="dlv-meta">
-                          {m.owner && <span>Owner: <b>{nameOf(m.owner) || 'Former member'}</b></span>}
                           {m.intern && <span>Intern: <b>{nameOf(m.intern) || 'Former member'}</b></span>}
+                          {m.owner && <span>Owner: <b>{nameOf(m.owner) || 'Former member'}</b></span>}
                           {m.dueDate && (
                             <span className={m.dueDate < todayKey && (total === 0 || approvedAll !== total) ? 'dlv-meta__due--late' : ''}>
                               Due: <b>{m.dueDate}</b>
