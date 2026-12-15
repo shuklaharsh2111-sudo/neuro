@@ -1381,6 +1381,29 @@
   border-color: var(--ink);
 }
 
+/* Upload uses the same button as Add link, but is a <label> around a hidden file input. */
+.btn-add--upload {
+  align-self: stretch;
+  user-select: none;
+}
+
+.attach__linkrow {
+  flex-wrap: wrap;
+}
+
+.attach__linkrow input:not([type='file']) {
+  flex: 1 1 140px;
+}
+
+.attach-sep {
+  margin: 4px 0 -2px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+
 .chip a {
   max-width: 220px;
   overflow: hidden;

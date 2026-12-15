@@ -27,6 +27,8 @@ function taskCounts(task) {
   const attachments =
     (task.references?.files?.length || 0) +
     (task.references?.links?.length || 0) +
+    (task.descriptionFiles?.files?.length || 0) +
+    (task.descriptionFiles?.links?.length || 0) +
     sum(subs, (s) => (s.files?.length || 0) + (s.links?.length || 0))
 
   const comments =

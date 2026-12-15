@@ -8,8 +8,8 @@ export const alignMeta = (meta = [], count) =>
   Array.from({ length: count }, (_, i) => ({ ...EMPTY_META, ...(meta[i] || {}) }))
 
 // Brief > deliverables as a table:
-//   Deliverable | Owner | Intern | Due date
-// The owner of a deliverable (or the task owner / an admin) hands it to an intern.
+//   Deliverable | Intern | Owner | Due date
+// The owner of a deliverable (or the task owner / an admin) can pick its intern.
 export default function DeliverablesTable({
   deliverables,
   setDeliverables,
@@ -29,10 +29,7 @@ export default function DeliverablesTable({
     setMeta(
       rows.map((m, idx) => {
         if (idx !== i) return m
-        const next = { ...m, [field]: value }
-        // Changing the owner clears an intern that was picked under the old owner.
-        if (field === 'owner') next.intern = ''
-        return next
+        return { ...m, [field]: value }
       })
     )
 
@@ -68,20 +65,16 @@ export default function DeliverablesTable({
           <div className="dlv__head">
             <span>#</span>
             <span>Deliverable</span>
+            <span>DOER</span>
             <span>Owner</span>
-            <span>Intern</span>
             <span>Due date</span>
             <span />
           </div>
 
           {deliverables.map((name, i) => {
             const m = rows[i]
-            const canAssignIntern = Boolean(m.owner) && (isLead || m.owner === currentUserId)
-            const internHint = !m.owner
-              ? 'Choose an owner first'
-              : canAssignIntern
-                ? 'Assign an intern'
-                : 'Only the owner can assign an intern'
+            const canAssignIntern = isLead || m.owner === currentUserId
+            const internHint = canAssignIntern ? 'Choose an intern' : 'Only the owner can assign an intern'
             return (
               <div key={i} className="dlv__row">
                 <span className="dlv__n">{i + 1}.</span>
@@ -92,13 +85,6 @@ export default function DeliverablesTable({
                   aria-label={`Deliverable ${i + 1}`}
                 />
                 <select
-                  value={m.owner}
-                  onChange={(e) => setField(i, 'owner', e.target.value)}
-                  aria-label={`Owner of deliverable ${i + 1}`}
-                >
-                  {personOptions(m.owner)}
-                </select>
-                <select
                   value={m.intern}
                   disabled={!canAssignIntern}
                   title={internHint}
@@ -106,6 +92,13 @@ export default function DeliverablesTable({
                   aria-label={`Intern for deliverable ${i + 1}`}
                 >
                   {personOptions(m.intern)}
+                </select>
+                <select
+                  value={m.owner}
+                  onChange={(e) => setField(i, 'owner', e.target.value)}
+                  aria-label={`Owner of deliverable ${i + 1}`}
+                >
+                  {personOptions(m.owner)}
                 </select>
                 <input
                   type="date"

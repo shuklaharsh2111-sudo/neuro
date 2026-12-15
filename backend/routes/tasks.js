@@ -67,6 +67,7 @@ function storedFiles(task) {
     for (const meta of Object.values(s?.fileMeta || {})) if (meta?.id) out.set(meta.id, meta)
   }
   for (const meta of Object.values(task?.references?.fileMeta || {})) if (meta?.id) out.set(meta.id, meta)
+  for (const meta of Object.values(task?.descriptionFiles?.fileMeta || {})) if (meta?.id) out.set(meta.id, meta)
   return out
 }
 
@@ -184,8 +185,7 @@ async function cleanDeliverableMeta(v, count) {
   for (let i = 0; i < count; i += 1) {
     const r = rows[i] || {}
     const owner = found.has(String(r.owner)) ? String(r.owner) : ''
-    // An intern only makes sense under an owner.
-    const intern = owner && found.has(String(r.intern)) ? String(r.intern) : ''
+    const intern = found.has(String(r.intern)) ? String(r.intern) : ''
     const dueDate = r.dueDate ? String(r.dueDate) : ''
     if (dueDate && (!DATE_ONLY.test(dueDate) || Number.isNaN(new Date(`${dueDate}T00:00:00Z`).getTime()))) {
       throw bad(`Deliverable ${i + 1}: due date must be a valid date`)
@@ -241,6 +241,9 @@ async function readFields(body = {}) {
   if ('members' in body) f.members = await cleanMembers(body.members)
   if ('references' in body) {
     f.references = { files: list(body.references?.files), links: list(body.references?.links, 1000) }
+  }
+  if ('descriptionFiles' in body) {
+    f.descriptionFiles = { files: list(body.descriptionFiles?.files), links: list(body.descriptionFiles?.links, 1000) }
   }
   if ('deliverables' in body) f.deliverables = list(body.deliverables)
   if ('deliverableMeta' in body || 'deliverables' in body) {
@@ -393,6 +396,11 @@ export const serializeTask = (t) => ({
     links: t.references?.links || [],
     fileMeta: t.references?.fileMeta || {},
   },
+  descriptionFiles: {
+    files: t.descriptionFiles?.files || [],
+    links: t.descriptionFiles?.links || [],
+    fileMeta: t.descriptionFiles?.fileMeta || {},
+  },
   deliverables: t.deliverables || [],
   deliverableMeta: (t.deliverables || []).map((_, i) => ({
     owner: t.deliverableMeta?.[i]?.owner || '',
@@ -494,11 +502,17 @@ router.patch('/:id', async (req, res) => {
     for (const n of fields.references.files) if (prevMeta[n]) fileMeta[n] = prevMeta[n]
     fields.references = { ...fields.references, fileMeta }
   }
+  if (fields.descriptionFiles) {
+    const prevMeta = task.descriptionFiles?.fileMeta || {}
+    const fileMeta = {}
+    for (const n of fields.descriptionFiles.files) if (prevMeta[n]) fileMeta[n] = prevMeta[n]
+    fields.descriptionFiles = { ...fields.descriptionFiles, fileMeta }
+  }
   task.set(withAssignees(task, fields))
   // Attachments / deliverables changed: let the workflow move the task if needed.
   if ('submissions' in body || 'deliverables' in body) task.status = deriveStatus(task)
   await task.save()
-  if (fields.submissions || fields.references) await removeUnreferenced(task._id, filesBefore, task)
+  if (fields.submissions || fields.references || fields.descriptionFiles) await removeUnreferenced(task._id, filesBefore, task)
   await task.populate('assignedTo members', PEOPLE_FIELDS)
   res.json(serializeTask(task))
 })
@@ -636,6 +650,52 @@ router.post(
   }
 )
 
+// Upload one file attached to the task description. Same rules as the reference files.
+router.post(
+  '/:id/description-files',
+  (req, res, next) =>
+    fileUpload.single('file')(req, res, (err) => {
+      if (!err) return next()
+      err.status = 400
+      if (err.code === 'LIMIT_FILE_SIZE') err.message = `File is too large (max ${MAX_UPLOAD_MB} MB)`
+      next(err)
+    }),
+  async (req, res) => {
+    if (!validId(req.params.id)) return res.status(404).json({ message: 'Task not found' })
+    const task = await Task.findOne({ _id: req.params.id, ...visibleTo(req.user) })
+    if (!task) return res.status(404).json({ message: 'Task not found' })
+    if (!req.file) throw bad('Choose a file to upload')
+
+    const original = readableName(req.file.originalname)
+    const ext = path.extname(original).toLowerCase()
+    const mime = FILE_TYPES[ext]
+    if (!mime) throw bad(`This file type is not allowed (${ext || 'no extension'})`)
+
+    const files = [...(task.descriptionFiles?.files || [])]
+    const fileMeta = { ...(task.descriptionFiles?.fileMeta || {}) }
+
+    // A name already listed without a stored file (task just created with its names) is filled in.
+    let name = original
+    if (!(files.includes(name) && !fileMeta[name])) {
+      for (let n = 2; files.includes(name); n += 1) {
+        name = `${path.basename(original, path.extname(original))} (${n})${path.extname(original)}`
+      }
+    }
+
+    const meta = { id: crypto.randomUUID(), ext, mime, size: req.file.size, uploadedAt: new Date() }
+    await fs.mkdir(path.join(UPLOAD_ROOT, String(task._id)), { recursive: true })
+    await fs.writeFile(filePath(task._id, meta), req.file.buffer)
+
+    if (!files.includes(name)) files.push(name)
+    fileMeta[name] = meta
+    task.descriptionFiles = { files, links: task.descriptionFiles?.links || [], fileMeta }
+    task.markModified('descriptionFiles')
+    await task.save()
+    await task.populate('assignedTo members', PEOPLE_FIELDS)
+    res.status(201).json({ name, task: serializeTask(task) })
+  }
+)
+
 // Preview / download a stored work file. ?download=1 forces a download.
 router.get('/:id/files/:fileId', async (req, res) => {
   if (!validId(req.params.id)) return res.status(404).json({ message: 'Task not found' })
@@ -645,6 +705,9 @@ router.get('/:id/files/:fileId', async (req, res) => {
   let found = null
   for (const [name, meta] of Object.entries(task.references?.fileMeta || {})) {
     if (meta?.id === req.params.fileId && (task.references?.files || []).includes(name)) found = { name, meta }
+  }
+  for (const [name, meta] of Object.entries(task.descriptionFiles?.fileMeta || {})) {
+    if (meta?.id === req.params.fileId && (task.descriptionFiles?.files || []).includes(name)) found = { name, meta }
   }
   for (const sub of task.submissions || []) {
     for (const [name, meta] of Object.entries(sub?.fileMeta || {})) {
