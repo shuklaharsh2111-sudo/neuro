@@ -287,6 +287,7 @@ function CurrentDay({ base }) {
   const dash = (n) => (data ? n : '–')
   const noLeave = { total: 0, approved: 0, rejected: 0 }
   const leave = { full: data?.leave?.full || noLeave, half: data?.leave?.half || noLeave }
+  const absentLeave = data?.absentLeave || { sick: 0, paid: 0, unapproved: 0 }
 
   return (
     <>
@@ -308,7 +309,7 @@ function CurrentDay({ base }) {
             dash(counts.absent),
             counts.absent ? 'bad' : null,
             counts.absent ? 'No login today' : 'Everyone is in',
-            [['Total leave', dash(leave.full.total)], ['Approved', dash(leave.full.approved)], ['Rejected', dash(leave.full.rejected)]],
+            [['Sick leave', dash(absentLeave.sick)], ['Paid leave', dash(absentLeave.paid)], ['Unapproved leave', dash(absentLeave.unapproved)]],
             'absent',
           ],
           ['Late Remark', dash(counts.late), counts.late ? 'warn' : null, `First login after ${data?.lateAfter || '10:30'}`, null, 'late'],
