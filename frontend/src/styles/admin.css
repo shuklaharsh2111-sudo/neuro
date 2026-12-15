@@ -970,6 +970,8 @@ html[data-theme='dark'] .att-page .att-toggle__opt--no.is-active { color: #fff; 
   overflow: hidden; border-radius: 4px 4px 0 0;
 }
 .att-page .att-bars__stack i { display: block; min-height: 2px; }
+.att-page .att-bars { justify-content: space-around; }
+.att-page .att-bars__col { max-width: 72px; }
 .att-page .att-bars__col small { font-size: 10px; line-height: 1; color: #9ca3af; font-variant-numeric: tabular-nums; }
 .att-page .att-bars__col:hover .att-bars__stack { opacity: 0.8; }
 .att-page .att-donut { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; justify-content: center; }

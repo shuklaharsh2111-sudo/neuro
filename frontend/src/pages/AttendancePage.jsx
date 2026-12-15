@@ -369,7 +369,7 @@ function CurrentDay({ base }) {
 const CHART = { present: '#22a447', half: '#dfa51f', absent: '#e5484d' }
 
 // Daily stacked bars (present / half day / absent) plus an overall donut for the month.
-function MonthCharts({ rows }) {
+function MonthCharts({ rows, overviewTitle = 'Month overview', overviewNote = 'All working days', emptyText = 'No attendance data for this month.' }) {
   const { days, totals } = useMemo(() => {
     const map = new Map()
     const sum = { present: 0, half: 0, absent: 0 }
@@ -407,7 +407,7 @@ function MonthCharts({ rows }) {
           <span>Employees per day</span>
         </header>
         {days.length === 0 ? (
-          <p className="muted att-chart__empty">No attendance data for this month.</p>
+          <p className="muted att-chart__empty">{emptyText}</p>
         ) : (
           <div className="att-bars" role="img" aria-label="Daily attendance bar chart">
             {days.map((d) => {
@@ -433,8 +433,8 @@ function MonthCharts({ rows }) {
 
       <section className="att-chart att-chart--donut">
         <header>
-          <strong>Month overview</strong>
-          <span>All working days</span>
+          <strong>{overviewTitle}</strong>
+          <span>{overviewNote}</span>
         </header>
         <div className="att-donut">
           <svg viewBox="0 0 140 140" role="img" aria-label="Attendance split">
@@ -484,6 +484,8 @@ function PeriodAttendance({ base, mode }) {
   const [month, setMonthRaw] = useState(currentMonth())
   const [from, setFromRaw] = useState(daysAgo(6))
   const [to, setToRaw] = useState(daysAgo(0))
+  // Custom range is only applied (and its graph only shown) after the Search button is pressed.
+  const [searched, setSearched] = useState(null)
   const [role, setRoleRaw] = useState('')
   const [query, setQuery] = useState('')
   const [data, setData] = useState(null)
@@ -493,17 +495,18 @@ function PeriodAttendance({ base, mode }) {
   const [expandedId, setExpandedId] = useState('')
 
   const setMonth = (v) => { if (v) { setLoading(true); setMonthRaw(v) } }
-  const setFrom = (v) => { if (v) { setLoading(true); setFromRaw(v); if (v > to) setToRaw(v) } }
-  const setTo = (v) => { if (v) { setLoading(true); setToRaw(v); if (v < from) setFromRaw(v) } }
+  const setFrom = (v) => { if (v) { setFromRaw(v); if (v > to) setToRaw(v) } }
+  const setTo = (v) => { if (v) { setToRaw(v); if (v < from) setFromRaw(v) } }
+  const runSearch = () => { setLoading(true); setSearched({ from, to }) }
   const setRole = (v) => { setLoading(true); setRoleRaw(v) }
 
   // The window this tab shows.
   const range = useMemo(() => {
     if (mode === 'yesterday') return { from: daysAgo(1), to: daysAgo(1) }
     if (mode === 'week') return { from: daysAgo(6), to: daysAgo(0) }
-    if (mode === 'custom') return { from, to }
+    if (mode === 'custom') return searched || { from: daysAgo(6), to: daysAgo(0) }
     return null
-  }, [mode, from, to])
+  }, [mode, searched])
 
   useEffect(() => {
     let cancelled = false
@@ -592,11 +595,32 @@ function PeriodAttendance({ base, mode }) {
             </label>
           </div>
         )}
+        {mode === 'custom' && (
+          <button type="button" className="btn btn--primary" onClick={runSearch} disabled={loading && !!searched}>
+            <Search size={14} /> Search
+          </button>
+        )}
         <RoleSelect value={role} onChange={setRole} />
         <SearchBox value={query} onChange={setQuery} placeholder="Search name, ID, department…" />
       </div>
 
       {mode === 'monthly' && <MonthCharts rows={shown} />}
+      {mode === 'week' && !singleDay && (
+        <MonthCharts
+          rows={shown}
+          overviewTitle="Last 7 days overview"
+          overviewNote="All working days"
+          emptyText="No attendance data for the last 7 days."
+        />
+      )}
+      {mode === 'custom' && searched && !singleDay && (
+        <MonthCharts
+          rows={shown}
+          overviewTitle="Selected range overview"
+          overviewNote={`${shortDay(searched.from)} – ${shortDay(searched.to)}`}
+          emptyText="No attendance data for this range."
+        />
+      )}
 
       <Summary
         items={
