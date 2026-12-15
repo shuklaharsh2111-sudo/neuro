@@ -731,3 +731,103 @@ html[data-theme='dark'] .my-att-bank-period { color: #9098a5; }
     margin-right: 156px;
   }
 }
+
+/* ---------- compact leave balance inside apply leave popup ---------- */
+
+.my-att-form-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-basis: 100%;
+  gap: 10px;
+}
+
+.my-att-form-heading h3 {
+  margin: 0;
+}
+
+.my-att-form-heading > span {
+  padding: 4px 8px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #475569;
+  background: #eef2f6;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.my-att-mini-bank {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex-basis: 100%;
+  gap: 8px;
+}
+
+.my-att-mini-bank-card {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px 8px;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  border-radius: 10px;
+}
+
+.my-att-mini-bank-card.sick {
+  background: #dcfce7;
+}
+
+.my-att-mini-bank-card.privileged {
+  background: #e0ecff;
+}
+
+.my-att-mini-bank-card span {
+  font-size: 11px;
+  font-weight: 600;
+  color: #475569;
+}
+
+.my-att-mini-bank-card strong {
+  grid-row: span 2;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+  color: #1f2937;
+}
+
+.my-att-mini-bank-card small {
+  font-size: 10px;
+  color: #6b7280;
+}
+
+html[data-theme='dark'] .my-att-form-heading > span {
+  color: #b5bfcd;
+  background: #1f262c;
+}
+
+html[data-theme='dark'] .my-att-mini-bank-card.sick {
+  background: #163c23;
+}
+
+html[data-theme='dark'] .my-att-mini-bank-card.privileged {
+  background: #1e2a4a;
+}
+
+html[data-theme='dark'] .my-att-mini-bank-card span {
+  color: #acb0b9;
+}
+
+html[data-theme='dark'] .my-att-mini-bank-card strong {
+  color: #f1f3f5;
+}
+
+html[data-theme='dark'] .my-att-mini-bank-card small {
+  color: #9098a5;
+}
+
+@media (max-width: 420px) {
+  .my-att-mini-bank {
+    grid-template-columns: 1fr;
+  }
+}

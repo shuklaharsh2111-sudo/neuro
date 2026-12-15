@@ -139,7 +139,7 @@ export default function MyAttendance() {
 
       {error && <div className="my-att-alert my-att-alert--error">{error}</div>}
       {message && <div className="my-att-alert my-att-alert--success">{message}</div>}
-      {balance && (
+      {/*balance && (
         <section className="my-att-leave-bank">
           <div className="my-att-section-head">
             <div>
@@ -177,14 +177,33 @@ export default function MyAttendance() {
             </p>
           )}
         </section>
-      )}
+      )*/}
 
       {showLeave && (
         <form id="my-att-leave-form" className="my-att-leave-form" onSubmit={submitLeave}>
-          <h3>Apply for Leave</h3>
+          <div className="my-att-form-heading">
+            <h3>Apply for Leave</h3>
+            <span>{balance?.isProbation ? 'Probation' : balance?.isFullTime ? 'Full-time' : 'Leave Balance'}</span>
+          </div>
+
+          {balance && (
+            <div className="my-att-mini-bank">
+              <div className="my-att-mini-bank-card sick">
+                <span>Sick Leaves</span>
+                <strong>{balance.isProbation ? balance.probationSickRemaining : balance.paidSickRemaining}</strong>
+                <small>Available</small>
+              </div>
+
+              <div className="my-att-mini-bank-card privileged">
+                <span>Privileged Leaves</span>
+                <strong>{balance.privilegedRemaining}</strong>
+                <small>Available</small>
+              </div>
+            </div>
+          )}
           <label>Leave Type
             <select value={form.leaveType} onChange={(e) => setField('leaveType', e.target.value)}>
-              <option value="paid_sick">Paid Sick Leave</option>
+              <option value="paid_sick">Sick Leave</option>
               {(balance?.isProbation || balance?.isFullTime) && <option value="privileged">Privileged Leave</option>}
             </select>
           </label>
