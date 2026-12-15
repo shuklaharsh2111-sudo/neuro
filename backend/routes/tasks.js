@@ -77,7 +77,7 @@ async function removeUnreferenced(taskId, before, task) {
   const still = storedFiles(task)
   for (const [id, meta] of before) {
     if (still.has(id)) continue
-    await fs.rm(filePath(taskId, meta), { force: true }).catch(() => {})
+    await fs.rm(filePath(taskId, meta), { force: true }).catch(() => { })
   }
 }
 
@@ -181,10 +181,10 @@ async function cleanDeliverableMeta(v, count) {
   }
   const found = wanted.size
     ? new Set(
-        (await User.find({ _id: { $in: [...wanted] }, isActive: { $ne: false } }).select('_id')).map((u) =>
-          String(u._id)
-        )
+      (await User.find({ _id: { $in: [...wanted] }, isActive: { $ne: false } }).select('_id')).map((u) =>
+        String(u._id)
       )
+    )
     : new Set()
 
   const out = []
@@ -232,10 +232,10 @@ async function readFields(body = {}) {
     f.reminder =
       preset === 'custom'
         ? {
-            preset,
-            amount: Math.max(1, Math.min(1000, Number(r.amount) || 1)),
-            unit: REMINDER_UNITS.includes(r.unit) ? r.unit : 'days',
-          }
+          preset,
+          amount: Math.max(1, Math.min(1000, Number(r.amount) || 1)),
+          unit: REMINDER_UNITS.includes(r.unit) ? r.unit : 'days',
+        }
         : { preset, amount: null, unit: '' }
   }
   if ('company' in body) {
@@ -433,7 +433,8 @@ router.get('/team', async (req, res) => {
 })
 
 router.get('/', async (req, res) => {
-  const filter = visibleTo(req.user)
+  const isAdmin = ['admin', 'superadmin'].includes(String(req.user.role || '').toLowerCase())
+  const filter = isAdmin ? {} : visibleTo(req.user)
   if (req.query.company) {
     if (!validId(req.query.company)) throw bad('Invalid brand')
     filter.company = req.query.company
@@ -816,7 +817,7 @@ router.delete('/:id', async (req, res) => {
       : { _id: req.params.id, $or: [{ assignedTo: req.user._id }, { createdBy: req.user._id }] }
   const task = await Task.findOneAndDelete(filter)
   if (!task) return res.status(404).json({ message: 'Task not found' })
-  await fs.rm(path.join(UPLOAD_ROOT, String(task._id)), { recursive: true, force: true }).catch(() => {})
+  await fs.rm(path.join(UPLOAD_ROOT, String(task._id)), { recursive: true, force: true }).catch(() => { })
   res.json({ message: 'Task deleted' })
 })
 
