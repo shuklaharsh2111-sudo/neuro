@@ -712,27 +712,31 @@ html[data-theme='dark'] .brand-section {
   }
 }
 
-/* ---------- Minimal Circle Logo Cards + Right Toast ---------- */
+/* ---------- Minimal Circle Logo Cards + Non-Overlapping Right Toast ---------- */
 .brand-management-page .au-list {
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-start;
-  gap: 20px;
+  gap: 18px;
   align-items: flex-start;
   overflow: visible;
 }
 
 .brand-management-page .au-card {
   position: relative;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
   width: auto;
-  min-width: 96px;
-  max-width: 120px;
+  min-width: 0;
+  max-width: none;
   padding: 10px 8px;
-  gap: 0;
   background: transparent;
   border: 0;
   box-shadow: none;
   overflow: visible;
+  transition: gap 0.16s ease;
 }
 
 .brand-management-page .au-card:hover {
@@ -746,6 +750,8 @@ html[data-theme='dark'] .brand-section {
   align-items: center;
   justify-content: center;
   gap: 7px;
+  width: 96px;
+  flex-shrink: 0;
 }
 
 /* Gol (Circle) Logo */
@@ -796,42 +802,37 @@ html[data-theme='dark'] .brand-section {
   display: none;
 }
 
-/* Hamesha Logo ke Right Side mein Toast */
+/* Non-overlapping Right Toast (in-flow jab open ho taaki aage ke cards shift hon) */
 .brand-toast {
-  position: absolute;
-  top: 6px;
-  left: calc(100% + 10px);
+  position: relative;
+  top: 4px;
+  left: auto;
   right: auto;
   z-index: 40;
-  width: 230px;
+  width: 225px;
+  max-width: calc(100vw - 140px);
+  flex-shrink: 0;
   padding: 10px 12px;
   background: #111827;
   color: #f9fafb;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 10px;
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.24);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.2);
   text-align: left;
   font-size: 11.5px;
   line-height: 1.45;
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transform: translateX(-6px);
-  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s ease;
+  display: none;
 }
 
 .brand-management-page .au-card.is-toast-open .brand-toast,
 .brand-management-page .au-card:focus-within .brand-toast {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-  transform: translateX(0);
+  display: block;
 }
 
 .brand-toast::before {
   content: '';
   position: absolute;
-  top: 20px;
+  top: 18px;
   left: -5px;
   right: auto;
   width: 9px;
