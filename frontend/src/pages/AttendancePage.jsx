@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import axios from 'axios'
-import { Check, ChevronDown, ChevronRight, Plus, RefreshCw, Search, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronRight, RefreshCw, Search, X } from 'lucide-react'
 import '../styles/admin.css'
 import '../styles/adminusers.css'
 import { roleLabel } from '../utils/roles'
@@ -720,22 +720,26 @@ function PeriodAttendance({ base, mode }) {
 const LEAVE_TONE = { pending: 'left', approved: 'online', rejected: 'absent' }
 const LEAVE_LABEL = { pending: 'Pending', approved: 'Approved', rejected: 'Rejected' }
 
+// Performance from approved/total tasks: under 50% = Poor, 50% to under 75% = Average, 75% and above = Good.
+const performanceOf = ({ approved = 0, total = 0 } = {}) => {
+  if (!total) return { label: 'No tasks', tone: 'left', pct: null }
+  const pct = Math.round((approved / total) * 100)
+  const ratio = approved / total
+  if (ratio < 0.5) return { label: 'Poor', tone: 'absent', pct }
+  if (ratio < 0.75) return { label: 'Average', tone: 'left', pct }
+  return { label: 'Good', tone: 'online', pct }
+}
+
 const leaveDates = (l) =>
   l.fromDate === l.toDate ? shortDay(l.fromDate) : `${shortDay(l.fromDate)} – ${shortDay(l.toDate)}`
 
-const emptyLeaveForm = () => ({ employee: '', dayType: 'full', fromDate: dayKey(new Date()), toDate: dayKey(new Date()), reason: '' })
-
 function LeaveRequests({ base }) {
   const [data, setData] = useState(null)
-  const [people, setPeople] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
   const [status, setStatus] = useState('all')
   const [query, setQuery] = useState('')
-  const [showForm, setShowForm] = useState(false)
-  const [form, setForm] = useState(emptyLeaveForm)
-  const [saving, setSaving] = useState(false)
   const [busyId, setBusyId] = useState('')
 
   useEffect(() => {
@@ -756,12 +760,6 @@ function LeaveRequests({ base }) {
       clearTimeout(t)
     }
   }, [base, reloadKey])
-
-  // Employees for the "New request" form.
-  useEffect(() => {
-    if (!showForm || people.length) return
-    axios.get(`${base}/today`, api).then(({ data }) => setPeople(data.people || [])).catch(() => {})
-  }, [base, showForm, people.length])
 
   const leaves = useMemo(() => data?.leaves || [], [data])
   const counts = data?.counts || { pending: 0, approved: 0, rejected: 0 }
@@ -789,28 +787,6 @@ function LeaveRequests({ base }) {
     }
   }
 
-  const submit = async () => {
-    setSaving(true)
-    try {
-      await axios.post(`${base}/leaves`, form, api)
-      setForm(emptyLeaveForm())
-      setShowForm(false)
-      setError('')
-      setReloadKey((k) => k + 1)
-    } catch (err) {
-      setError(errMsg(err))
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const setField = (k, v) =>
-    setForm((f) => {
-      const next = { ...f, [k]: v }
-      if (next.dayType === 'half' || next.toDate < next.fromDate) next.toDate = next.fromDate
-      return next
-    })
-
   return (
     <>
       <SubHead
@@ -835,53 +811,19 @@ function LeaveRequests({ base }) {
 
       <div className="att-toolbar">
         <SearchBox value={query} onChange={setQuery} placeholder="Search name, ID, department…" />
-        <button type="button" className="att-add" onClick={() => setShowForm((v) => !v)}>
-          {showForm ? <X size={14} /> : <Plus size={14} />} {showForm ? 'Close' : 'New request'}
-        </button>
       </div>
-
-      {showForm && (
-        <div className="att-form">
-          <label>Employee
-            <select className="select" value={form.employee} onChange={(e) => setField('employee', e.target.value)}>
-              <option value="">Select employee…</option>
-              {people.map((p) => (
-                <option key={p.id} value={p.id}>{p.employeeId ? `${p.employeeId} · ` : ''}{p.name}</option>
-              ))}
-            </select>
-          </label>
-          <label>Type
-            <select className="select" value={form.dayType} onChange={(e) => setField('dayType', e.target.value)}>
-              <option value="full">Full day</option>
-              <option value="half">Half day</option>
-            </select>
-          </label>
-          <label>From
-            <input type="date" className="date-nav__input" value={form.fromDate} onChange={(e) => setField('fromDate', e.target.value)} />
-          </label>
-          <label>To
-            <input type="date" className="date-nav__input" value={form.toDate} min={form.fromDate} disabled={form.dayType === 'half'} onChange={(e) => setField('toDate', e.target.value)} />
-          </label>
-          <label className="att-form__wide">Reason
-            <input className="date-nav__input" maxLength={500} value={form.reason} onChange={(e) => setField('reason', e.target.value)} placeholder="Optional" />
-          </label>
-          <button type="button" className="att-add att-add--solid" disabled={saving || !form.employee} onClick={submit}>
-            {saving ? 'Saving…' : 'Submit request'}
-          </button>
-        </div>
-      )}
 
       <div className="au-table-card">
         <table className="au-table">
           <thead>
             <tr>
               <IdentityHead />
-              <th>Leave</th><th>Reason</th><th>Status</th><th>Action</th>
+              <th>Leave</th><th>Reason</th><th>Task Status</th><th>Performance Status</th><th>Status</th><th>Action</th>
             </tr>
           </thead>
           <tbody>
-            {loading && !data && <EmptyRow cols={8}>Loading leave requests…</EmptyRow>}
-            {data && shown.length === 0 && <EmptyRow cols={8}>No leave requests.</EmptyRow>}
+            {loading && !data && <EmptyRow cols={10}>Loading leave requests…</EmptyRow>}
+            {data && shown.length === 0 && <EmptyRow cols={10}>No leave requests.</EmptyRow>}
             {shown.map((l) => (
               <tr key={l.id}>
                 <IdentityCells r={l.employee} />
@@ -893,21 +835,50 @@ function LeaveRequests({ base }) {
                 </td>
                 <td className="au-td-muted att-reason">{l.reason || '—'}</td>
                 <td>
+                  <div className="att-leave att-tasks" title={`${l.taskStatus?.approved ?? 0} of ${l.taskStatus?.total ?? 0} tasks approved`}>
+                    <strong>{l.taskStatus?.approved ?? 0}/{l.taskStatus?.total ?? 0}</strong>
+                    <span>approved</span>
+                  </div>
+                </td>
+                <td>
+                  {(() => {
+                    const perf = performanceOf(l.taskStatus)
+                    return (
+                      <>
+                        <Pill tone={perf.tone}>{perf.label}</Pill>
+                        {perf.pct !== null && <small className="au-td-muted att-by">{perf.pct}% approved</small>}
+                      </>
+                    )
+                  })()}
+                </td>
+                <td>
                   <Pill tone={LEAVE_TONE[l.status]}>{LEAVE_LABEL[l.status]}</Pill>
                   {l.reviewedBy && <small className="au-td-muted att-by">by {l.reviewedBy.name}</small>}
                 </td>
                 <td>
-                  <div className="att-actions">
-                    {l.status !== 'approved' && (
-                      <button type="button" className="att-act att-act--ok" disabled={busyId === l.id} onClick={() => review(l.id, 'approved')}>
-                        <Check size={13} /> Approve
-                      </button>
-                    )}
-                    {l.status !== 'rejected' && (
-                      <button type="button" className="att-act att-act--no" disabled={busyId === l.id} onClick={() => review(l.id, 'rejected')}>
-                        <X size={13} /> Reject
-                      </button>
-                    )}
+                  <div className="att-toggle" role="group" aria-label="Approve or reject leave">
+                    <button
+                      type="button"
+                      className={`att-toggle__opt att-toggle__opt--ok${l.status === 'approved' ? ' is-active' : ''}`}
+                      aria-pressed={l.status === 'approved'}
+                      aria-label="Approve"
+                      title="Approve"
+                      disabled={busyId === l.id}
+                      onClick={() => l.status !== 'approved' && review(l.id, 'approved')}
+                    >
+                      <Check size={16} />
+                    </button>
+                    <button
+                      type="button"
+                      className={`att-toggle__opt att-toggle__opt--no${l.status === 'rejected' ? ' is-active' : ''}`}
+                      aria-pressed={l.status === 'rejected'}
+                      aria-label="Reject"
+                      title="Reject"
+                      disabled={busyId === l.id}
+                      onClick={() => l.status !== 'rejected' && review(l.id, 'rejected')}
+                    >
+                      <X size={16} />
+                    </button>
                   </div>
                 </td>
               </tr>

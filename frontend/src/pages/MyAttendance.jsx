@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import axios from 'axios'
-import { CalendarDays, Clock3, LogIn, LogOut, Plus, RefreshCw, X } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { Plus, RefreshCw, X } from 'lucide-react'
 import '../styles/myAttendance.css'
 
 const api = { withCredentials: true }
@@ -124,6 +125,15 @@ export default function MyAttendance() {
           <button type="button" className="my-att-btn my-att-btn--icon" onClick={() => setReload((v) => v + 1)} title="Refresh">
             <RefreshCw size={16} />
           </button>
+          <button
+            type="button"
+            className="my-att-btn my-att-btn--primary my-att-apply-leave"
+            onClick={() => setShowLeave(true)}
+            aria-expanded={showLeave}
+            aria-controls="my-att-leave-form"
+          >
+            <Plus size={16} /> Apply Leave
+          </button>
         </div>
       </header>
 
@@ -139,72 +149,69 @@ export default function MyAttendance() {
 
       {error && <div className="my-att-alert my-att-alert--error">{error}</div>}
       {message && <div className="my-att-alert my-att-alert--success">{message}</div>}
-      {/*balance && (
-        <section className="my-att-leave-bank">
-          <div className="my-att-section-head">
-            <div>
-              <h2>My Leave Bank</h2>
-              <p>Available leave balance as per your employment policy</p>
-            </div>
-            <span className="my-att-leave-policy">
-              {balance.isProbation ? 'Probation' : balance.isFullTime ? 'Full-time' : 'Not Eligible'}
-            </span>
-          </div>
-
-          <div className="my-att-bank-grid">
-            <div className="my-att-bank-card sick">
-              <span>Paid Sick Leaves</span>
-              <strong>{balance.isProbation ? balance.probationSickRemaining : balance.paidSickRemaining}</strong>
-              <small>Available out of {balance.isProbation ? 3 : balance.paidSickEntitlement}</small>
-            </div>
-
-            <div className="my-att-bank-card privileged">
-              <span>Privileged Leaves</span>
-              <strong>{balance.privilegedRemaining}</strong>
-              <small>Available out of {balance.privilegedEntitlement}</small>
-            </div>
-          </div>
-
-          {balance.isProbation && (
-            <p className="my-att-bank-note">
-              During probation (6 months), you get 3 Paid Sick Leaves and 3 Privileged Leaves — one leave per month, one full working day at a time.
-            </p>
-          )}
-
-          {balance.policyStart && (
-            <p className="my-att-bank-period">
-              Policy period: {balance.policyStart} to {balance.policyEnd}
-            </p>
-          )}
-        </section>
-      )*/}
-
-      {showLeave && (
-        <form id="my-att-leave-form" className="my-att-leave-form" onSubmit={submitLeave}>
+      {showLeave && createPortal(
+        <div className="my-att-modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setShowLeave(false) }}>
+        <form id="my-att-leave-form" className="my-att-leave-form" onSubmit={submitLeave} role="dialog" aria-modal="true" aria-label="Apply for leave">
           <div className="my-att-form-heading">
             <h3>Apply for Leave</h3>
-            <span>{balance?.isProbation ? 'Probation' : balance?.isFullTime ? 'Full-time' : 'Leave Balance'}</span>
+            <span>{balance?.isFirstYear ? 'First Year' : balance?.isRegular ? 'Regular' : 'Leave Balance'}</span>
+            <button type="button" className="my-att-form-close" onClick={() => setShowLeave(false)} aria-label="Close"><X size={18} /></button>
           </div>
 
           {balance && (
-            <div className="my-att-mini-bank">
-              <div className="my-att-mini-bank-card sick">
-                <span>Sick Leaves</span>
-                <strong>{balance.isProbation ? balance.probationSickRemaining : balance.paidSickRemaining}</strong>
-                <small>Available</small>
+            <div className="my-att-form-bank">
+              <div className="my-att-form-bank-title">My Leave Bank</div>
+
+              <div className="my-att-bank-grid">
+                <div className="my-att-bank-card sick">
+                  <span>Paid Sick Leaves</span>
+                  <strong>{balance.paidSickRemaining}</strong>
+                  <small>Available out of {balance.paidSickEntitlement} · Used {balance.paidSickUsed}</small>
+                </div>
+
+                {balance.privilegedEntitlement > 0 ? (
+                  <div className="my-att-bank-card privileged">
+                    <span>Privileged Leaves</span>
+                    <strong>{balance.privilegedRemaining}</strong>
+                    <small>Available out of {balance.privilegedEntitlement} · Used {balance.privilegedUsed}</small>
+                  </div>
+                ) : (
+                  <div className="my-att-bank-card privileged locked">
+                    <span>Privileged Leaves</span>
+                    <strong>Locked</strong>
+                    <small>{balance.privilegedStartsOn ? `Starts ${formatDate(balance.privilegedStartsOn)}` : 'Not available'}</small>
+                  </div>
+                )}
               </div>
 
-              <div className="my-att-mini-bank-card privileged">
-                <span>Privileged Leaves</span>
-                <strong>{balance.privilegedRemaining}</strong>
-                <small>Available</small>
-              </div>
+              {balance.upcoming && (
+                <div className="my-att-bank-upcoming">
+                  <strong>After 1 year of service</strong>
+                  <span>
+                    From {formatDate(balance.upcoming.startsOn)} you get {balance.upcoming.paidSick} Paid Sick + {balance.upcoming.privileged} Privileged Leaves every policy year.
+                  </span>
+                </div>
+              )}
+
+              {balance.isFirstYear && (
+                <p className="my-att-bank-note">
+                  In your first year you get {balance.paidSickEntitlement} Paid Sick Leaves — one leave per month, one full working day at a time.
+                </p>
+              )}
+
+              {balance.policyStart && (
+                <p className="my-att-bank-period">
+                  Policy period: {formatDate(balance.policyStart)} to {formatDate(balance.policyEnd)}
+                </p>
+              )}
             </div>
           )}
           <label>Leave Type
             <select value={form.leaveType} onChange={(e) => setField('leaveType', e.target.value)}>
               <option value="paid_sick">Sick Leave</option>
-              {(balance?.isProbation || balance?.isFullTime) && <option value="privileged">Privileged Leave</option>}
+              <option value="privileged" disabled={!(balance?.privilegedEntitlement > 0)}>
+                Privileged Leave{balance && !(balance.privilegedEntitlement > 0) ? ' (starts after 1 year)' : ''}
+              </option>
             </select>
           </label>
           <label>Day Type
@@ -227,6 +234,8 @@ export default function MyAttendance() {
             <button type="submit" className="my-att-btn my-att-btn--primary" disabled={saving}>{saving ? 'Submitting…' : 'Submit Request'}</button>
           </div>
         </form>
+        </div>,
+        document.body
       )}
 
       {loading ? <div className="my-att-empty">Loading attendance…</div> : tab === 'current' ? (
@@ -261,15 +270,6 @@ export default function MyAttendance() {
         )}
       </section>
 
-      <button
-        type="button"
-        className="my-att-btn my-att-btn--primary my-att-floating-leave"
-        onClick={() => setShowLeave((v) => !v)}
-        aria-expanded={showLeave}
-        aria-controls="my-att-leave-form"
-      >
-        {showLeave ? <X size={16} /> : <Plus size={16} />} {showLeave ? 'Close' : 'Apply Leave'}
-      </button>
     </div>
   )
 }
@@ -279,17 +279,16 @@ function CurrentView({ data }) {
   return (
     <>
       <div className="my-att-summary">
-
         <div className="my-att-summary-card">
-          <span className="my-att-summary-icon"><Clock3 size={18} /></span>
+          <div><small>Today</small><strong>{formatDate(data.date)}</strong></div>
+        </div>
+        <div className="my-att-summary-card">
           <div><small>Working Hours</small><strong>{data.workingHours}</strong></div>
         </div>
         <div className="my-att-summary-card">
-          <span className="my-att-summary-icon"><LogIn size={18} /></span>
           <div><small>First Login</small><strong>{data.loginTime}</strong></div>
         </div>
         <div className="my-att-summary-card">
-          <span className="my-att-summary-icon"><LogOut size={18} /></span>
           <div><small>Last Logout</small><strong>{data.logoutTime}</strong></div>
         </div>
       </div>

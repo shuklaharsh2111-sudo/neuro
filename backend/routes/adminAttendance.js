@@ -2,6 +2,7 @@ import { Router } from 'express'
 import User from '../models/User.js'
 import Session from '../models/Session.js'
 import Leave from '../models/Leave.js'
+import Task from '../models/Task.js'
 import presenceRoutes from './adminPresence.js'
 import mongoose from 'mongoose'
 import {
@@ -366,7 +367,33 @@ router.get('/range', async (req, res) => {
 /* ------------------------------ Leave requests ------------------------------ */
 
 const LEAVE_STATUSES = ['pending', 'approved', 'rejected']
-const leaveShape = (l) => ({
+// Tasks each employee has (owner or member) and how many of them are approved,
+// keyed by employee id. Shown as "approved/total" on the Leave requests table.
+const taskStatsFor = async (employeeIds) => {
+  const stats = new Map()
+  const ids = [...new Set(employeeIds.map(String))].map((id) => new mongoose.Types.ObjectId(id))
+  if (!ids.length) return stats
+
+  const rows = await Task.aggregate([
+    { $match: { $or: [{ assignedTo: { $in: ids } }, { members: { $in: ids } }] } },
+    { $project: { status: 1, people: { $setUnion: [['$assignedTo'], { $ifNull: ['$members', []] }] } } },
+    { $unwind: '$people' },
+    { $match: { people: { $in: ids } } },
+    {
+      $group: {
+        _id: '$people',
+        total: { $sum: 1 },
+        approved: { $sum: { $cond: [{ $eq: ['$status', 'approved'] }, 1, 0] } },
+      },
+    },
+  ])
+  for (const r of rows) stats.set(String(r._id), { total: r.total, approved: r.approved })
+  return stats
+}
+
+const leaveStats = (leaves) => taskStatsFor(leaves.map((l) => l.employee?._id).filter(Boolean))
+
+const leaveShape = (l, stats) => ({
   id: l._id,
   employee: l.employee
     ? { id: l.employee._id, name: l.employee.name, email: l.employee.email, role: l.employee.role, ...profileOf(l.employee) }
@@ -379,6 +406,7 @@ const leaveShape = (l) => ({
   reviewedBy: l.reviewedBy ? { id: l.reviewedBy._id, name: l.reviewedBy.name } : null,
   reviewedAt: l.reviewedAt,
   createdAt: l.createdAt,
+  taskStatus: (l.employee && stats?.get(String(l.employee._id))) || { total: 0, approved: 0 },
 })
 
 // List leave requests (?status=pending|approved|rejected, ?from=&to= to find ones overlapping that range).
@@ -408,7 +436,9 @@ router.get('/leaves', async (req, res) => {
   const counts = { pending: 0, approved: 0, rejected: 0 }
   for (const x of all) if (x._id in counts) counts[x._id] = x.n
 
-  res.json({ counts, leaves: leaves.filter((l) => l.employee).map(leaveShape) })
+  const shown = leaves.filter((l) => l.employee)
+  const stats = await leaveStats(shown)
+  res.json({ counts, leaves: shown.map((l) => leaveShape(l, stats)) })
 })
 
 // Log a leave request for an employee.
@@ -434,7 +464,7 @@ router.post('/leaves', async (req, res) => {
     reason: String(reason).slice(0, 500),
   })
   await leave.populate('employee', `name email role ${PROFILE_FIELDS}`)
-  res.status(201).json(leaveShape(leave))
+  res.status(201).json(leaveShape(leave, await leaveStats([leave])))
 })
 
 // Approve or reject (or put back to pending) a leave request.
@@ -454,7 +484,7 @@ router.patch('/leaves/:id', async (req, res) => {
     { path: 'employee', select: `name email role ${PROFILE_FIELDS}` },
     { path: 'reviewedBy', select: 'name' },
   ])
-  res.json(leaveShape(leave))
+  res.json(leaveShape(leave, await leaveStats([leave])))
 })
 
 export default router
