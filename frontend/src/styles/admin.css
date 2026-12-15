@@ -926,10 +926,31 @@ html[data-theme='dark'] .att-summary > div.att-summary__active { border-color: #
 .att-page .att-act:disabled { opacity: 0.5; cursor: wait; }
 .att-page .att-act--ok { color: #166534; background: #dcfce7; }
 .att-page .att-act--no { color: #b91c1c; background: #fee2e2; }
+
+/* one Approve | Reject toggle (pending = neither side selected) */
+.att-page .att-toggle {
+  display: inline-flex; padding: 3px; gap: 2px;
+  background: #f1f3f5; border-radius: 10px;
+}
+.att-page .att-toggle__opt {
+  display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 30px; padding: 0;
+  font: inherit; font-size: 12px; font-weight: 600; color: #6b7280;
+  background: transparent; border: 0; border-radius: 8px; cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.att-page .att-toggle__opt:hover:not(.is-active):not(:disabled) { background: rgba(15, 23, 42, 0.06); color: var(--text-h); }
+.att-page .att-toggle__opt:disabled { opacity: 0.6; cursor: wait; }
+.att-page .att-toggle__opt--ok.is-active { color: #fff; background: #16a34a; }
+.att-page .att-toggle__opt--no.is-active { color: #fff; background: #dc2626; }
 html[data-theme='dark'] .att-page .att-form { background: #1b1d22; }
 html[data-theme='dark'] .att-page .att-add { background: #202227; }
 html[data-theme='dark'] .att-page .att-act--ok { color: #86efac; background: #14301f; }
 html[data-theme='dark'] .att-page .att-act--no { color: #fca5a5; background: #3a1a1a; }
+html[data-theme='dark'] .att-page .att-toggle { background: #202227; }
+html[data-theme='dark'] .att-page .att-toggle__opt { color: #9098a5; }
+html[data-theme='dark'] .att-page .att-toggle__opt:hover:not(.is-active):not(:disabled) { background: rgba(255, 255, 255, 0.07); color: #eef0f4; }
+html[data-theme='dark'] .att-page .att-toggle__opt--ok.is-active { color: #fff; background: #15803d; }
+html[data-theme='dark'] .att-page .att-toggle__opt--no.is-active { color: #fff; background: #b91c1c; }
 
 /* ---------- Attendance: monthly charts ---------- */
 .att-page .att-charts { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; margin: 0 0 16px; }
