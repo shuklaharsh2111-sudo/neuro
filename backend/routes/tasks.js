@@ -9,6 +9,7 @@ import Task from '../models/Task.js'
 import User from '../models/User.js'
 import Company from '../models/Company.js'
 import { protect } from '../middleware/auth.js'
+import { superAdminConfig } from '../utils/superAdmin.js'
 
 const router = Router()
 router.use(protect)
@@ -80,6 +81,11 @@ async function removeUnreferenced(taskId, before, task) {
   }
 }
 
+// Only Client Servicing, admins and the super admin may create tasks (keep in sync with canCreateTask in frontend/src/utils/roles.js).
+const canCreateTask = (u) =>
+  ['admin', 'superadmin'].includes(u?.role) ||
+  String(u?.employment?.department || '').trim().toLowerCase() === 'client servicing'
+
 const REVIEW_ROLES = ['qc', 'mgmt', 'client']
 const REVIEW_STATES = ['approved', 'rejected', 'revision']
 const REMINDER_PRESETS = ['none', 'on_due', '15m', '30m', '60m', '1d', '2d', '1w', 'custom']
@@ -93,7 +99,7 @@ const validId = (id) => mongoose.isValidObjectId(id)
 function requireBrief(f) {
   if (!f.dueDate) throw bad('Due date is required')
   if (!f.description?.trim()) throw bad('Description is required')
-  if (!f.members?.length) throw bad('Assign at least one member')
+  if (!f.members?.length && !f.superAdmin) throw bad('Assign at least one member')
   if (!f.deliverables?.some((d) => d.trim())) throw bad('Add at least one deliverable')
 }
 
@@ -239,6 +245,7 @@ async function readFields(body = {}) {
     f.company = body.company
   }
   if ('members' in body) f.members = await cleanMembers(body.members)
+  if ('superAdmin' in body) f.superAdmin = body.superAdmin === true
   if ('references' in body) {
     f.references = { files: list(body.references?.files), links: list(body.references?.links, 1000) }
   }
@@ -386,6 +393,7 @@ export const serializeTask = (t) => ({
   assignedTo: idOf(t.assignedTo),
   createdBy: t.createdBy ? idOf(t.createdBy) : '',
   members: (t.members || []).map(idOf),
+  superAdmin: Boolean(t.superAdmin),
   // Owner first, then everyone added to the task (no duplicates).
   people: [t.assignedTo, ...(t.members || [])]
     .map(personOf)
@@ -417,7 +425,11 @@ export const serializeTask = (t) => ({
 // People who can be added to a task.
 router.get('/team', async (req, res) => {
   const users = await User.find({ isActive: { $ne: false } }).select('name').sort({ name: 1 })
-  res.json(users.map((u) => ({ id: String(u._id), name: u.name })))
+  const list = users.map((u) => ({ id: String(u._id), name: u.name }))
+  // The super admin (if switched on) is pinned first and marked special.
+  const sa = superAdminConfig()
+  if (sa) list.unshift({ id: 'superadmin', name: sa.name, special: true })
+  res.json(list)
 })
 
 router.get('/', async (req, res) => {
@@ -438,6 +450,9 @@ router.get('/:id', async (req, res) => {
 })
 
 router.post('/', async (req, res) => {
+  if (!canCreateTask(req.user)) {
+    return res.status(403).json({ message: 'Only Client Servicing, admins and the super admin can create tasks' })
+  }
   const body = req.body || {}
   if (!text(body.title)) throw bad('Title is required')
   if (!body.company) throw bad('Choose a brand for this task')

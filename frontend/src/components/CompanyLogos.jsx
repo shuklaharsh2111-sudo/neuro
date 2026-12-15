@@ -6,6 +6,7 @@ import TaskCards from './TaskCards'
 import ConfirmMoveModal from './ConfirmMoveModal'
 import axios from 'axios'
 import { getTaskStats, getCompanyOverdueTasks } from '../data/dashboardData'
+import { canCreateTask } from '../utils/roles'
 
 const STATUS_COLUMNS = [
   { status: 'new', stat: 'new', label: 'New', icon: CirclePlus },
@@ -249,8 +250,8 @@ export default function CompanyLogos({ user, companies = [], tasks = [], onTaskS
                         label={col.label}
                         value={stats[col.stat]}
                         icon={col.icon}
-                        onAction={col.status === 'new' ? () => setShowNewTask(true) : undefined}
-                        actionLabel={col.status === 'new' ? 'Add new task' : undefined}
+                        onAction={col.status === 'new' && canCreateTask(user) ? () => setShowNewTask(true) : undefined}
+                        actionLabel={col.status === 'new' && canCreateTask(user) ? 'Add new task' : undefined}
                       />
                       <TaskCards
                         tasks={companyTasks.filter((t) => t.status === col.status)}
@@ -301,7 +302,7 @@ export default function CompanyLogos({ user, companies = [], tasks = [], onTaskS
         />
       )}
 
-      {showNewTask && selected && (
+      {showNewTask && selected && canCreateTask(user) && (
         <NewTaskModal
           user={user}
           company={selected}

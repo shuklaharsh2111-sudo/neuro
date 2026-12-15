@@ -19,6 +19,7 @@ import {
   EyeOff,
   Maximize2,
   Download,
+  Crown,
 } from 'lucide-react'
 import DueCalendar from './DueCalendar'
 import DeliverablesTable, { alignMeta } from './DeliverablesTable'
@@ -554,9 +555,12 @@ function initialFrom(task) {
     reminder: task?.reminder?.preset || 'none',
     customAmount: task?.reminder?.amount || 3,
     customUnit: task?.reminder?.unit || 'days',
-    members: (task?.people || [])
-      .filter((p) => memberIds.includes(p.id))
-      .map((p) => ({ id: p.id, name: p.name })),
+    members: [
+      ...(task?.superAdmin ? [{ id: 'superadmin', name: 'Super Admin' }] : []),
+      ...(task?.people || [])
+        .filter((p) => memberIds.includes(p.id))
+        .map((p) => ({ id: p.id, name: p.name })),
+    ],
     description: task?.description || '',
     descriptionFiles: task?.descriptionFiles?.files || [],
     descriptionLinks: task?.descriptionFiles?.links || [],
@@ -848,7 +852,8 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
     dueDate,
     dueTime,
     reminder: { preset: reminder, amount: Number(customAmount), unit: customUnit },
-    members: members.map((m) => m.id),
+    members: members.filter((m) => m.id !== 'superadmin').map((m) => m.id),
+    superAdmin: members.some((m) => m.id === 'superadmin'),
     references: { files: references, links: referenceLinks },
     descriptionFiles: { files: desc.files, links: descriptionLinks },
     deliverables,
@@ -1205,10 +1210,14 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
                     {teamMembers.map((m) => {
                       const checked = members.some((x) => x.id === m.id)
                       return (
-                        <label key={m.id} className={`member-option${checked ? ' member-option--on' : ''}`}>
+                        <label
+                          key={m.id}
+                          className={`member-option${checked ? ' member-option--on' : ''}${m.special ? ' member-option--special' : ''}`}
+                        >
                           <input type="checkbox" checked={checked} onChange={() => toggleMember(m)} />
-                          <b>{initials(m.name)}</b>
+                          <b>{m.special ? <Crown size={13} /> : initials(m.name)}</b>
                           <span>{m.name}</span>
+                          {m.special && <em className="member-badge">Super Admin</em>}
                           {checked && <Check size={14} />}
                         </label>
                       )
@@ -1275,7 +1284,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved }) 
                     setDeliverables={setDeliverables}
                     meta={deliverableMeta}
                     setMeta={setDeliverableMeta}
-                    people={teamMembers}
+                    people={teamMembers.filter((m) => !m.special)}
                     currentUserId={user.id}
                     isLead={isLead}
                     onRemove={shiftSubmissions}

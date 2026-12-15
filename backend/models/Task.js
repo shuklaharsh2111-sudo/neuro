@@ -31,6 +31,8 @@ const taskSchema = new mongoose.Schema(
     assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     members: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+    // The super admin has no user record, so being assigned to a task is just this flag.
+    superAdmin: { type: Boolean, default: false },
 
     references: {
       files: { type: [String], default: [] },
