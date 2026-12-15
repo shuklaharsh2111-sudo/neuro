@@ -96,8 +96,6 @@ export default function UsersList({
               <th>FILES ATTACHED</th>
               <th>BGV STATUS</th>
               <th>ASSETS</th>
-              <th>CONTACT</th>
-              <th>REPORTING MANAGER</th>
               <th>JOINED</th>
               <th>PRESENT THIS MONTH</th>
               <th>TODAY</th>
@@ -113,8 +111,6 @@ export default function UsersList({
               const designation = u.employment?.designation?.trim()
               const displayRole = designation || roleLabel(u.role)
               const showRoleTag = Boolean(designation && u.role && u.role !== 'user')
-              const contact = u.personal?.mobile || u.personal?.personalMobile || '—'
-              const reportingManager = u.employment?.reportingManager?.name || u.manager?.name || '—'
               const joined = fmtJoined(u.employment?.joiningDate || u.createdAt)
               const monthly = monthlyAttendance[id]
               const present = monthly?.present ?? 0
@@ -160,10 +156,6 @@ export default function UsersList({
                   <td><BgvBadge status={u.verification?.status} /></td>
 
                   <td className="au-nowrap">{assetCount}</td>
-
-                  <td className="au-td-muted">{contact}</td>
-
-                  <td className="au-td-muted">{reportingManager}</td>
 
                   <td className="au-td-muted au-nowrap">{joined}</td>
 
