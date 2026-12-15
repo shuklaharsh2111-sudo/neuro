@@ -198,9 +198,10 @@ export default function AdminCompanies() {
   const [busy, setBusy] = useState(false)
   const [expandedAccounts, setExpandedAccounts] = useState([0])
   const fileRef = useRef(null)
-
   const [delTarget, setDelTarget] = useState(null)
   const [delBusy, setDelBusy] = useState(false)
+  const [agreementFiles, setAgreementFiles] = useState({})
+  const [openToastId, setOpenToastId] = useState(null)
 
   useEffect(() => {
     axios.get('/api/admin/companies', api)
@@ -222,48 +223,48 @@ export default function AdminCompanies() {
 
   const shownPreview = logo ? preview : removeLogo ? '' : editing?.logo || ''
 
-const updateRoot = (key, value) =>
-  setForm(f => ({ ...f, [key]: value }))
+  const updateRoot = (key, value) =>
+    setForm(f => ({ ...f, [key]: value }))
 
-const updateNested = (section, key, value) =>
-  setForm(f => ({
-    ...f,
-    [section]: { ...f[section], [key]: value }
-  }))
+  const updateNested = (section, key, value) =>
+    setForm(f => ({
+      ...f,
+      [section]: { ...f[section], [key]: value }
+    }))
 
-const updateContact = (type, key, value) =>
-  setForm(f => ({
-    ...f,
-    pocDetails: {
-      ...f.pocDetails,
-      [type]: { ...f.pocDetails[type], [key]: value }
-    }
-  }))
+  const updateContact = (type, key, value) =>
+    setForm(f => ({
+      ...f,
+      pocDetails: {
+        ...f.pocDetails,
+        [type]: { ...f.pocDetails[type], [key]: value }
+      }
+    }))
 
-const updateAccount = (index, key, value) =>
-  setForm(f => ({
-    ...f,
-    accounts: f.accounts.map((a, i) =>
-      i === index ? { ...a, [key]: value } : a
-    )
-  }))
+  const updateAccount = (index, key, value) =>
+    setForm(f => ({
+      ...f,
+      accounts: f.accounts.map((a, i) =>
+        i === index ? { ...a, [key]: value } : a
+      )
+    }))
 
-const updateAccountNested = (index, section, key, value) =>
-  setForm(f => ({
-    ...f,
-    accounts: f.accounts.map((a, i) =>
-      i === index
-        ? { ...a, [section]: { ...a[section], [key]: value } }
-        : a
-    )
-  }))
+  const updateAccountNested = (index, section, key, value) =>
+    setForm(f => ({
+      ...f,
+      accounts: f.accounts.map((a, i) =>
+        i === index
+          ? { ...a, [section]: { ...a[section], [key]: value } }
+          : a
+      )
+    }))
 
-const updateServiceDetail = (index, service, key, value) =>
-  setForm(f => ({
-    ...f,
-    accounts: f.accounts.map((a, i) =>
-      i === index
-        ? {
+  const updateServiceDetail = (index, service, key, value) =>
+    setForm(f => ({
+      ...f,
+      accounts: f.accounts.map((a, i) =>
+        i === index
+          ? {
             ...a,
             serviceDetails: {
               ...a.serviceDetails,
@@ -273,16 +274,16 @@ const updateServiceDetail = (index, service, key, value) =>
               }
             }
           }
-        : a
-    )
-  }))
+          : a
+      )
+    }))
 
-const updateProjectDetail = (index, service, key, value) =>
-  setForm(f => ({
-    ...f,
-    accounts: f.accounts.map((a, i) =>
-      i === index
-        ? {
+  const updateProjectDetail = (index, service, key, value) =>
+    setForm(f => ({
+      ...f,
+      accounts: f.accounts.map((a, i) =>
+        i === index
+          ? {
             ...a,
             projectDetails: {
               ...a.projectDetails,
@@ -292,11 +293,12 @@ const updateProjectDetail = (index, service, key, value) =>
               }
             }
           }
-        : a
-    )
-  }))
+          : a
+      )
+    }))
 
   const resetForm = () => {
+    setAgreementFiles({})
     setFormOpen(false)
     setEditing(null)
     setForm(emptyForm())
@@ -362,6 +364,9 @@ const updateProjectDetail = (index, service, key, value) =>
 
       const body = new FormData()
       body.append('data', JSON.stringify(payload))
+      Object.entries(agreementFiles).forEach(([index, file]) => {
+        if (file) body.append(`agreement_${index}`, file)
+      })
       if (logo) body.append('logo', logo)
       if (editing && removeLogo && !logo) body.append('removeLogo', 'true')
 
@@ -411,61 +416,435 @@ const updateProjectDetail = (index, service, key, value) =>
       {error && <p className="form-error" role="alert">{error}</p>}
       {notice && <p className="success-message" role="status">{notice}</p>}
 
+
       {formOpen && (
         <form className="au-form brand-questionnaire" onSubmit={submit}>
           <div className="au-form-head">
-            <h3><Building2 size={18} /> {editing ? `Edit ${editing.name}` : 'New Brand Questionnaire'}</h3>
+            <h3>
+              <Building2 size={18} />
+              {editing ? `Edit ${editing.name}` : 'New Brand Questionnaire'}
+            </h3>
             <p>Complete the relevant sections. Fields marked * are required.</p>
           </div>
 
-          <Section number="01" title="Brand Information" description="Basic brand identity and account structure." icon={Building2}>
-            <div className="brand-grid">
-              <Field label="Brand Name" value={form.name} onChange={v => updateRoot('name', v)} required placeholder="e.g. Lumina Creative" />
-              <Field label="Industry" value={form.industry} onChange={v => updateRoot('industry', v)} options={industries} required />
-              <Field label="Sector" value={form.sector} onChange={v => updateRoot('sector', v)} options={sectors[form.industry] || ['Other']} />
-              <Field label="Website" value={form.website} onChange={v => updateRoot('website', v)} placeholder="https://brand.com" />
-              <Field label="Company Email" type="email" value={form.email} onChange={v => updateRoot('email', v)} placeholder="hello@brand.com" />
-              <Field label="Default Account Type" value={form.accountType} onChange={v => updateRoot('accountType', v)} options={['Retainer', 'Project', 'Mixed']} />
+          <Section
+            number="01"
+            title="Brand Logo"
+            description="Upload and preview the brand logo."
+            icon={ImagePlus}
+          >
+            <div className="au-avatar-pick">
+              <div className="ac-logo-preview">
+                {shownPreview
+                  ? <img src={shownPreview} alt="Logo preview" />
+                  : <span>{initialsOf(form.name)}</span>}
+              </div>
+
+              <label className="ac-upload">
+                <ImagePlus size={15} />
+                {shownPreview ? 'Change logo' : 'Upload logo'}
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={pickLogo}
+                  hidden
+                />
+              </label>
+
+              {shownPreview ? (
+                <button
+                  type="button"
+                  className="ac-link"
+                  onClick={() => {
+                    setLogo(null)
+                    setPreview('')
+                    if (editing?.logo) setRemoveLogo(true)
+                    if (fileRef.current) fileRef.current.value = ''
+                  }}
+                >
+                  Remove logo
+                </button>
+              ) : (
+                <small>JPG, PNG or WEBP · max 1 MB</small>
+              )}
             </div>
-            <div className="brand-account-toolbar"><h4>Brand Accounts</h4><button type="button" className="btn btn--primary" onClick={() => { updateRoot('accounts', [...form.accounts, emptyAccount()]); setExpandedAccounts(v => [...v, form.accounts.length]) }}><Plus size={15} /> Add Retainer / Project</button></div>
-            <p className="brand-hint">A brand can have multiple Retainer and Project accounts simultaneously.</p>
+          </Section>
+
+          <Section
+            number="02"
+            title="Brand Information"
+            description="Basic brand identity and primary point of contact."
+            icon={Building2}
+          >
+            <div className="brand-grid">
+              <Field
+                label="Brand Name"
+                value={form.name}
+                onChange={v => updateRoot('name', v)}
+                required
+                placeholder="e.g. Lumina Creative"
+              />
+
+              <label className="x-field">
+                <span>Industry *</span>
+                <select
+                  value={industries.includes(form.industry) ? form.industry : form.industry ? 'Other' : ''}
+                  onChange={e => {
+                    const value = e.target.value
+                    updateRoot('industry', value === 'Other' ? '' : value)
+                    updateRoot('sector', '')
+                  }}
+                  required={!form.industry}
+                >
+                  <option value="">Select Industry</option>
+                  {industries.filter(x => x !== 'Other').map(x => (
+                    <option key={x} value={x}>{x}</option>
+                  ))}
+                  <option value="Other">Other</option>
+                </select>
+              </label>
+
+              {(!industries.includes(form.industry) || !form.industry) && (
+                <Field
+                  label="Custom Industry"
+                  value={form.industry}
+                  onChange={v => updateRoot('industry', v)}
+                  required
+                  placeholder="Enter industry"
+                />
+              )}
+
+              <label className="x-field">
+                <span>Sector</span>
+                <select
+                  value={
+                    (sectors[form.industry] || []).includes(form.sector)
+                      ? form.sector
+                      : form.sector ? 'Other' : ''
+                  }
+                  onChange={e => {
+                    const value = e.target.value
+                    updateRoot('sector', value === 'Other' ? '' : value)
+                  }}
+                >
+                  <option value="">Select Sector</option>
+                  {(sectors[form.industry] || []).filter(x => x !== 'Other').map(x => (
+                    <option key={x} value={x}>{x}</option>
+                  ))}
+                  <option value="Other">Other</option>
+                </select>
+              </label>
+
+              {(!(sectors[form.industry] || []).includes(form.sector) || !form.sector) && (
+                <Field
+                  label="Custom Sector"
+                  value={form.sector}
+                  onChange={v => updateRoot('sector', v)}
+                  placeholder="Enter sector"
+                />
+              )}
+
+              <Field
+                label="Website"
+                value={form.website}
+                onChange={v => updateRoot('website', v)}
+                placeholder="https://brand.com"
+              />
+            </div>
+
+            <div className="brand-service-panel">
+              <h4>Person of Contact</h4>
+              <div className="brand-grid">
+                <Field
+                  label="Name"
+                  value={form.pocDetails.primary.name}
+                  onChange={v => updateContact('primary', 'name', v)}
+                  placeholder="Contact person name"
+                />
+                <Field
+                  label="Designation"
+                  value={form.pocDetails.primary.designation}
+                  onChange={v => updateContact('primary', 'designation', v)}
+                  placeholder="e.g. Marketing Manager"
+                />
+                <Field
+                  label="Email"
+                  type="email"
+                  value={form.pocDetails.primary.email}
+                  onChange={v => updateContact('primary', 'email', v)}
+                  placeholder="contact@brand.com"
+                />
+                <Field
+                  label="Mobile"
+                  value={form.pocDetails.primary.mobile}
+                  onChange={v => updateContact('primary', 'mobile', v)}
+                  placeholder="Contact number"
+                />
+              </div>
+            </div>
+
+            <div className="brand-account-toolbar">
+              <h4>Brand Accounts</h4>
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() => {
+                  updateRoot('accounts', [...form.accounts, emptyAccount()])
+                  setExpandedAccounts(v => [...v, form.accounts.length])
+                }}
+              >
+                <Plus size={15} /> Add Retainer / Project
+              </button>
+            </div>
+
+            <p className="brand-hint">
+              A brand can have multiple Retainer and Project accounts simultaneously.
+            </p>
+
             {form.accounts.map((account, index) => (
               <div className="brand-account-card" key={index}>
-                <button type="button" className="brand-account-head" onClick={() => setExpandedAccounts(v => v.includes(index) ? v.filter(x => x !== index) : [...v, index])}>
-                  <span><BriefcaseBusiness size={17} /> Account {index + 1}: {account.accountName || account.accountType}</span>
-                  {expandedAccounts.includes(index) ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                <button
+                  type="button"
+                  className="brand-account-head"
+                  onClick={() =>
+                    setExpandedAccounts(v =>
+                      v.includes(index)
+                        ? v.filter(x => x !== index)
+                        : [...v, index]
+                    )
+                  }
+                >
+                  <span>
+                    <BriefcaseBusiness size={17} />
+                    Account {index + 1}: {account.accountName || account.accountType}
+                  </span>
+                  {expandedAccounts.includes(index)
+                    ? <ChevronUp size={18} />
+                    : <ChevronDown size={18} />}
                 </button>
+
                 {expandedAccounts.includes(index) && (
                   <div className="brand-grid">
-                    <Field label="Account Name" value={account.accountName} onChange={v => updateAccount(index, 'accountName', v)} placeholder="e.g. Social Media Retainer" />
-                    <Field label="Account Type" value={account.accountType} onChange={v => updateAccount(index, 'accountType', v)} options={['Retainer', 'Project']} required />
-                    <Field label="Account Status" value={account.status} onChange={v => updateAccount(index, 'status', v)} options={['Onboarding', 'Active', 'Completed', 'On Hold']} />
-                    <button type="button" className="btn btn--danger brand-remove-account" disabled={form.accounts.length === 1} onClick={() => { updateRoot('accounts', form.accounts.filter((_, i) => i !== index)); setExpandedAccounts(v => v.filter(x => x !== index).map(x => x > index ? x - 1 : x)) }}><Trash2 size={15} /> Remove Account</button>
+                    <Field
+                      label="Account Name"
+                      value={account.accountName}
+                      onChange={v => updateAccount(index, 'accountName', v)}
+                      placeholder="e.g. Social Media Retainer"
+                    />
+
+                    <Field
+                      label="Account Type"
+                      value={account.accountType}
+                      onChange={v => updateAccount(index, 'accountType', v)}
+                      options={['Retainer', 'Project']}
+                      required
+                    />
+
+                    <Field
+                      label="Account Status"
+                      value={account.status}
+                      onChange={v => updateAccount(index, 'status', v)}
+                      options={['Onboarding', 'Active', 'Completed', 'On Hold']}
+                    />
+
+                    <button
+                      type="button"
+                      className="btn btn--danger brand-remove-account"
+                      disabled={form.accounts.length === 1}
+                      onClick={() => {
+                        updateRoot('accounts', form.accounts.filter((_, i) => i !== index))
+                        setExpandedAccounts(v =>
+                          v.filter(x => x !== index).map(x => x > index ? x - 1 : x)
+                        )
+                      }}
+                    >
+                      <Trash2 size={15} /> Remove Account
+                    </button>
+
+                    <div className="brand-service-panel brand-sow">
+                      <div className="brand-account-toolbar">
+                        <h4>Scope of Work</h4>
+                        <button
+                          type="button"
+                          className="btn btn--primary"
+                          onClick={() => {
+                            const rows = account.scopeOfWork || []
+                            updateAccount(index, 'scopeOfWork', [
+                              ...rows,
+                              { service: '', platform: '', quantity: '' }
+                            ])
+                          }}
+                        >
+                          <Plus size={15} /> Add Scope
+                        </button>
+                      </div>
+
+                      <div className="brand-sow-table-wrap">
+                        <table className="brand-sow-table">
+                          <thead>
+                            <tr>
+                              <th>Services</th>
+                              <th>Platforms</th>
+                              <th>Quantity</th>
+                              <th>Action</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {(account.scopeOfWork || []).map((row, rowIndex) => (
+                              <tr key={rowIndex}>
+                                <td>
+                                  <select
+                                    value={row.service || ''}
+                                    onChange={e => {
+                                      const rows = [...(account.scopeOfWork || [])]
+                                      rows[rowIndex] = { ...rows[rowIndex], service: e.target.value }
+                                      updateAccount(index, 'scopeOfWork', rows)
+                                    }}
+                                  >
+                                    <option value="">Select Service</option>
+                                    {(account.accountType === 'Retainer'
+                                      ? retainerServices
+                                      : projectServices
+                                    ).map(service => (
+                                      <option key={service} value={service}>{service}</option>
+                                    ))}
+                                  </select>
+                                </td>
+
+                                <td>
+                                  <select
+                                    value={row.platform || ''}
+                                    onChange={e => {
+                                      const rows = [...(account.scopeOfWork || [])]
+                                      rows[rowIndex] = { ...rows[rowIndex], platform: e.target.value }
+                                      updateAccount(index, 'scopeOfWork', rows)
+                                    }}
+                                  >
+                                    <option value="">Select Platform</option>
+                                    {platforms.map(platform => (
+                                      <option key={platform} value={platform}>{platform}</option>
+                                    ))}
+                                  </select>
+                                </td>
+
+                                <td>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    value={row.quantity ?? ''}
+                                    onChange={e => {
+                                      const rows = [...(account.scopeOfWork || [])]
+                                      rows[rowIndex] = { ...rows[rowIndex], quantity: e.target.value }
+                                      updateAccount(index, 'scopeOfWork', rows)
+                                    }}
+                                    placeholder="Qty"
+                                  />
+                                </td>
+
+                                <td>
+                                  <button
+                                    type="button"
+                                    className="icon-btn icon-btn--danger"
+                                    title="Remove scope"
+                                    onClick={() =>
+                                      updateAccount(
+                                        index,
+                                        'scopeOfWork',
+                                        (account.scopeOfWork || []).filter((_, i) => i !== rowIndex)
+                                      )
+                                    }
+                                  >
+                                    <Trash2 size={15} />
+                                  </button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+
                     {account.accountType === 'Retainer' ? (
                       <>
-                        <MultiSelect label="Retainer Scope of Work" options={retainerServices} value={account.services || []} onChange={v => updateAccount(index, 'services', v)} />
+                        <MultiSelect
+                          label="Retainer Services"
+                          options={retainerServices}
+                          value={account.services || []}
+                          onChange={v => updateAccount(index, 'services', v)}
+                        />
+
                         {(account.services || []).map(service => (
                           <div className="brand-service-panel" key={service}>
                             <h4>{service}</h4>
                             <div className="brand-grid">
-                              {serviceFields[service].map(field => field === 'Platforms' || field === 'Objectives' || field === 'Target Geography' ? (
-                                <MultiSelect key={field} label={field} options={field === 'Objectives' ? ['Awareness', 'Reach', 'Engagement', 'Traffic', 'Leads', 'Sales', 'App Installs'] : field === 'Target Geography' ? ['Local', 'City', 'State', 'National', 'International'] : platforms} value={account.serviceDetails?.[service]?.[field] || []} onChange={v => updateServiceDetail(index, service, field, v)} />
-                              ) : (
-                                <Field key={field} label={field} type={/Monthly|Target CPL|Spend|SLA|Reviews|Keywords|Campaigns|Templates|Posts|Reels|Carousels|Stories|Blogs|Videos|Shorts|Banners|Thumbnails|Pages|Updates|Reports|Plans|Captions/i.test(field) ? 'number' : field === 'Remarks' || field === 'Performance Target' ? 'textarea' : 'text'} value={account.serviceDetails?.[service]?.[field] || ''} onChange={v => updateServiceDetail(index, service, field, v)} min="0" placeholder={field === 'Remarks' ? 'Additional scope details' : ''} />
-                              ))}
+                              {(serviceFields[service] || []).map(field =>
+                                field === 'Platforms' ||
+                                  field === 'Objectives' ||
+                                  field === 'Target Geography' ? (
+                                  <MultiSelect
+                                    key={field}
+                                    label={field}
+                                    options={
+                                      field === 'Objectives'
+                                        ? ['Awareness', 'Reach', 'Engagement', 'Traffic', 'Leads', 'Sales', 'App Installs']
+                                        : field === 'Target Geography'
+                                          ? ['Local', 'City', 'State', 'National', 'International']
+                                          : platforms
+                                    }
+                                    value={account.serviceDetails?.[service]?.[field] || []}
+                                    onChange={v => updateServiceDetail(index, service, field, v)}
+                                  />
+                                ) : (
+                                  <Field
+                                    key={field}
+                                    label={field}
+                                    type={
+                                      /Monthly|Target CPL|Spend|SLA|Reviews|Keywords|Campaigns|Templates|Posts|Reels|Carousels|Stories|Blogs|Videos|Shorts|Banners|Thumbnails|Pages|Updates|Reports|Plans|Captions/i.test(field)
+                                        ? 'number'
+                                        : field === 'Remarks' || field === 'Performance Target'
+                                          ? 'textarea'
+                                          : 'text'
+                                    }
+                                    value={account.serviceDetails?.[service]?.[field] || ''}
+                                    onChange={v => updateServiceDetail(index, service, field, v)}
+                                    min="0"
+                                    placeholder={field === 'Remarks' ? 'Additional scope details' : ''}
+                                  />
+                                )
+                              )}
                             </div>
                           </div>
                         ))}
                       </>
                     ) : (
                       <>
-                        <MultiSelect label="Project Services" options={projectServices} value={account.projectServices || []} onChange={v => updateAccount(index, 'projectServices', v)} />
+                        <MultiSelect
+                          label="Project Services"
+                          options={projectServices}
+                          value={account.projectServices || []}
+                          onChange={v => updateAccount(index, 'projectServices', v)}
+                        />
+
                         {(account.projectServices || []).map(service => (
                           <div className="brand-service-panel" key={service}>
                             <h4>{service}</h4>
                             <div className="brand-grid">
-                              {projectFields[service].map(field => (
-                                <Field key={field} label={field} type={/Count|Quantity|Days|Duration|Budget|Size|Pages|Variations|Routes|Revisions|Guest|Markets/i.test(field) ? 'number' : field === 'Remarks' || field === 'Scope' || field === 'Concept' || field === 'Deliverables' ? 'textarea' : 'text'} value={account.projectDetails?.[service]?.[field] || ''} onChange={v => updateProjectDetail(index, service, field, v)} min="0" />
+                              {(projectFields[service] || []).map(field => (
+                                <Field
+                                  key={field}
+                                  label={field}
+                                  type={
+                                    /Count|Quantity|Days|Duration|Budget|Size|Pages|Variations|Routes|Revisions|Guest|Markets/i.test(field)
+                                      ? 'number'
+                                      : field === 'Remarks' || field === 'Scope' || field === 'Concept' || field === 'Deliverables'
+                                        ? 'textarea'
+                                        : 'text'
+                                  }
+                                  value={account.projectDetails?.[service]?.[field] || ''}
+                                  onChange={v => updateProjectDetail(index, service, field, v)}
+                                  min="0"
+                                />
                               ))}
                             </div>
                           </div>
@@ -478,91 +857,307 @@ const updateProjectDetail = (index, service, key, value) =>
             ))}
           </Section>
 
-          <Section number="02" title="Agreement & Commercial" description="Contract dates, billing, fees and milestones." icon={FileText}>
+          <Section
+            number="03"
+            title="Agreement & Commercials"
+            description="Agreement PDF, contract dates, billing, fees and milestones."
+            icon={FileText}
+          >
             {form.accounts.map((a, i) => (
               <div className="brand-service-panel" key={i}>
                 <h4>Account {i + 1} — {a.accountName || a.accountType}</h4>
+
                 <div className="brand-grid">
-                  <Field label="Agreement Signing Date" type="date" value={a.agreement?.signingDate} onChange={v => updateAccountNested(i, 'agreement', 'signingDate', v)} />
-                  <Field label="Account Start Date" type="date" value={a.agreement?.startDate} onChange={v => updateAccountNested(i, 'agreement', 'startDate', v)} />
-                  <Field label="Account End Date" type="date" value={a.agreement?.endDate} onChange={v => updateAccountNested(i, 'agreement', 'endDate', v)} />
-                  <Field label="Agreement / PO Number" value={a.agreement?.number} onChange={v => updateAccountNested(i, 'agreement', 'number', v)} />
-                  <Field label="Agreement Document URL" value={a.agreement?.document} onChange={v => updateAccountNested(i, 'agreement', 'document', v)} placeholder="Document link or reference" />
-                  {a.accountType === 'Retainer' ? <>
-                    <Field label="Retainer Fee" type="number" value={a.commercial?.retainerFee} onChange={v => updateAccountNested(i, 'commercial', 'retainerFee', v)} min="0" />
-                    <Field label="Fee Frequency" value={a.commercial?.feeFrequency} onChange={v => updateAccountNested(i, 'commercial', 'feeFrequency', v)} options={['Monthly', 'Quarterly', 'Half Yearly', 'Annual']} />
-                  </> : <>
-                    <Field label="Project Value" type="number" value={a.commercial?.projectValue} onChange={v => updateAccountNested(i, 'commercial', 'projectValue', v)} min="0" />
-                    <Field label="Billing Frequency" value={a.commercial?.billingFrequency} onChange={v => updateAccountNested(i, 'commercial', 'billingFrequency', v)} options={['Advance', 'Milestone Based', 'Monthly', 'On Completion', 'Custom']} />
-                  </>}
-                  <Field label="Payment Terms" value={a.commercial?.paymentTerms} onChange={v => updateAccountNested(i, 'commercial', 'paymentTerms', v)} placeholder="e.g. 30 days" />
-                  <Field label="Billing Terms" value={a.commercial?.billingTerms} onChange={v => updateAccountNested(i, 'commercial', 'billingTerms', v)} />
-                  <Field label="Milestones" type="textarea" value={a.commercial?.milestones} onChange={v => updateAccountNested(i, 'commercial', 'milestones', v)} />
-                  <Field label="Additional Costs" type="textarea" value={a.commercial?.additionalCosts} onChange={v => updateAccountNested(i, 'commercial', 'additionalCosts', v)} />
-                  <Field label="Commercial Notes" type="textarea" value={a.commercial?.notes} onChange={v => updateAccountNested(i, 'commercial', 'notes', v)} />
+                  <Field
+                    label="Agreement Signing Date"
+                    type="date"
+                    value={a.agreement?.signingDate}
+                    onChange={v => updateAccountNested(i, 'agreement', 'signingDate', v)}
+                  />
+
+                  <Field
+                    label="Account Start Date"
+                    type="date"
+                    value={a.agreement?.startDate}
+                    onChange={v => updateAccountNested(i, 'agreement', 'startDate', v)}
+                  />
+
+                  <Field
+                    label="Account End Date"
+                    type="date"
+                    value={a.agreement?.endDate}
+                    onChange={v => updateAccountNested(i, 'agreement', 'endDate', v)}
+                  />
+
+                  <Field
+                    label="Agreement / PO Number"
+                    value={a.agreement?.number}
+                    onChange={v => updateAccountNested(i, 'agreement', 'number', v)}
+                  />
+
+                  <label className="x-field">
+                    <span>Agreement PDF</span>
+                    <input
+                      type="file"
+                      accept="application/pdf,.pdf"
+                      onChange={e => {
+                        const file = e.target.files?.[0]
+                        if (!file) return
+
+                        if (file.type !== 'application/pdf' || file.size > 5 * 1024 * 1024) {
+                          setError('Agreement must be a PDF smaller than 5 MB')
+                          e.target.value = ''
+                          return
+                        }
+
+                        setError('')
+                        setAgreementFiles(f => ({ ...f, [i]: file }))
+                      }}
+                    />
+                    {agreementFiles?.[i] && (
+                      <small>{agreementFiles[i].name}</small>
+                    )}
+                    {!agreementFiles?.[i] && a.agreement?.document && (
+                      <small>Existing agreement PDF saved</small>
+                    )}
+                  </label>
+
+                  {a.accountType === 'Retainer' ? (
+                    <>
+                      <Field
+                        label="Retainer Fee"
+                        type="number"
+                        value={a.commercial?.retainerFee}
+                        onChange={v => updateAccountNested(i, 'commercial', 'retainerFee', v)}
+                        min="0"
+                      />
+
+                      <Field
+                        label="Fee Frequency"
+                        value={a.commercial?.feeFrequency}
+                        onChange={v => updateAccountNested(i, 'commercial', 'feeFrequency', v)}
+                        options={['Monthly', 'Quarterly', 'Half Yearly', 'Annual']}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <Field
+                        label="Project Value"
+                        type="number"
+                        value={a.commercial?.projectValue}
+                        onChange={v => updateAccountNested(i, 'commercial', 'projectValue', v)}
+                        min="0"
+                      />
+
+                      <Field
+                        label="Billing Frequency"
+                        value={a.commercial?.billingFrequency}
+                        onChange={v => updateAccountNested(i, 'commercial', 'billingFrequency', v)}
+                        options={['Advance', 'Milestone Based', 'Monthly', 'On Completion', 'Custom']}
+                      />
+                    </>
+                  )}
+
+                  <Field
+                    label="Payment Terms"
+                    value={a.commercial?.paymentTerms}
+                    onChange={v => updateAccountNested(i, 'commercial', 'paymentTerms', v)}
+                    placeholder="e.g. 30 days"
+                  />
+
+                  <Field
+                    label="Billing Terms"
+                    value={a.commercial?.billingTerms}
+                    onChange={v => updateAccountNested(i, 'commercial', 'billingTerms', v)}
+                  />
+
+                  <Field
+                    label="Milestones"
+                    type="textarea"
+                    value={a.commercial?.milestones}
+                    onChange={v => updateAccountNested(i, 'commercial', 'milestones', v)}
+                  />
+
+                  <Field
+                    label="Additional Costs"
+                    type="textarea"
+                    value={a.commercial?.additionalCosts}
+                    onChange={v => updateAccountNested(i, 'commercial', 'additionalCosts', v)}
+                  />
+
+                  <Field
+                    label="Commercial Notes"
+                    type="textarea"
+                    value={a.commercial?.notes}
+                    onChange={v => updateAccountNested(i, 'commercial', 'notes', v)}
+                  />
                 </div>
               </div>
             ))}
           </Section>
 
-          <Section number="03" title="Statutory & Billing" description="Legal and taxation details." icon={Receipt}>
+          <Section
+            number="04"
+            title="Statutory & Billing"
+            description="Legal and taxation details."
+            icon={Receipt}
+          >
             <div className="brand-grid">
-              <Field label="Legal Entity Name" value={form.statutoryBilling.legalEntity} onChange={v => updateNested('statutoryBilling', 'legalEntity', v)} />
-              <Field label="GSTIN" value={form.statutoryBilling.gstin} onChange={v => updateNested('statutoryBilling', 'gstin', v)} />
-              <Field label="PAN" value={form.statutoryBilling.pan} onChange={v => updateNested('statutoryBilling', 'pan', v)} />
-              <Field label="State" value={form.statutoryBilling.state} onChange={v => updateNested('statutoryBilling', 'state', v)} />
-              <Field label="Billing Address" type="textarea" value={form.statutoryBilling.address} onChange={v => updateNested('statutoryBilling', 'address', v)} />
-              <Field label="GST Certificate URL" value={form.statutoryBilling.gstCertificate} onChange={v => updateNested('statutoryBilling', 'gstCertificate', v)} />
-              <Field label="PAN Document URL" value={form.statutoryBilling.panDocument} onChange={v => updateNested('statutoryBilling', 'panDocument', v)} />
+              <Field
+                label="Legal Entity Name"
+                value={form.statutoryBilling.legalEntity}
+                onChange={v => updateNested('statutoryBilling', 'legalEntity', v)}
+              />
+
+              <Field
+                label="GSTIN"
+                value={form.statutoryBilling.gstin}
+                onChange={v => updateNested('statutoryBilling', 'gstin', v)}
+              />
+
+              <Field
+                label="PAN"
+                value={form.statutoryBilling.pan}
+                onChange={v => updateNested('statutoryBilling', 'pan', v)}
+              />
+
+              <Field
+                label="State"
+                value={form.statutoryBilling.state}
+                onChange={v => updateNested('statutoryBilling', 'state', v)}
+              />
+
+              <Field
+                label="Billing Address"
+                type="textarea"
+                value={form.statutoryBilling.address}
+                onChange={v => updateNested('statutoryBilling', 'address', v)}
+              />
+
+              <Field
+                label="GST Certificate URL"
+                value={form.statutoryBilling.gstCertificate}
+                onChange={v => updateNested('statutoryBilling', 'gstCertificate', v)}
+              />
+
+              <Field
+                label="PAN Document URL"
+                value={form.statutoryBilling.panDocument}
+                onChange={v => updateNested('statutoryBilling', 'panDocument', v)}
+              />
             </div>
           </Section>
 
-          <Section number="04" title="POC Details" description="Primary and secondary brand contacts." icon={Users}>
-            {['primary', 'secondary'].map(type => (
-              <div className="brand-service-panel" key={type}>
-                <h4>{type === 'primary' ? 'Primary Contact' : 'Secondary Contact'}</h4>
-                <div className="brand-grid">
-                  {['name', 'designation', 'mobile', 'email'].map(key => <Field key={key} label={key.charAt(0).toUpperCase() + key.slice(1)} type={key === 'email' ? 'email' : 'text'} value={form.pocDetails[type][key]} onChange={v => updateContact(type, key, v)} />)}
-                </div>
-              </div>
-            ))}
-          </Section>
-
-          <Section number="05" title="Internal Account Ownership" description="Internal team allocation and brand status." icon={ShieldCheck}>
+          <Section
+            number="05"
+            title="Internal Account Ownership"
+            description="Internal team allocation and brand status."
+            icon={ShieldCheck}
+          >
             <div className="brand-grid">
-              <Field label="Business Development Owner" value={form.ownership.businessDevelopmentOwner || ''} onChange={v => updateNested('ownership', 'businessDevelopmentOwner', v)} options={employees.map(e => e.name ? `${e.name} (${e._id || e.id})` : e._id || e.id).filter(Boolean)} />
-              <Field label="Account Manager" value={form.ownership.accountManager || ''} onChange={v => updateNested('ownership', 'accountManager', v)} options={employees.map(e => e.name ? `${e.name} (${e._id || e.id})` : e._id || e.id).filter(Boolean)} />
-              <Field label="Brand Status" value={form.ownership.status} onChange={v => updateNested('ownership', 'status', v)} options={['Active', 'Prospect', 'Onboarding', 'Inactive', 'Archived']} />
-              <Field label="Internal Notes" type="textarea" value={form.ownership.internalNotes} onChange={v => updateNested('ownership', 'internalNotes', v)} />
+              <Field
+                label="Business Development Owner"
+                value={form.ownership.businessDevelopmentOwner || ''}
+                onChange={v => updateNested('ownership', 'businessDevelopmentOwner', v)}
+                options={employees.map(e => e.name ? `${e.name} (${e._id || e.id})` : e._id || e.id).filter(Boolean)}
+              />
+
+              <Field
+                label="Account Manager"
+                value={form.ownership.accountManager || ''}
+                onChange={v => updateNested('ownership', 'accountManager', v)}
+                options={employees.map(e => e.name ? `${e.name} (${e._id || e.id})` : e._id || e.id).filter(Boolean)}
+              />
+
+              <Field
+                label="Brand Status"
+                value={form.ownership.status}
+                onChange={v => updateNested('ownership', 'status', v)}
+                options={['Active', 'Prospect', 'Onboarding', 'Inactive', 'Archived']}
+              />
+
+              <Field
+                label="Internal Notes"
+                type="textarea"
+                value={form.ownership.internalNotes}
+                onChange={v => updateNested('ownership', 'internalNotes', v)}
+              />
             </div>
           </Section>
 
-          <Section number="06" title="Brand Assets & Access" description="Brand references, asset folders and workspace links." icon={FolderOpen}>
+          <Section
+            number="06"
+            title="Brand Assets & Access"
+            description="Brand references, asset folders and workspace links."
+            icon={FolderOpen}
+          >
             <div className="brand-grid">
-              <Field label="Brand Guidelines URL" value={form.brandAssets.guidelines} onChange={v => updateNested('brandAssets', 'guidelines', v)} />
-              <Field label="Logo / Brand Assets URL" value={form.brandAssets.logoAssets} onChange={v => updateNested('brandAssets', 'logoAssets', v)} />
-              <Field label="Assets Folder URL" value={form.brandAssets.assetsFolder} onChange={v => updateNested('brandAssets', 'assetsFolder', v)} />
-              <Field label="Credential Vault Reference" value={form.brandAssets.credentialReference} onChange={v => updateNested('brandAssets', 'credentialReference', v)} placeholder="Vault item / secure reference only" />
-              <Field label="Communication Group URL" value={form.brandAssets.communicationGroup} onChange={v => updateNested('brandAssets', 'communicationGroup', v)} />
-              <Field label="Workspace URL" value={form.brandAssets.workspace} onChange={v => updateNested('brandAssets', 'workspace', v)} />
-            </div>
-            <p className="brand-security-note">Never store raw passwords here. Use a secure password manager or vault reference.</p>
-          </Section>
+              <Field
+                label="Brand Guidelines URL"
+                value={form.brandAssets.guidelines}
+                onChange={v => updateNested('brandAssets', 'guidelines', v)}
+              />
 
-          <Section number="07" title="Brand Logo" description="Upload a logo for brand identification." icon={ImagePlus}>
-            <div className="au-avatar-pick">
-              <div className="ac-logo-preview">{shownPreview ? <img src={shownPreview} alt="Logo preview" /> : <span>{initialsOf(form.name)}</span>}</div>
-              <label className="ac-upload"><ImagePlus size={15} /> {shownPreview ? 'Change logo' : 'Upload logo'}<input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" onChange={pickLogo} hidden /></label>
-              {shownPreview ? <button type="button" className="ac-link" onClick={() => { setLogo(null); setPreview(''); if (editing?.logo) setRemoveLogo(true); if (fileRef.current) fileRef.current.value = '' }}>Remove logo</button> : <small>JPG, PNG or WEBP · max 1 MB</small>}
+              <Field
+                label="Logo / Brand Assets URL"
+                value={form.brandAssets.logoAssets}
+                onChange={v => updateNested('brandAssets', 'logoAssets', v)}
+              />
+
+              <Field
+                label="Assets Folder URL"
+                value={form.brandAssets.assetsFolder}
+                onChange={v => updateNested('brandAssets', 'assetsFolder', v)}
+              />
+
+              <Field
+                label="Credential Vault Reference"
+                value={form.brandAssets.credentialReference}
+                onChange={v => updateNested('brandAssets', 'credentialReference', v)}
+                placeholder="Vault item / secure reference only"
+              />
+
+              <Field
+                label="Communication Group URL"
+                value={form.brandAssets.communicationGroup}
+                onChange={v => updateNested('brandAssets', 'communicationGroup', v)}
+              />
+
+              <Field
+                label="Workspace URL"
+                value={form.brandAssets.workspace}
+                onChange={v => updateNested('brandAssets', 'workspace', v)}
+              />
             </div>
+
+            <p className="brand-security-note">
+              Never store raw passwords here. Use a secure password manager or vault reference.
+            </p>
           </Section>
 
           <div className="au-form-actions">
-            <button type="button" className="btn" onClick={resetForm} disabled={busy}>Cancel</button>
-            <button type="submit" className="btn btn--primary" disabled={busy}><Save size={16} /> {busy ? 'Saving…' : editing ? 'Save Brand' : 'Create Brand'}</button>
+            <button
+              type="button"
+              className="btn"
+              onClick={resetForm}
+              disabled={busy}
+            >
+              Cancel
+            </button>
+
+            <button
+              type="submit"
+              className="btn btn--primary"
+              disabled={busy}
+            >
+              <Save size={16} />
+              {busy ? 'Saving…' : editing ? 'Save Brand' : 'Create Brand'}
+            </button>
           </div>
         </form>
       )}
+
+
 
       {!loading && companies.length > 0 && (
         <div className="au-toolbar">
@@ -578,18 +1173,58 @@ const updateProjectDetail = (index, service, key, value) =>
       ) : (
         <div className="au-list">
           {shown.map(c => (
-            <div key={c.id} className="au-card">
-              <div className="au-card-top">
-                <div className="au-avatar ac-logo">{c.logo ? <img src={c.logo} alt={`${c.name} logo`} /> : <span>{initialsOf(c.name)}</span>}</div>
-                <div className="au-id">
-                  <h3>{c.name}</h3>
-                  <span className="au-role">{c.email ? <><Mail size={12} /> {c.email}</> : c.industry || 'No email set'}</span>
-                  <div className="brand-list-tags">{c.industry && <span>{c.industry}</span>}{c.sector && <span>{c.sector}</span>}{c.accounts?.map((a, i) => <span key={i}>{a.accountType} · {a.status}</span>)}</div>
-                </div>
-                <button type="button" className="icon-btn" title="Edit" onClick={() => openEdit(c)}><Pencil size={15} /></button>
-                <button type="button" className="icon-btn icon-btn--danger" title="Delete" onClick={() => setDelTarget(c)}><Trash2 size={15} /></button>
-              </div>
-            </div>
+<div
+  key={c.id}
+  className={`au-card ${openToastId === c.id ? 'is-toast-open' : ''}`}
+>
+  <div className="au-card-top">
+    <div
+      role="button"
+      tabIndex={0}
+      className="au-avatar ac-logo"
+      onClick={() => setOpenToastId(prev => (prev === c.id ? null : c.id))}
+      onKeyDown={e => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          setOpenToastId(prev => (prev === c.id ? null : c.id))
+        }
+      }}
+    >
+      {c.logo ? <img src={c.logo} alt={`${c.name} logo`} /> : <span>{initialsOf(c.name)}</span>}
+    </div>
+
+    <div className="au-id">
+      <h3>{c.name}</h3>
+    </div>
+  </div>
+
+  {openToastId === c.id && (
+    <div className="brand-toast" role="status">
+      <div className="brand-toast__title">{c.name}</div>
+      {c.email && <div className="brand-toast__row"><strong>Email:</strong> {c.email}</div>}
+      {(c.industry || c.sector) && (
+        <div className="brand-toast__row">
+          <strong>Domain:</strong> {[c.industry, c.sector].filter(Boolean).join(' · ')}
+        </div>
+      )}
+      {c.accounts?.length > 0 && (
+        <div className="brand-toast__row">
+          <strong>Accounts:</strong> {c.accounts.map(a => `${a.accountType} (${a.status})`).join(', ')}
+        </div>
+      )}
+      <div className="brand-toast__actions">
+
+        
+        <button type="button" className="brand-toast__btn" onClick={() => { setOpenToastId(null); openEdit(c) }}>
+          Edit
+        </button>
+        <button type="button" className="brand-toast__btn brand-toast__btn--danger" onClick={() => { setOpenToastId(null); setDelTarget(c) }}>
+          Delete
+        </button>
+      </div>
+    </div>
+  )}
+</div>
           ))}
         </div>
       )}

@@ -1,6 +1,6 @@
 /* Companies, Announcements and Online pages. Builds on admin.css + adminusers.css. */
 
-/* ---------- companies ---------- */
+/* ---------- companies & logo ---------- */
 .ac-logo-preview,
 .ac-logo {
   display: grid;
@@ -10,38 +10,435 @@
   color: #4338ca;
   background: #eef2ff;
 }
-.ac-logo-preview { width: 72px; height: 72px; font-size: 22px; border-radius: 14px; }
-.ac-logo { border-radius: 10px !important; background: #f5f6f8; }
+.ac-logo-preview {
+  width: 64px;
+  height: 64px;
+  font-size: 20px;
+  border-radius: 12px;
+  border: 1px solid #e0e7ff;
+  flex-shrink: 0;
+}
+.ac-logo {
+  border-radius: 10px !important;
+  background: #f5f6f8;
+}
 .ac-logo img,
-.ac-logo-preview img { width: 100%; height: 100%; object-fit: contain; padding: 4px; background: #fff; }
+.ac-logo-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 4px;
+  background: #fff;
+}
 .ac-upload {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 12px;
+  padding: 7px 12px;
   font-size: 12px;
   font-weight: 500;
   color: var(--text-h);
   background: #f5f6f8;
+  border: 1px solid #e5e7eb;
   border-radius: 8px;
   cursor: pointer;
+  transition: background 0.15s;
 }
-.ac-upload:hover { background: var(--hover); }
+.ac-upload:hover {
+  background: var(--hover);
+}
 .ac-link {
   padding: 0;
   font: inherit;
-  font-size: 11px;
+  font-size: 12px;
   color: #9ca3af;
   background: transparent;
   border: 0;
   cursor: pointer;
 }
-.ac-link:hover { color: var(--red); }
+.ac-link:hover {
+  color: var(--red);
+}
+
+/* ---------- BRAND & ACCOUNT MANAGEMENT FORM (.brand-questionnaire) ---------- */
+.brand-management-page .brand-questionnaire {
+  max-width: 1240px;
+  margin: 0 auto 24px;
+  padding: 20px 22px;
+  gap: 16px;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+}
+
+.brand-questionnaire .au-form-head {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Section Card */
+.brand-section {
+  padding: 16px 18px;
+  background: #fafbfc;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+}
+
+.brand-section-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #ebedf0;
+}
+
+.brand-section-number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 700;
+  color: #4338ca;
+  background: #eef2ff;
+  border: 1px solid #dce3ff;
+  border-radius: 8px;
+}
+
+.brand-section-title h3 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.brand-section-title p {
+  margin: 2px 0 0;
+  font-size: 11.5px;
+  color: #6b7280;
+}
+
+.brand-section-content {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Logo Upload Row Override inside Brand Form */
+.brand-section-content .au-avatar-pick {
+  flex-direction: row;
+  align-items: center;
+  width: 100%;
+  gap: 14px;
+  text-align: left;
+}
+
+/* Multi-column Side-by-Side Grid for Inputs */
+.brand-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px 14px;
+  align-items: start;
+}
+
+/* Compact Input Fields inside Brand Form */
+.brand-questionnaire .x-field {
+  gap: 4px;
+  min-width: 0;
+}
+
+.brand-questionnaire .x-field > span {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #4b5563;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.brand-questionnaire .x-field input,
+.brand-questionnaire .x-field select {
+  width: 100%;
+  height: 35px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  color: var(--text-h);
+  background: #fff;
+  border: 1px solid #d1d5db;
+  border-radius: 7px;
+  box-sizing: border-box;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.brand-questionnaire .x-field input[type="file"] {
+  height: auto;
+  padding: 6px 8px;
+  font-size: 11.5px;
+  background: #f9fafb;
+}
+
+.brand-questionnaire .x-field input:focus,
+.brand-questionnaire .x-field select:focus,
+.brand-questionnaire .x-field textarea:focus {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 2px rgba(15, 23, 42, 0.08);
+}
+
+/* Textareas & MultiSelects span full row cleanly */
+.brand-questionnaire .x-field:has(textarea),
+.brand-questionnaire .x-field:has(.brand-multiselect) {
+  grid-column: 1 / -1;
+}
+
+.brand-questionnaire .x-field textarea {
+  width: 100%;
+  min-height: 62px;
+  padding: 8px 10px;
+  font-size: 12.5px;
+  border: 1px solid #d1d5db;
+  border-radius: 7px;
+  box-sizing: border-box;
+  resize: vertical;
+}
+
+/* Sub-panels (POC, Service Details, Agreement per account) */
+.brand-service-panel {
+  grid-column: 1 / -1;
+  padding: 14px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+}
+
+.brand-service-panel > h4 {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+/* Brand Accounts Toolbar & Cards */
+.brand-account-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.brand-account-toolbar h4 {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.brand-hint {
+  margin: -8px 0 0;
+  font-size: 11.5px;
+  color: #6b7280;
+}
+
+.brand-account-card {
+  padding: 14px;
+  background: #fff;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+}
+
+.brand-account-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-h);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.brand-account-head span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.brand-account-card > .brand-grid {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #f3f4f6;
+}
+
+.brand-remove-account {
+  align-self: end;
+  height: 35px;
+  padding: 0 12px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* Scope of Work Table */
+.brand-sow {
+  grid-column: 1 / -1;
+}
+
+.brand-sow-table-wrap {
+  margin-top: 10px;
+  overflow-x: auto;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+}
+
+.brand-sow-table {
+  width: 100%;
+  min-width: 480px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+.brand-sow-table th {
+  padding: 8px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: left;
+  text-transform: uppercase;
+  color: #6b7280;
+  background: #f9fafb;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.brand-sow-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.brand-sow-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.brand-sow-table select,
+.brand-sow-table input {
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--text-h);
+  background: #fff;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  box-sizing: border-box;
+}
+
+.brand-sow-table th:last-child,
+.brand-sow-table td:last-child {
+  width: 54px;
+  text-align: center;
+}
+
+/* MultiSelect Chips */
+.brand-multiselect {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+.brand-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #4b5563;
+  background: #f3f4f6;
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+  cursor: pointer;
+  user-select: none;
+  transition: all 0.15s;
+}
+
+.brand-chip input {
+  display: none;
+}
+
+.brand-chip:hover {
+  background: #e5e7eb;
+}
+
+.brand-chip.selected {
+  color: #fff;
+  background: var(--ink);
+  border-color: var(--ink);
+}
+
+.brand-security-note {
+  margin: 0;
+  font-size: 11.5px;
+  color: #6b7280;
+}
+
+/* Brand Listing Card Tags */
+.brand-list-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 6px;
+}
+
+.brand-list-tags span {
+  padding: 2px 8px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: #4b5563;
+  background: #f3f4f6;
+  border-radius: 999px;
+}
+
+/* Dark mode compatibility */
+html[data-theme='dark'] .brand-management-page .brand-questionnaire,
+html[data-theme='dark'] .brand-service-panel,
+html[data-theme='dark'] .brand-account-card,
+html[data-theme='dark'] .brand-questionnaire .x-field input,
+html[data-theme='dark'] .brand-questionnaire .x-field select,
+html[data-theme='dark'] .brand-questionnaire .x-field textarea,
+html[data-theme='dark'] .brand-sow-table select,
+html[data-theme='dark'] .brand-sow-table input {
+  background: #1b1d22;
+  border-color: #2e313a;
+}
+
+html[data-theme='dark'] .brand-section {
+  background: #15171c;
+  border-color: #2e313a;
+}
 
 /* ---------- announcements ---------- */
-.au-form textarea { resize: vertical; min-height: 90px; }
-.an-sub { margin-top: 10px; }
-.an-people { display: flex; flex-direction: column; gap: 8px; }
+.au-form textarea {
+  resize: vertical;
+  min-height: 68px;
+}
+.an-sub {
+  margin-top: 10px;
+}
+.an-people {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
 .an-people > input {
   width: 100%;
   max-width: 320px;
@@ -54,8 +451,14 @@
   border-radius: 8px;
   outline: none;
 }
-.an-people > input:focus { background: #fff; border-color: var(--ink); }
-.an-people > small { font-size: 11px; color: #9ca3af; }
+.an-people > input:focus {
+  background: #fff;
+  border-color: var(--ink);
+}
+.an-people > small {
+  font-size: 11px;
+  color: #9ca3af;
+}
 .an-people-list {
   display: flex;
   flex-direction: column;
@@ -64,7 +467,12 @@
   border: 1px solid var(--border);
   border-radius: 8px;
 }
-.an-people-list em { padding: 12px; font-style: normal; font-size: 12px; color: #9ca3af; }
+.an-people-list em {
+  padding: 12px;
+  font-style: normal;
+  font-size: 12px;
+  color: #9ca3af;
+}
 .an-people-list label {
   display: flex;
   align-items: baseline;
@@ -75,12 +483,25 @@
   border-bottom: 1px solid var(--border);
   cursor: pointer;
 }
-.an-people-list label:last-child { border-bottom: 0; }
-.an-people-list label:hover { background: #fafafa; }
-.an-people-list label.active { background: #f3f4f6; }
-.an-people-list small { margin-left: auto; font-size: 11px; color: #9ca3af; }
-
-.an-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
+.an-people-list label:last-child {
+  border-bottom: 0;
+}
+.an-people-list label:hover {
+  background: #fafafa;
+}
+.an-people-list label.active {
+  background: #f3f4f6;
+}
+.an-people-list small {
+  margin-left: auto;
+  font-size: 11px;
+  color: #9ca3af;
+}
+.an-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+  gap: 14px;
+}
 .an-card {
   display: flex;
   flex-direction: column;
@@ -92,15 +513,41 @@
   border-left: 3px solid #d1d5db;
   border-radius: 12px;
 }
-.an-card--important { border-left-color: #d97706; }
-.an-card--urgent { border-left-color: var(--red); }
-.an-card--dim { background: #fafafa; }
+.an-card--important {
+  border-left-color: #d97706;
+}
+.an-card--urgent {
+  border-left-color: var(--red);
+}
+.an-card--dim {
+  background: #fafafa;
+}
 .an-card--dim h3,
-.an-card--dim .an-text { opacity: 0.7; }
-.an-card h3 { margin: 0; font-size: 14px; font-weight: 600; color: var(--text-h); overflow-wrap: anywhere; }
-.an-card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.an-tags { display: flex; flex-wrap: wrap; gap: 6px; }
-.an-actions { display: flex; gap: 2px; }
+.an-card--dim .an-text {
+  opacity: 0.7;
+}
+.an-card h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+}
+.an-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.an-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.an-actions {
+  display: flex;
+  gap: 2px;
+}
 .an-tag {
   padding: 1px 8px;
   font-size: 10px;
@@ -110,10 +557,22 @@
   background: #f3f4f6;
   border-radius: 999px;
 }
-.an-tag--important { color: #92400e; background: #fef3c7; }
-.an-tag--urgent { color: #b42318; background: #fdecec; }
-.an-tag--live { color: #166534; background: #e6f6ec; }
-.an-tag--scheduled { color: #1d4ed8; background: #e8f0fe; }
+.an-tag--important {
+  color: #92400e;
+  background: #fef3c7;
+}
+.an-tag--urgent {
+  color: #b42318;
+  background: #fdecec;
+}
+.an-tag--live {
+  color: #166534;
+  background: #e6f6ec;
+}
+.an-tag--scheduled {
+  color: #1d4ed8;
+  background: #e8f0fe;
+}
 .an-text {
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -125,11 +584,28 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.an-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 2px; font-size: 11px; color: #9ca3af; }
-.an-meta span { display: inline-flex; align-items: center; gap: 5px; }
+.an-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 2px;
+  font-size: 11px;
+  color: #9ca3af;
+}
+.an-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
 
 /* ---------- online / offline ---------- */
-.ol-list { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 12px; background: #fff; }
+.ol-list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+}
 .ol-row {
   display: flex;
   align-items: center;
@@ -137,9 +613,18 @@
   padding: 11px 14px;
   border-bottom: 1px solid var(--border);
 }
-.ol-row:last-child { border-bottom: 0; }
-.ol-row:hover { background: #fafafa; }
-.ol-avatar { position: relative; overflow: visible; width: 36px; height: 36px; }
+.ol-row:last-child {
+  border-bottom: 0;
+}
+.ol-row:hover {
+  background: #fafafa;
+}
+.ol-avatar {
+  position: relative;
+  overflow: visible;
+  width: 36px;
+  height: 36px;
+}
 .ol-dot {
   position: absolute;
   right: -1px;
@@ -149,20 +634,269 @@
   border: 2px solid #fff;
   border-radius: 50%;
 }
-.ol-dot.on { background: #22a447; }
-.ol-dot.off { background: #c4c9d2; }
-.ol-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.ol-main strong { font-size: 13px; font-weight: 500; color: var(--text-h); overflow-wrap: anywhere; }
-.ol-main span { font-size: 12px; color: #9ca3af; overflow-wrap: anywhere; }
-.ol-role { font-size: 12px; color: #9ca3af; }
-.ol-status { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; min-width: 120px; text-align: right; }
-.ol-status small { font-size: 11px; color: #9ca3af; }
-.ol-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; }
-.ol-pill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.ol-pill.on { color: #16a34a; }
-.ol-pill.off { color: #9ca3af; }
+.ol-dot.on {
+  background: #22a447;
+}
+.ol-dot.off {
+  background: #c4c9d2;
+}
+.ol-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.ol-main strong {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-h);
+  overflow-wrap: anywhere;
+}
+.ol-main span {
+  font-size: 12px;
+  color: #9ca3af;
+  overflow-wrap: anywhere;
+}
+.ol-role {
+  font-size: 12px;
+  color: #9ca3af;
+}
+.ol-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 120px;
+  text-align: right;
+}
+.ol-status small {
+  font-size: 11px;
+  color: #9ca3af;
+}
+.ol-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.ol-pill::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.ol-pill.on {
+  color: #16a34a;
+}
+.ol-pill.off {
+  color: #9ca3af;
+}
 
 @media (max-width: 720px) {
-  .an-list { grid-template-columns: 1fr; }
-  .ol-role { display: none; }
+  .brand-management-page .brand-questionnaire {
+    padding: 14px;
+  }
+  .brand-section {
+    padding: 12px;
+  }
+  .brand-grid {
+    grid-template-columns: 1fr;
+  }
+  .an-list {
+    grid-template-columns: 1fr;
+  }
+  .ol-role {
+    display: none;
+  }
+}
+
+/* ---------- Minimal Circle Logo Cards + Right Toast ---------- */
+.brand-management-page .au-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 20px;
+  align-items: flex-start;
+  overflow: visible;
+}
+
+.brand-management-page .au-card {
+  position: relative;
+  width: auto;
+  min-width: 96px;
+  max-width: 120px;
+  padding: 10px 8px;
+  gap: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  overflow: visible;
+}
+
+.brand-management-page .au-card:hover {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+
+.brand-management-page .au-card-top {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+/* Gol (Circle) Logo */
+.brand-management-page .au-avatar.ac-logo {
+  width: 64px;
+  height: 64px;
+  border-radius: 50% !important;
+  border: 2px solid #e5e7eb;
+  background: #f5f6f8;
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.brand-management-page .au-avatar.ac-logo:hover,
+.brand-management-page .au-card.is-toast-open .au-avatar.ac-logo {
+  transform: scale(1.05);
+  border-color: var(--ink);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+}
+
+.brand-management-page .au-avatar.ac-logo img {
+  border-radius: 50%;
+  padding: 0;
+  object-fit: cover;
+}
+
+/* Logo ke neeche sirf Company ka Naam */
+.brand-management-page .au-id {
+  margin: 0;
+  width: 100%;
+  text-align: center;
+}
+
+.brand-management-page .au-id h3 {
+  justify-content: center;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-h);
+  word-break: break-word;
+}
+
+/* Card par baaki cheezein hide rakho, sirf toast mein dikhengi */
+.brand-management-page .au-id .au-role,
+.brand-management-page .au-id .brand-list-tags,
+.brand-management-page .au-card-top > .icon-btn {
+  display: none;
+}
+
+/* Hamesha Logo ke Right Side mein Toast */
+.brand-toast {
+  position: absolute;
+  top: 6px;
+  left: calc(100% + 10px);
+  right: auto;
+  z-index: 40;
+  width: 230px;
+  padding: 10px 12px;
+  background: #111827;
+  color: #f9fafb;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.24);
+  text-align: left;
+  font-size: 11.5px;
+  line-height: 1.45;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateX(-6px);
+  transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s ease;
+}
+
+.brand-management-page .au-card.is-toast-open .brand-toast,
+.brand-management-page .au-card:focus-within .brand-toast {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateX(0);
+}
+
+.brand-toast::before {
+  content: '';
+  position: absolute;
+  top: 20px;
+  left: -5px;
+  right: auto;
+  width: 9px;
+  height: 9px;
+  background: #111827;
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  border-right: 0;
+  border-top: 0;
+  transform: rotate(45deg);
+}
+
+.brand-toast__title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #fff;
+  margin-bottom: 4px;
+}
+
+.brand-toast__row {
+  color: #d1d5db;
+  font-size: 11px;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+.brand-toast__row strong {
+  color: #9ca3af;
+  font-weight: 600;
+}
+
+.brand-toast__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.brand-toast__btn {
+  padding: 3px 8px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #f9fafb;
+  background: rgba(255, 255, 255, 0.1);
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.brand-toast__btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.brand-toast__btn--danger {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.18);
+}
+
+.brand-toast__btn--danger:hover {
+  background: rgba(239, 68, 68, 0.32);
+}
+
+html[data-theme='dark'] .brand-management-page .au-avatar.ac-logo {
+  border-color: #374151;
+  background: #1f2937;
 }
