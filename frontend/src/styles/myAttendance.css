@@ -690,6 +690,30 @@ html[data-theme='dark'] .my-att-leave-form label {
   color: #9ca3af;
 }
 
+.my-att-bank-card.locked strong {
+  font-size: 16px;
+  color: #6b7280;
+}
+
+.my-att-bank-upcoming {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 16px 14px;
+  padding: 10px 14px;
+  font-size: 12.5px;
+  color: #475569;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: 12px;
+}
+
+.my-att-bank-upcoming strong {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-h);
+}
+
 html[data-theme='dark'] .my-att-leave-bank { background: #1b1d22; }
 html[data-theme='dark'] .my-att-leave-policy { color: #b5bfcd; background: #1f262c; }
 html[data-theme='dark'] .my-att-bank-card.sick { background: #163c23; }
@@ -698,6 +722,8 @@ html[data-theme='dark'] .my-att-bank-card span,
 html[data-theme='dark'] .my-att-bank-card small { color: #acb0b9; }
 html[data-theme='dark'] .my-att-bank-note,
 html[data-theme='dark'] .my-att-bank-period { color: #9098a5; }
+html[data-theme='dark'] .my-att-bank-card.locked strong { color: #9098a5; }
+html[data-theme='dark'] .my-att-bank-upcoming { color: #acb0b9; background: #1f262c; border-color: #374151; }
 
 @media (max-width: 600px) {
   .my-att-bank-grid { grid-template-columns: 1fr; }
@@ -731,6 +757,37 @@ html[data-theme='dark'] .my-att-bank-period { color: #9098a5; }
     margin-right: 156px;
   }
 }
+
+/* ---------- leave bank inside the apply leave popup ---------- */
+.my-att-form-bank {
+  flex-basis: 100%;
+  min-width: 0;
+}
+
+.my-att-form-bank-title {
+  margin-bottom: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #6b7280;
+}
+
+.my-att-form-bank .my-att-bank-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 0 0 10px;
+}
+
+.my-att-form-bank .my-att-bank-card { padding: 9px 12px; }
+.my-att-form-bank .my-att-bank-upcoming { margin: 0 0 8px; }
+
+.my-att-form-bank .my-att-bank-note,
+.my-att-form-bank .my-att-bank-period {
+  padding: 0 0 6px;
+}
+
+html[data-theme='dark'] .my-att-form-bank-title { color: #9098a5; }
 
 /* ---------- compact leave balance inside apply leave popup ---------- */
 
