@@ -876,12 +876,12 @@ function LeaveRequests({ base }) {
           <thead>
             <tr>
               <IdentityHead />
-              <th>Leave</th><th>Reason</th><th>Status</th><th>Action</th>
+              <th>Leave</th><th>Reason</th><th>Task Status</th><th>Status</th><th>Action</th>
             </tr>
           </thead>
           <tbody>
-            {loading && !data && <EmptyRow cols={8}>Loading leave requests…</EmptyRow>}
-            {data && shown.length === 0 && <EmptyRow cols={8}>No leave requests.</EmptyRow>}
+            {loading && !data && <EmptyRow cols={9}>Loading leave requests…</EmptyRow>}
+            {data && shown.length === 0 && <EmptyRow cols={9}>No leave requests.</EmptyRow>}
             {shown.map((l) => (
               <tr key={l.id}>
                 <IdentityCells r={l.employee} />
@@ -892,6 +892,12 @@ function LeaveRequests({ base }) {
                   </div>
                 </td>
                 <td className="au-td-muted att-reason">{l.reason || '—'}</td>
+                <td>
+                  <div className="att-leave att-tasks" title={`${l.taskStatus?.approved ?? 0} of ${l.taskStatus?.total ?? 0} tasks approved`}>
+                    <strong>{l.taskStatus?.approved ?? 0}/{l.taskStatus?.total ?? 0}</strong>
+                    <span>approved</span>
+                  </div>
+                </td>
                 <td>
                   <Pill tone={LEAVE_TONE[l.status]}>{LEAVE_LABEL[l.status]}</Pill>
                   {l.reviewedBy && <small className="au-td-muted att-by">by {l.reviewedBy.name}</small>}
