@@ -24,12 +24,12 @@ const validateEmployeeForm = form => {
     },
     {
       value: personal.personalMobile,
-      valid: value => !value || onlyDigits(value).length === 10,
+      valid: value => !value || /^\d{10}$/.test(String(value).trim()),
       message: 'Personal Mobile must contain exactly 10 digits.',
     },
     {
       value: personal.emergencyContact?.mobile,
-      valid: value => !value || onlyDigits(value).length === 10,
+      valid: value => !value || /^\d{10}$/.test(String(value).trim()),
       message: 'Emergency Mobile must contain exactly 10 digits.',
     },
     {
@@ -49,12 +49,12 @@ const validateEmployeeForm = form => {
     },
     {
       value: statutory.aadhaar,
-      valid: value => !value || /^\d{12}$/.test(onlyDigits(value)),
+      valid: value => !value || /^\d{12}$/.test(String(value).trim()),
       message: 'Aadhaar number must contain exactly 12 digits.',
     },
     {
       value: statutory.accountNumber,
-      valid: value => !value || /^\d{9,18}$/.test(onlyDigits(value)),
+      valid: value => !value || /^\d{9,18}$/.test(String(value).trim()),
       message: 'Bank Account Number must contain 9 to 18 digits.',
     },
     {
@@ -83,8 +83,7 @@ const validateEmployeeForm = form => {
   }
   for (let index = 0; index < assets.length; index++) {
     const asset = assets[index]
-    if (asset.simContactNumber && onlyDigits(asset.simContactNumber).length !== 10) {
-      return `Asset #${index + 1}: SIM Contact Number must contain exactly 10 digits.`
+    if (asset.simContactNumber && !/^\d{10}$/.test(String(asset.simContactNumber).trim())) {
     }
     for (const field of ['ctcAmount', 'basicRent', 'gstAmount']) {
       const value = asset[field]
@@ -281,7 +280,7 @@ function Field({ label, children, required, as: Tag = 'label', locked = false, t
     </Tag>
   )
 }
-function Input({ label, value, onChange, onBlur, type = 'text', required, placeholder, readOnly, locked, trail }) {
+function Input({ label, value, onChange, onBlur, type = 'text', required, placeholder, readOnly, locked, trail, maxLength, }) {
   return (
     <Field label={label} required={required} locked={locked} trail={trail}>
       <input
@@ -292,6 +291,7 @@ function Input({ label, value, onChange, onBlur, type = 'text', required, placeh
         required={required}
         placeholder={placeholder || ''}
         readOnly={readOnly || locked}
+        maxLength={maxLength}
       />
     </Field>
   )
@@ -662,11 +662,15 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
     })
   }
   const lookupPincode = async (section, pincode) => {
-    const pin = onlyDigits(pincode)
-    if (!/^\d{6}$/.test(pin)) return
+    const pin = String(pincode || '').trim()
+    if (!/^\d{6}$/.test(pin)) {
+      return
+    }
     try {
+      setError('')
       const { data } = await axios.get(
-        `https://api.postalpincode.in/pincode/${pin}`
+        `https://api.postalpincode.in/pincode/${pin}`,
+        { timeout: 10000 }
       )
       const result = data?.[0]
       if (result?.Status !== 'Success' || !result.PostOffice?.length) {
@@ -674,21 +678,29 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
         return
       }
       const postOffice = result.PostOffice[0]
-      setForm(prev => ({
-        ...prev,
-        personal: {
-          ...prev.personal,
-          [section]: {
-            ...prev.personal[section],
-            state: postOffice.State || prev.personal[section].state,
-            country: postOffice.Country || prev.personal[section].country,
+      setForm(prev => {
+        const updatedAddress = {
+          ...prev.personal[section],
+          city: postOffice.District || prev.personal[section].city,
+          state: postOffice.State || prev.personal[section].state,
+          country: postOffice.Country || prev.personal[section].country,
+        }
+        return {
+          ...prev,
+          personal: {
+            ...prev.personal,
+            [section]: updatedAddress,
+            ...(section === 'currentAddressDetails' && sameAddress
+              ? { permanentAddressDetails: { ...updatedAddress } }
+              : {}),
           },
-        },
-      }))
-      setError('')
+        }
+      })
     } catch (err) {
       console.error('PIN code lookup failed:', err)
-      setError('Unable to fetch PIN Code details. Please try again.')
+      setError(
+        'Unable to fetch PIN Code details. Please check your internet connection and try again.'
+      )
     }
   }
   const copyCurrentAddress = (checked) => {
@@ -1125,7 +1137,16 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
               </div>
             )}
             <div className="hr-form-row-2">
-<Input label="Personal Mobile" type="tel" value={form.personal.personalMobile} onChange={value => updatePersonal('personalMobile', value)} {...lk('personal.personalMobile')} />
+              <Input
+                label="Personal Mobile"
+                type="tel"
+                maxLength={10}
+                value={form.personal.personalMobile}
+                onChange={value =>
+                  updatePersonal('personalMobile', onlyDigits(value).slice(0, 10))
+                }
+                {...lk('personal.personalMobile')}
+              />
               <Input
                 label="Personal Email"
                 type="email"
@@ -1148,7 +1169,24 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                   key={`current-${field}`}
                   label={label}
                   value={form.personal.currentAddressDetails[field]}
-                  onChange={value => updateAddress('currentAddressDetails', field, value)}
+                  onChange={value =>
+                    updateAddress(
+                      'currentAddressDetails',
+                      field,
+                      field === 'pincode'
+                        ? onlyDigits(value).slice(0, 6)
+                        : value
+                    )
+                  }
+                  onBlur={
+                    field === 'pincode'
+                      ? () => lookupPincode(
+                        'currentAddressDetails',
+                        form.personal.currentAddressDetails.pincode
+                      )
+                      : undefined
+                  }
+                  maxLength={field === 'pincode' ? 6 : undefined}
                   {...lk(`personal.currentAddressDetails.${field}`)}
                 />
               ))}
@@ -1163,14 +1201,24 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                   key={`current-${field}`}
                   label={label}
                   value={form.personal.currentAddressDetails[field]}
-                  onChange={value => {
-                    updateAddress('currentAddressDetails', field, onlyDigits(value).slice(0, 6))
-                  }}
+                  onChange={value =>
+                    updateAddress(
+                      'currentAddressDetails',
+                      field,
+                      field === 'pincode'
+                        ? onlyDigits(value).slice(0, 6)
+                        : value
+                    )
+                  }
                   onBlur={
                     field === 'pincode'
-                      ? () => lookupPincode('currentAddressDetails', form.personal.currentAddressDetails.pincode)
+                      ? () => lookupPincode(
+                        'currentAddressDetails',
+                        form.personal.currentAddressDetails.pincode
+                      )
                       : undefined
                   }
+                  maxLength={field === 'pincode' ? 6 : undefined}
                   {...lk(`personal.currentAddressDetails.${field}`)}
                 />
               ))}
@@ -1230,14 +1278,24 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                   key={`permanent-${field}`}
                   label={label}
                   value={form.personal.permanentAddressDetails[field]}
-                  onChange={value => {
-                    updateAddress('permanentAddressDetails', field, field === 'pincode' ? onlyDigits(value).slice(0, 6) : value)
-                  }}
+                  onChange={value =>
+                    updateAddress(
+                      'permanentAddressDetails',
+                      field,
+                      field === 'pincode'
+                        ? onlyDigits(value).slice(0, 6)
+                        : value
+                    )
+                  }
                   onBlur={
                     field === 'pincode'
-                      ? () => lookupPincode('permanentAddressDetails', form.personal.permanentAddressDetails.pincode)
+                      ? () => lookupPincode(
+                        'permanentAddressDetails',
+                        form.personal.permanentAddressDetails.pincode
+                      )
                       : undefined
                   }
+                  maxLength={field === 'pincode' ? 6 : undefined}
                   {...lk(`personal.permanentAddressDetails.${field}`)}
                   readOnly={sameAddress}
                 />
@@ -1262,7 +1320,16 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
             <div className="hr-form-row-3">
               <Input label="Emergency Contact Name" value={form.personal.emergencyContact.name} onChange={value => updateEmergency('name', value)} {...lk('personal.emergencyContact.name')} />
               <Input label="Emergency Relationship" value={form.personal.emergencyContact.relationship} onChange={value => updateEmergency('relationship', value)} {...lk('personal.emergencyContact.relationship')} />
-             <Input label="Emergency Mobile" type="tel" value={form.personal.emergencyContact.mobile} onChange={value => updateEmergency('mobile', value)} {...lk('personal.emergencyContact.mobile')} />
+              <Input
+                label="Emergency Mobile"
+                type="tel"
+                maxLength={10}
+                value={form.personal.emergencyContact.mobile}
+                onChange={value =>
+                  updateEmergency('mobile', onlyDigits(value).slice(0, 10))
+                }
+                {...lk('personal.emergencyContact.mobile')}
+              />
             </div>
           </Section>
           <Section title="02 · Employment Details" icon={BriefcaseBusiness}>
@@ -1514,10 +1581,28 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
           </Section>
           <Section title="05 · Statutory & Banking Details" icon={Wallet}>
             <Input label="PAN Number" value={form.statutory.pan} onChange={value => updateStatutory('pan', value.toUpperCase())} {...lk('statutory.pan')} />
-            <Input label="Aadhaar No." type="text" value={form.statutory.aadhaar} onChange={value => updateStatutory('aadhaar', onlyDigits(value).slice(0, 12))} {...lk('statutory.aadhaar')} />
+            <Input
+              label="Aadhaar No."
+              type="text"
+              maxLength={12}
+              value={form.statutory.aadhaar}
+              onChange={value =>
+                updateStatutory('aadhaar', onlyDigits(value).slice(0, 12))
+              }
+              {...lk('statutory.aadhaar')}
+            />
             <Input label="Bank Account Holder" value={form.statutory.bankAccountHolder} onChange={value => updateStatutory('bankAccountHolder', value)} {...lk('statutory.bankAccountHolder')} />
             <Input label="Bank Name" value={form.statutory.bankName} onChange={value => updateStatutory('bankName', value)} {...lk('statutory.bankName')} />
-            <Input label="Bank Account Number" type="text" value={form.statutory.accountNumber} onChange={value => updateStatutory('accountNumber', onlyDigits(value).slice(0, 18))} {...lk('statutory.accountNumber')} />
+            <Input
+              label="Bank Account Number"
+              type="text"
+              maxLength={18}
+              value={form.statutory.accountNumber}
+              onChange={value =>
+                updateStatutory('accountNumber', onlyDigits(value).slice(0, 18))
+              }
+              {...lk('statutory.accountNumber')}
+            />
             <Input label="IFSC Code" value={form.statutory.ifsc} onChange={value => updateStatutory('ifsc', value.toUpperCase())} {...lk('statutory.ifsc')} />
             <Field label="Cancelled Cheque / Bank Proof" trail={trailFor('statutory.bankProof')}>
               <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={e => handleBankProofUpload(e.target.files?.[0])} />
@@ -1601,7 +1686,16 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                       <>
                         <Select label="SIM Type" value={asset.simType} options={['Prepaid', 'Postpaid']} onChange={value => updateAsset(index, 'simType', value)} />
                         <Input label="Telecom Provider" value={asset.telecomProvider} onChange={value => updateAsset(index, 'telecomProvider', value)} placeholder="Jio, Airtel, Vi, BSNL" />
-                        <Input label="SIM Contact Number" type="tel" value={asset.simContactNumber} onChange={value => updateAsset(index, 'simContactNumber', value)} placeholder="Enter 10-digit SIM mobile number" />
+                        <Input
+                          label="SIM Contact Number"
+                          type="tel"
+                          maxLength={10}
+                          value={asset.simContactNumber}
+                          onChange={value =>
+                            updateAsset(index, 'simContactNumber', onlyDigits(value).slice(0, 10))
+                          }
+                          placeholder="Enter 10-digit SIM mobile number"
+                        />
                       </>
                     )}
                   </div>
