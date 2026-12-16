@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import axios from 'axios'
 import { createPortal } from 'react-dom'
 import { Plus, RefreshCw, X } from 'lucide-react'
+import HolidayCalendar from '../components/HolidayCalendar'
 import '../styles/myAttendance.css'
 
 const api = { withCredentials: true }
@@ -122,6 +123,7 @@ export default function MyAttendance() {
           <p>Track your daily presence, working hours and leave requests.</p>
         </div>
         <div className="my-att-header-actions">
+          <HolidayCalendar buttonClass="my-att-btn my-att-btn--icon" />
           <button type="button" className="my-att-btn my-att-btn--icon" onClick={() => setReload((v) => v + 1)} title="Refresh">
             <RefreshCw size={16} />
           </button>

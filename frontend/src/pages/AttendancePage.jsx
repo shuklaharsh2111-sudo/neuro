@@ -3,6 +3,7 @@ import axios from 'axios'
 import { Check, ChevronDown, ChevronRight, RefreshCw, Search, X } from 'lucide-react'
 import '../styles/admin.css'
 import '../styles/adminusers.css'
+import HolidayCalendar from '../components/HolidayCalendar'
 import { roleLabel } from '../utils/roles'
 
 const roleName = roleLabel
@@ -195,6 +196,9 @@ export default function AttendancePage({ base = ADMIN_BASE }) {
     <div className="admin-window att-page">
       <header className="admin-header">
         <h1>Attendance</h1>
+        <div className="admin-header__right">
+          <HolidayCalendar canManage />
+        </div>
       </header>
 
       <div className="tabs att-tabs" role="tablist" aria-label="Attendance view">
