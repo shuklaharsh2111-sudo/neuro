@@ -13,6 +13,15 @@ import EmployeeDetailsModal from '../../hr/EmployeeDetailsModal'
 import { useState } from 'react'
 
 function StatusBadge({ user, todayState }) {
+  if (user.accountStatus === 'deleted') {
+    return (
+      <>
+        <span className="au-status-pill au-status-pill--absent">DELETED</span>
+        {user.purgeAt && <small className="au-td-muted" style={{ display: 'block', marginTop: 4 }}>Removed for good on {fmtJoined(user.purgeAt)}</small>}
+        {user.statusReason && <small className="au-td-muted" style={{ display: 'block', marginTop: 4 }}>Reason: {user.statusReason}</small>}
+      </>
+    )
+  }
   if (!user.isActive) {
     return (
       <>
@@ -106,6 +115,7 @@ export default function UsersList({
             {shown.map(u => {
               const id = getId(u)
               const isMe = id === getId(me)
+              const isDeleted = u.accountStatus === 'deleted'
               const designation = u.employment?.designation?.trim()
               const displayRole = designation || roleLabel(u.role)
               const showRoleTag = Boolean(designation && u.role && u.role !== 'user')
@@ -115,7 +125,7 @@ export default function UsersList({
               const assetCount = (u.assets || []).length
 
               return (
-                <tr key={id} className={u.isActive ? '' : 'is-inactive'}>
+                <tr key={id} className={u.isActive && !isDeleted ? '' : 'is-inactive'}>
                   <td className="au-td-muted au-nowrap">{u.employeeId || '—'}</td>
 
                   <td>
@@ -173,7 +183,7 @@ export default function UsersList({
                       >
                         <Eye size={15} />
                       </button>
-                      {canEdit && (
+                      {canEdit && !isDeleted && (
                         <button
                           type="button"
                           className="icon-btn"
@@ -185,7 +195,7 @@ export default function UsersList({
                         </button>
                       )}
 
-                      {canChangePassword && (
+                      {canChangePassword && !isDeleted && (
                         <button
                           type="button"
                           className="icon-btn"
@@ -197,7 +207,7 @@ export default function UsersList({
                         </button>
                       )}
 
-                      {!isMe && (
+                      {!isMe && !isDeleted && (
                         <button
                           type="button"
                           className={`icon-btn${u.isActive ? ' icon-btn--danger' : ''}`}
@@ -210,7 +220,7 @@ export default function UsersList({
                         </button>
                       )}
 
-                      {!isMe && (
+                      {!isMe && !isDeleted && (
                         <button
                           type="button"
                           className="icon-btn icon-btn--danger"
