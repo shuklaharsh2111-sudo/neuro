@@ -1,15 +1,10 @@
 import mongoose from 'mongoose'
 import User from '../models/User.js'
-
 // Helpers shared by the admin API (/api/admin) and the HR API (/api/hr),
 // so both panels read and write employee records the same way.
-
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
 export const validId = (id) => mongoose.isValidObjectId(id)
-
 export const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
 // Profile sections stored on the user document (edited from the HR panel).
 export const PROFILE_SECTIONS = [
   'personal',
@@ -23,22 +18,17 @@ export const PROFILE_SECTIONS = [
   'systemAccess',
   'hrNotes',
 ]
-
 export const generateEmployeeId = async () => {
   const year = new Date().getFullYear()
   const prefix = `NEU-${year}-`
-
   const lastEmployee = await User.findOne({
     employeeId: { $regex: `^${prefix}` },
   }).sort({ employeeId: -1 })
-
   const lastNumber = lastEmployee?.employeeId
     ? Number(lastEmployee.employeeId.split('-').pop())
     : 0
-
   return `${prefix}${String(lastNumber + 1).padStart(4, '0')}`
 }
-
 export const serialize = (u) => ({
   id: u._id,
   name: u.name,
@@ -66,7 +56,6 @@ export const serialize = (u) => ({
   hrNotes: u.hrNotes || {},
   createdAt: u.createdAt,
 })
-
 export const populateUser = async (user) => {
   await user.populate([
     { path: 'manager', select: 'name employeeId' },
@@ -77,7 +66,6 @@ export const populateUser = async (user) => {
   ])
   return user
 }
-
 // Query with every reference populated, ready for `serialize`.
 export const populatedUsers = (filter = {}) =>
   User.find(filter)

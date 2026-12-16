@@ -12,7 +12,6 @@ import attendanceRoutes from './adminAttendance.js'
 import { halfDayAfter, lateAfter, localParts, monthDays, weekday, windowFor } from '../utils/attendanceTime.js'
 import { submitActionRequest, withPendingActions } from '../utils/actionRequests.js'
 import { loadHistory, lockFilledDetails, recordEdit, snapshotUser, stampDocuments, stampNewDocuments } from '../utils/editHistory.js'
-
 import {
   EMAIL_RE,
   PROFILE_SECTIONS,
@@ -22,7 +21,6 @@ import {
   serialize,
   validId,
 } from '../utils/employees.js'
-
 // HR panel API, mounted at /api/hr.
 //
 // HR owns employee records: onboarding, profile, payroll, documents, probation.
@@ -32,60 +30,45 @@ import {
 //   - activate/deactivate or delete accounts
 //   - modify admin accounts
 const router = Router()
-
 router.use(protect, hrAccess)
-
 // Recruitment: candidates read from resumes (Python reader) and the base skills they are scored against.
 router.use('/recruitment', recruitmentRoutes)
 router.use('/attendance', attendanceRoutes)
 router.use('/role-skills', roleSkillRoutes)
-
 const isAdmin = (req) => req.user.role === 'admin'
-
 const isDuplicateKey = (error) => error?.code === 11000
-
 const ONLINE_WINDOW_MS = 5 * 60 * 1000 // no activity for 5 min => not online
 const DAY_MS = 24 * 60 * 60 * 1000
 const ACTIVE_EMPLOYEES = { isActive: { $ne: false } }
 const BIRTHDAY_WINDOW_DAYS = 30 // "close" = the next 30 days
-
 // Shift a YYYY-MM-DD key by whole days (calendar math, no timezone drift).
 const shiftDay = (dayKey, offset) => {
   const [y, m, d] = dayKey.split('-').map(Number)
   return new Date(Date.UTC(y, m - 1, d) + offset * DAY_MS).toISOString().slice(0, 10)
 }
-
 const isLeapYear = (year) => year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
-
 // Next calendar occurrence of a birthday from `today` (YYYY-MM-DD).
 // Feb 29 is observed on Feb 28 in non-leap years.
 function nextBirthday(dob, today) {
   if (!dob) return null
-
   const date = new Date(dob)
   if (Number.isNaN(date.getTime())) return null
-
   const month = date.getUTCMonth()
   const day = date.getUTCDate()
   const birthYear = date.getUTCFullYear()
   const [todayYear, todayMonth, todayDate] = today.split('-').map(Number)
   const todayUtc = Date.UTC(todayYear, todayMonth - 1, todayDate)
-
   const occurrenceOf = (year) => {
     const dd = month === 1 && day === 29 && !isLeapYear(year) ? 28 : day
     return Date.UTC(year, month, dd)
   }
-
   let occurrence = occurrenceOf(todayYear)
   if (occurrence < todayUtc) occurrence = occurrenceOf(todayYear + 1)
-
   const birthday = new Date(occurrence).toISOString().slice(0, 10)
   const daysUntil = Math.round((occurrence - todayUtc) / DAY_MS)
   const age = birthYear > 1900 ? Number(birthday.slice(0, 4)) - birthYear : null
-
   return { birthday, daysUntil, age }
 }
-
 async function checkManager(manager, selfId = null) {
   if (!manager) return null
   if (!validId(manager) || !(await User.exists({ _id: manager }))) {
@@ -96,7 +79,6 @@ async function checkManager(manager, selfId = null) {
   }
   return null
 }
-
 // Headcount and today's attendance for the HR dashboard.
 router.get('/dashboard', async (req, res, next) => {
   try {
@@ -109,7 +91,6 @@ router.get('/dashboard', async (req, res, next) => {
     const month = today.slice(0, 7)
     const monthDayKeys = monthDays(month)
     const joinedSince = new Date(nowMs - 30 * DAY_MS)
-
     // One session query covers both the 7-day trend and this month's attendance.
     const sessionsFrom = [monthDayKeys[0], trendDays[0]].sort()[0]
     const [users, sessions, firstEver] = await Promise.all([
@@ -119,17 +100,14 @@ router.get('/dashboard', async (req, res, next) => {
       Session.find({ loginAt: windowFor(sessionsFrom, today) }).sort({ loginAt: 1 }),
       Session.findOne().sort({ loginAt: 1 }).select('loginAt'),
     ])
-
     // Days before tracking existed cannot be judged, so never count them as absent.
     const trackingStart = firstEver ? localParts(firstEver.loginAt).dayKey : today
-
     const byUser = new Map()
     for (const session of sessions) {
       const key = String(session.user)
       if (!byUser.has(key)) byUser.set(key, [])
       byUser.get(key).push(session)
     }
-
     const trendCounts = new Map(trendDays.map((day) => [day, new Set()]))
     const roleCounts = {}
     const presentToday = []
@@ -141,16 +119,13 @@ router.get('/dashboard', async (req, res, next) => {
     const monthlyAttendance = {}
     let onlineNow = 0
     let lateToday = 0
-
     for (const user of users) {
       roleCounts[user.role] = (roleCounts[user.role] || 0) + 1
-
       const list = byUser.get(String(user._id)) || []
       const firstByDay = new Map() // dayKey -> earliest login minute of that day
       let firstLogin = null
       let online = false
       let loggedInToday = false
-
       for (const session of list) {
         const dayKey = localParts(session.loginAt).dayKey
         if (trendCounts.has(dayKey)) trendCounts.get(dayKey).add(String(user._id))
@@ -159,23 +134,19 @@ router.get('/dashboard', async (req, res, next) => {
           if (!firstByDay.has(dayKey) || mins < firstByDay.get(dayKey)) firstByDay.set(dayKey, mins)
         }
         if (dayKey !== today) continue
-
         loggedInToday = true
         if (!firstLogin || session.loginAt < firstLogin) firstLogin = session.loginAt
-
         const active =
           !session.logoutAt &&
           nowMs - new Date(session.lastSeenAt).getTime() <= ONLINE_WINDOW_MS
         if (active) online = true
       }
-
       // Same rule as the admin Users table: Sundays and days before the account
       // (or attendance tracking) existed are not counted as working days.
       const joinedKey = user.createdAt ? localParts(user.createdAt).dayKey : today
       const startDay = [joinedKey, trackingStart].sort().pop()
       let presentMonth = 0
       let totalMonth = 0
-
       for (const dayKey of monthDayKeys) {
         if (dayKey > today || weekday(dayKey) === 0 || dayKey < startDay) continue
         totalMonth += 1
@@ -184,16 +155,13 @@ router.get('/dashboard', async (req, res, next) => {
           presentMonth += firstByDay.get(dayKey) >= half.minutes ? 0.5 : 1
         }
       }
-
       monthlyAttendance[String(user._id)] = { present: presentMonth, total: totalMonth }
-
       const person = {
         id: user._id,
         name: user.name,
         role: user.role,
         profileImage: user.avatar || '',
       }
-
       if (loggedInToday) {
         const isLate = firstLogin && localParts(firstLogin).minutes > late.minutes
         if (online) onlineNow += 1
@@ -202,37 +170,31 @@ router.get('/dashboard', async (req, res, next) => {
       } else {
         absentToday.push(person)
       }
-
       // Joining date is the real one when HR has filled it in; otherwise the
       // day the account was created is the best signal we have.
       const joinedAt = user.employment?.joiningDate || user.createdAt
       if (joinedAt && joinedAt >= joinedSince && joinedAt <= now) {
         newJoiners.push({ ...person, joinedAt })
       }
-
       // Document verification: how many are done, and who is still waiting.
       const docStatus = user.verification?.status || 'Pending'
       docCounts[docStatus] = (docCounts[docStatus] || 0) + 1
       if (docStatus !== 'Verified') {
         docsToVerify.push({ ...person, status: docStatus, uploaded: user.documents?.length || 0 })
       }
-
       // Birthdays coming up in the next few weeks (today included).
       const upcoming = nextBirthday(user.personal?.dob, today)
       if (upcoming && upcoming.daysUntil <= BIRTHDAY_WINDOW_DAYS) {
         birthdays.push({ ...person, ...upcoming })
       }
     }
-
     presentToday.sort((a, b) => new Date(a.firstLogin) - new Date(b.firstLogin))
     newJoiners.sort((a, b) => new Date(b.joinedAt) - new Date(a.joinedAt))
     const docOrder = { Rejected: 0, Pending: 1, 'In Progress': 2 }
     docsToVerify.sort((a, b) => (docOrder[a.status] ?? 3) - (docOrder[b.status] ?? 3) || a.name.localeCompare(b.name))
     birthdays.sort((a, b) => a.daysUntil - b.daysUntil || a.name.localeCompare(b.name))
-
     const totalEmployees = users.length
     const presentCount = presentToday.length
-
     res.json({
       summary: {
         totalEmployees,
@@ -259,7 +221,6 @@ router.get('/dashboard', async (req, res, next) => {
     next(error)
   }
 })
-
 // Headcount overview for the Workforce page (same numbers as the Admin panel).
 router.get('/stats', async (req, res, next) => {
   try {
@@ -268,7 +229,6 @@ router.get('/stats', async (req, res, next) => {
     next(error)
   }
 })
-
 // Everyone's employee record (admins included, read-only for non-admins).
 router.get('/users', async (req, res, next) => {
   try {
@@ -278,7 +238,13 @@ router.get('/users', async (req, res, next) => {
     next(error)
   }
 })
-
+router.get('/next-employee-id', async (req, res, next) => {
+  try {
+    res.json({ employeeId: await generateEmployeeId() })
+  } catch (error) {
+    next(error)
+  }
+})
 router.post('/users/:id/action-request', async (req, res, next) => {
   try {
     const { action, reason } = req.body || {}
@@ -293,13 +259,11 @@ router.post('/users/:id/action-request', async (req, res, next) => {
     next(error)
   }
 })
-
 // Onboard an employee. The account is always created with the plain `user` role.
 router.post('/users', async (req, res, next) => {
   try {
     const body = req.body || {}
     const { name, email, password, manager = null } = body
-
     if (!String(name || '').trim() || !String(email || '').trim() || !password) {
       return res.status(400).json({ message: 'Name, email and password are required' })
     }
@@ -309,15 +273,12 @@ router.post('/users', async (req, res, next) => {
     if (String(password).length < 6) {
       return res.status(400).json({ message: 'Password must be at least 6 characters' })
     }
-
     const managerError = await checkManager(manager)
     if (managerError) return res.status(400).json({ message: managerError })
-
     const normalizedEmail = String(email).trim().toLowerCase()
     if (isSuperAdminEmail(normalizedEmail) || (await User.findOne({ email: normalizedEmail }))) {
       return res.status(409).json({ message: 'A user with this email already exists' })
     }
-
     // Whitelist: never spread the request body into the document.
     const doc = {
       name: String(name).trim(),
@@ -332,7 +293,6 @@ router.post('/users', async (req, res, next) => {
       if (body[key] !== undefined) doc[key] = body[key]
     }
     if (doc.documents) doc.documents = stampNewDocuments(doc.documents, req.user)
-
     const user = await User.create(doc)
     await populateUser(user)
     res.status(201).json(serialize(user))
@@ -343,36 +303,29 @@ router.post('/users', async (req, res, next) => {
     next(error)
   }
 })
-
 // Update an employee's record.
 router.patch('/users/:id', async (req, res, next) => {
   try {
     const { id } = req.params
     if (!validId(id)) return res.status(400).json({ message: 'Invalid user id' })
-
     const user = await User.findById(id)
     if (!user) return res.status(404).json({ message: 'User not found' })
-
     if (user.role === 'admin' && !isAdmin(req)) {
       return res.status(403).json({ message: 'Only an administrator can change admin accounts' })
     }
-
     const beforeEdit = snapshotUser(user)
     const body = lockFilledDetails(beforeEdit, req.body || {})
-
     if (body.password) {
       return res.status(403).json({
         message: 'Passwords can only be changed by an administrator',
       })
     }
-
     if (body.name !== undefined) {
       if (!String(body.name).trim()) {
         return res.status(400).json({ message: 'Name cannot be empty' })
       }
       user.name = String(body.name).trim()
     }
-
     if (body.email !== undefined) {
       const normalizedEmail = String(body.email).trim().toLowerCase()
       if (!EMAIL_RE.test(normalizedEmail)) {
@@ -384,20 +337,16 @@ router.patch('/users/:id', async (req, res, next) => {
       }
       user.email = normalizedEmail
     }
-
     if (body.manager !== undefined) {
       const managerError = await checkManager(body.manager, user._id)
       if (managerError) return res.status(400).json({ message: managerError })
       user.manager = body.manager || null
     }
-
     if (body.employeeId !== undefined) user.employeeId = String(body.employeeId).trim() || user.employeeId
     if (body.avatar !== undefined) user.avatar = body.avatar
-
     for (const key of PROFILE_SECTIONS) {
       if (body[key] !== undefined) user.set(key, body[key])
     }
-
     stampDocuments(user, beforeEdit.documents, req.user)
     await user.save()
     await recordEdit({ before: beforeEdit, user, actor: req.user })
@@ -410,7 +359,6 @@ router.patch('/users/:id', async (req, res, next) => {
     next(error)
   }
 })
-
 // Who changed an employee's record, when, and what changed (same trail the Admin panel shows).
 router.get('/users/:id/edit-history', async (req, res, next) => {
   try {
@@ -422,7 +370,6 @@ router.get('/users/:id/edit-history', async (req, res, next) => {
     next(error)
   }
 })
-
 // Upload an employee photo or HR document.
 router.post('/upload', upload.single('file'), async (req, res, next) => {
   try {
@@ -436,5 +383,4 @@ router.post('/upload', upload.single('file'), async (req, res, next) => {
     next(error)
   }
 })
-
 export default router
