@@ -38,7 +38,7 @@ export default function AdminPanel() {
         <p className="muted">Loading…</p>
       ) : (
         <>
-          <UsersOverview stats={stats} />
+          <UsersOverview stats={stats} filter={filter} onFilterChange={setFilter} />
           <UsersToolbar
             query={query}
             onQueryChange={setQuery}

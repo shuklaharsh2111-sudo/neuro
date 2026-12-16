@@ -40,6 +40,7 @@ export const serialize = (u) => ({
   isActive: u.isActive !== false,
   statusReason: u.statusReason || '',
   accountStatus: u.accountStatus || (u.isActive === false ? 'deactivated' : 'active'),
+  deactivatedAt: u.deactivatedAt || null,
   deletedAt: u.deletedAt || null,
   purgeAt: u.accountStatus === 'deleted' ? purgeDate(u.deletedAt) : null,
   manager: u.manager

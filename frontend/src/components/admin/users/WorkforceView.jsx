@@ -45,7 +45,7 @@ export default function WorkforceView({
         <p className="muted">Loading…</p>
       ) : (
         <>
-          <UsersOverview stats={stats} />
+          <UsersOverview stats={stats} filter={filter} onFilterChange={setFilter} />
           {afterOverview}
           <UsersToolbar query={query} onQueryChange={setQuery} />
 
