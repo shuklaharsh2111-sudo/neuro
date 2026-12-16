@@ -48,7 +48,6 @@ export default function UsersList({
   query,
   me,
   todayAttendance = {},
-  monthlyAttendance = {},
   onClearFilters,
   onEdit,
   onChangePassword,
@@ -97,7 +96,6 @@ export default function UsersList({
               <th>BGV STATUS</th>
               <th>ASSETS</th>
               <th>JOINED</th>
-              <th>PRESENT THIS MONTH</th>
               <th>TODAY</th>
               <th>Actions</th>
               <th aria-label="Actions" />
@@ -112,10 +110,6 @@ export default function UsersList({
               const displayRole = designation || roleLabel(u.role)
               const showRoleTag = Boolean(designation && u.role && u.role !== 'user')
               const joined = fmtJoined(u.employment?.joiningDate || u.createdAt)
-              const monthly = monthlyAttendance[id]
-              const present = monthly?.present ?? 0
-              const total = monthly?.total ?? 0
-              const pct = total > 0 ? Math.min(100, Math.round((present / total) * 100)) : 0
               const todayState = todayAttendance[id]
               const attachedDocs = countAttachedDocs(u)
               const assetCount = (u.assets || []).length
@@ -158,19 +152,6 @@ export default function UsersList({
                   <td className="au-nowrap">{assetCount}</td>
 
                   <td className="au-td-muted au-nowrap">{joined}</td>
-
-                  <td>
-                    {u.isActive ? (
-                      <div className="au-progress-cell">
-                        <div className="au-progress-track" aria-hidden="true">
-                          <div className="au-progress-fill" style={{ width: `${pct}%` }} />
-                        </div>
-                        <span className="au-progress-text">{present}/{total} days</span>
-                      </div>
-                    ) : (
-                      <span className="au-td-muted">—</span>
-                    )}
-                  </td>
 
                   <td>
                     <StatusBadge user={u} todayState={todayState} />

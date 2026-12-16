@@ -5,7 +5,6 @@ import UserModal from '../components/UserModal'
 import UsersHeader from '../components/admin/users/UsersHeader'
 import UsersOverview from '../components/admin/users/UsersOverview'
 import UsersToolbar from '../components/admin/users/UsersToolbar'
-import UsersFilters from '../components/admin/users/UsersFilters'
 import UsersList from '../components/admin/users/UsersList'
 import ChangePasswordModal from '../components/admin/users/ChangePasswordModal'
 import ActionRequestModal from '../components/ActionRequestModal'
@@ -44,15 +43,6 @@ export default function AdminPanel() {
             query={query}
             onQueryChange={setQuery}
           />
-          {users.length > 0 && (
-            <UsersFilters
-              filter={filter}
-              onFilterChange={setFilter}
-              totalCount={searched.length}
-              filterOptions={filterOptions}
-              inactiveCount={counts.INACTIVE}
-            />
-          )}
           <UsersList
             users={users}
             shown={shown}
