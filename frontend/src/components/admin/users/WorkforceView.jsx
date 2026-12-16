@@ -2,7 +2,6 @@ import useWorkforceFilters from '../../../hooks/useWorkforceFilters'
 import UsersHeader from './UsersHeader'
 import UsersOverview from './UsersOverview'
 import UsersToolbar from './UsersToolbar'
-import UsersFilters from './UsersFilters'
 import UsersList from './UsersList'
 import '../../../styles/admin.css'
 import '../../../styles/adminusers.css'
@@ -46,19 +45,10 @@ export default function WorkforceView({
         <p className="muted">Loading…</p>
       ) : (
         <>
-          <UsersOverview stats={stats} />
+          <UsersOverview stats={stats} filter={filter} onFilterChange={setFilter} />
           {afterOverview}
           <UsersToolbar query={query} onQueryChange={setQuery} />
 
-          {users.length > 0 && (
-            <UsersFilters
-              filter={filter}
-              onFilterChange={setFilter}
-              totalCount={searched.length}
-              filterOptions={filterOptions}
-              inactiveCount={counts.INACTIVE}
-            />
-          )}
 
           <UsersList
             users={users}

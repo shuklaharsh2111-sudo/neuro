@@ -15,6 +15,10 @@ import announcementRoutes from './routes/announcements.js'
 import superAdminRoutes from './routes/superAdmin.js'
 import { superAdminConfig, warnIfWeak } from './utils/superAdmin.js'
 import myAttendanceRoutes from './routes/myAttendance.js'
+import { startPurgeJob } from './utils/purgeDeleted.js'
+import holidayRoutes from './routes/holidays.js'
+import { seedHolidays } from './utils/seedHolidays.js'
+import { loadWeeklyOff } from './utils/weeklyOff.js'
 import adminCompaniesRoutes from './routes/adminCompanies.js'
 
 const app = express()
@@ -39,6 +43,7 @@ app.use('/api/hr', hrRoutes)
 app.use('/api/announcements', announcementRoutes)
 app.use('/api/superadmin', superAdminRoutes)
 app.use('/api/my-attendance', myAttendanceRoutes)
+app.use('/api/holidays', holidayRoutes)
 app.use('/api/admin/companies', adminCompaniesRoutes)
 
 app.use(express.static(frontendPath))
@@ -64,6 +69,9 @@ const PORT = process.env.PORT || 5000
 
 try {
   await connectDB()
+  startPurgeJob()
+  await seedHolidays()
+  await loadWeeklyOff()
   if (superAdminConfig()) warnIfWeak()
   else console.log('Super admin is off: set SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD in .env to turn it on.')
   app.listen(PORT, () => {

@@ -3,6 +3,9 @@ import axios from 'axios'
 import { Check, ChevronDown, ChevronRight, RefreshCw, Search, X } from 'lucide-react'
 import '../styles/admin.css'
 import '../styles/adminusers.css'
+import HolidayCalendar from '../components/HolidayCalendar'
+import LeaveDetailsModal from '../components/LeaveDetailsModal'
+import { leaveTypeLabel } from '../utils/leaveTypes'
 import { roleLabel } from '../utils/roles'
 
 const roleName = roleLabel
@@ -39,13 +42,6 @@ const fmtTime = (value, tz) =>
 
 const fmtMins = (mins) =>
   mins > 0 ? `${Math.floor(mins / 60)}h ${pad(mins % 60)}m` : '—'
-
-const formatAverageTime = (minutes) => {
-  if (minutes === null || minutes === undefined) return '—'
-  const h = Math.floor(minutes / 60) % 24
-  const m = minutes % 60
-  return `${h % 12 || 12}:${pad(m)} ${h >= 12 ? 'PM' : 'AM'}`
-}
 
 const formatDay = (value) =>
   new Date(`${value}T12:00:00`).toLocaleDateString('en-IN', {
@@ -202,6 +198,9 @@ export default function AttendancePage({ base = ADMIN_BASE }) {
     <div className="admin-window att-page">
       <header className="admin-header">
         <h1>Attendance</h1>
+        <div className="admin-header__right">
+          <HolidayCalendar canManage />
+        </div>
       </header>
 
       <div className="tabs att-tabs" role="tablist" aria-label="Attendance view">
@@ -328,7 +327,9 @@ function CurrentDay({ base }) {
 
       <div className="att-toolbar">
         <SearchBox value={query} onChange={setQuery} placeholder="Search by name or email" />
-        <RoleSelect value={role} onChange={setRole} />
+        <div className="att-toolbar__filters">
+          <RoleSelect value={role} onChange={setRole} />
+        </div>
       </div>
 
       <div className="au-table-card">
@@ -493,6 +494,7 @@ function PeriodAttendance({ base, mode }) {
   const [error, setError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
   const [expandedId, setExpandedId] = useState('')
+  const [status, setStatus] = useState('all')
 
   const setMonth = (v) => { if (v) { setLoading(true); setMonthRaw(v) } }
   const setFrom = (v) => { if (v) { setFromRaw(v); if (v > to) setToRaw(v) } }
@@ -542,13 +544,39 @@ function PeriodAttendance({ base, mode }) {
   const singleDay = mode !== 'monthly' && range && range.from === range.to
   const tz = data?.timeZone
 
-  const totals = useMemo(() => ({
-    employees: shown.length,
-    working: shown.reduce((sum, r) => sum + r.workingDays, 0),
-    full: shown.reduce((sum, r) => sum + r.fullDays, 0),
-    half: shown.reduce((sum, r) => sum + r.halfDays, 0),
-    absent: shown.reduce((sum, r) => sum + r.absentDays, 0),
-  }), [shown])
+  // Same badges as the Today tab, counted over this tab's days (person-days) for the people shown.
+  const counts = useMemo(() => {
+    const leaves = shown.flatMap((r) => r.leaves || [])
+    const full = leaves.filter((l) => l.dayType === 'full')
+    const halfLeaves = leaves.filter((l) => l.dayType === 'half')
+    const approvedOfType = (type) => full.filter((l) => l.status === 'approved' && l.leaveType === type).length
+    return {
+      employees: shown.length,
+      present: shown.reduce((sum, r) => sum + r.fullDays + r.halfDays, 0),
+      absent: shown.reduce((sum, r) => sum + r.absentDays, 0),
+      late: shown.reduce((sum, r) => sum + r.daily.filter((d) => d.late && d.status !== 'half').length, 0),
+      half: shown.reduce((sum, r) => sum + r.halfDays, 0),
+      absentLeave: {
+        sick: approvedOfType('paid_sick'),
+        paid: approvedOfType('privileged'),
+        unapproved: full.filter((l) => l.status !== 'approved').length,
+      },
+      halfLeave: {
+        total: halfLeaves.length,
+        approved: halfLeaves.filter((l) => l.status === 'approved').length,
+        rejected: halfLeaves.filter((l) => l.status === 'rejected').length,
+      },
+    }
+  }, [shown])
+
+  // Clicking a badge keeps only the people who have at least one such day in this period.
+  const tableRows = useMemo(() => {
+    if (status === 'present') return shown.filter((r) => r.fullDays + r.halfDays > 0)
+    if (status === 'absent') return shown.filter((r) => r.absentDays > 0)
+    if (status === 'late') return shown.filter((r) => r.daily.some((d) => d.late && d.status !== 'half'))
+    if (status === 'half') return shown.filter((r) => r.halfDays > 0)
+    return shown
+  }, [shown, status])
 
   const monthLabel = new Date(`${month}-15T12:00:00`).toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })
   const title =
@@ -558,7 +586,7 @@ function PeriodAttendance({ base, mode }) {
     : singleDay ? longDay(range.from)
     : `${shortDay(range.from)} – ${shortDay(range.to)}`
 
-  const cols = singleDay ? 8 : 9
+  const cols = 8
   const detailLabel = mode === 'monthly' ? monthLabel : `${shortDay(range?.from || `${month}-01`)}${singleDay ? '' : ` – ${shortDay(range.to)}`}`
 
   return (
@@ -571,38 +599,6 @@ function PeriodAttendance({ base, mode }) {
       />
 
       {error && <p className="form-error" role="alert">{error}</p>}
-
-      <div className="att-toolbar">
-        {mode === 'monthly' && (
-          <div className="date-nav date-nav--flush">
-            <input
-              type="month"
-              className="date-nav__input"
-              value={month}
-              max={currentMonth()}
-              onChange={(e) => setMonth(e.target.value)}
-              aria-label="Select month"
-            />
-          </div>
-        )}
-        {mode === 'custom' && (
-          <div className="date-nav date-nav--flush att-range">
-            <label>From
-              <input type="date" className="date-nav__input" value={from} max={daysAgo(0)} onChange={(e) => setFrom(e.target.value)} />
-            </label>
-            <label>To
-              <input type="date" className="date-nav__input" value={to} min={from} max={daysAgo(0)} onChange={(e) => setTo(e.target.value)} />
-            </label>
-          </div>
-        )}
-        {mode === 'custom' && (
-          <button type="button" className="btn btn--primary" onClick={runSearch} disabled={loading && !!searched}>
-            <Search size={14} /> Search
-          </button>
-        )}
-        <RoleSelect value={role} onChange={setRole} />
-        <SearchBox value={query} onChange={setQuery} placeholder="Search name, ID, department…" />
-      </div>
 
       {mode === 'monthly' && <MonthCharts rows={shown} />}
       {mode === 'week' && !singleDay && (
@@ -623,22 +619,64 @@ function PeriodAttendance({ base, mode }) {
       )}
 
       <Summary
-        items={
-          singleDay
-            ? [
-                ['Employees', totals.employees, null, 'Active employees'],
-                ['Present', totals.full, null, 'First login before the half-day cut-off'],
-                ['Half day', totals.half, totals.half ? 'warn' : null, 'First login at or after the cut-off'],
-                ['Absent', totals.absent, totals.absent ? 'bad' : null, 'No login on this day'],
-              ]
-            : [
-                ['Employees', totals.employees, null, 'Active accounts'],
-                ['Working days', fmtDays(totals.working), null, 'Full days + half days counted as 0.5'],
-                ['Half days', totals.half, totals.half ? 'warn' : null, 'First login at or after the half-day cut-off'],
-                ['Absent days', totals.absent, totals.absent ? 'bad' : null, 'Working days with no login'],
-              ]
-        }
+        items={[
+          ['Total Workforce', counts.employees, null, 'Active employees', null, 'all'],
+          ['Workforce Present', counts.present, null, singleDay ? 'Logged in at least once' : 'Days with at least one login, added up for everyone', null, 'present'],
+          [
+            'Workforce Absent',
+            counts.absent,
+            counts.absent ? 'bad' : null,
+            singleDay ? 'No login on this day' : 'Working days with no login, added up for everyone',
+            [['Sick leave', counts.absentLeave.sick], ['Paid leave', counts.absentLeave.paid], ['Unapproved leave', counts.absentLeave.unapproved]],
+            'absent',
+          ],
+          ['Late Remark', counts.late, counts.late ? 'warn' : null, `First login after ${data?.lateAfter || '10:30'}`, null, 'late'],
+          [
+            'Workforce Half Day',
+            counts.half,
+            counts.half ? 'warn' : null,
+            `First login at or after ${fmtCutoff(data?.halfDayAfter)}`,
+            [['Total leave', counts.halfLeave.total], ['Approved', counts.halfLeave.approved], ['Rejected', counts.halfLeave.rejected]],
+            'half',
+          ],
+        ]}
+        active={status}
+        onSelect={setStatus}
       />
+
+      <div className="att-toolbar">
+        <SearchBox value={query} onChange={setQuery} placeholder="Search name, ID, department…" />
+        <div className="att-toolbar__filters">
+          {mode === 'monthly' && (
+            <div className="date-nav date-nav--flush">
+              <input
+                type="month"
+                className="date-nav__input"
+                value={month}
+                max={currentMonth()}
+                onChange={(e) => setMonth(e.target.value)}
+                aria-label="Select month"
+              />
+            </div>
+          )}
+          {mode === 'custom' && (
+            <div className="date-nav date-nav--flush att-range">
+              <label>From
+                <input type="date" className="date-nav__input" value={from} max={daysAgo(0)} onChange={(e) => setFrom(e.target.value)} />
+              </label>
+              <label>To
+                <input type="date" className="date-nav__input" value={to} min={from} max={daysAgo(0)} onChange={(e) => setTo(e.target.value)} />
+              </label>
+            </div>
+          )}
+          {mode === 'custom' && (
+            <button type="button" className="btn btn--primary" onClick={runSearch} disabled={loading && !!searched}>
+              <Search size={14} /> Search
+            </button>
+          )}
+          <RoleSelect value={role} onChange={setRole} />
+        </div>
+      </div>
 
       <div className="au-table-card">
         <table className="au-table">
@@ -648,14 +686,14 @@ function PeriodAttendance({ base, mode }) {
               {singleDay ? (
                 <><th>Status</th><th>First login</th><th>Last logout</th><th>Working hours</th></>
               ) : (
-                <><th>Avg. Login</th><th>Avg. Logout</th><th>Working Days</th><th>Half Days</th><th>Absent Days</th></>
+                <><th>Working Days</th><th>Half Days</th><th>Absent Days</th><th aria-label="Show daily details" /></>
               )}
             </tr>
           </thead>
           <tbody>
             {loading && !data && <EmptyRow cols={cols}>Loading attendance…</EmptyRow>}
-            {data && shown.length === 0 && <EmptyRow cols={cols}>No employees found.</EmptyRow>}
-            {shown.map((r) => {
+            {data && tableRows.length === 0 && <EmptyRow cols={cols}>No employees found.</EmptyRow>}
+            {tableRows.map((r) => {
               if (singleDay) {
                 const d = r.daily[0]
                 return (
@@ -677,25 +715,22 @@ function PeriodAttendance({ base, mode }) {
               return (
                 <Fragment key={r.id}>
                   <tr className={expanded ? 'row--open' : ''}>
-                    <IdentityCells
-                      r={r}
-                      nameCell={
-                        <button
-                          type="button"
-                          className="expand-btn"
-                          aria-expanded={expanded}
-                          onClick={() => setExpandedId(expanded ? '' : r.id)}
-                        >
-                          {expanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
-                          <Person name={r.name} sub={r.email} />
-                        </button>
-                      }
-                    />
-                    <td>{formatAverageTime(r.login)}</td>
-                    <td>{formatAverageTime(r.logout)}</td>
+                    <IdentityCells r={r} />
                     <td>{fmtDays(r.workingDays)}</td>
                     <td className={r.halfDays > 0 ? 'att-warn' : 'muted'}>{r.halfDays}</td>
                     <td className={r.absentDays > 0 ? 'att-bad' : 'muted'}>{r.absentDays}</td>
+                    <td className="att-expand-cell">
+                      <button
+                        type="button"
+                        className="expand-btn expand-btn--end"
+                        aria-expanded={expanded}
+                        aria-label={`${expanded ? 'Hide' : 'Show'} daily details for ${r.name}`}
+                        title={expanded ? 'Hide daily details' : 'Show daily details'}
+                        onClick={() => setExpandedId(expanded ? '' : r.id)}
+                      >
+                        {expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                      </button>
+                    </td>
                   </tr>
 
                   {expanded && (
@@ -766,6 +801,7 @@ function LeaveRequests({ base }) {
   const [status, setStatus] = useState('all')
   const [query, setQuery] = useState('')
   const [busyId, setBusyId] = useState('')
+  const [openId, setOpenId] = useState(null) // leave whose details are open
 
   useEffect(() => {
     let cancelled = false
@@ -796,7 +832,7 @@ function LeaveRequests({ base }) {
       if (status !== 'all' && l.status !== status) return false
       if (!q) return true
       const e = l.employee
-      return [e.name, e.email, e.employeeId, e.designation, e.department, l.reason].some((v) => (v || '').toLowerCase().includes(q))
+      return [e.name, e.email, e.employeeId, e.designation, e.department, l.reason, leaveTypeLabel(l.leaveType)].some((v) => (v || '').toLowerCase().includes(q))
     })
   }, [leaves, status, query])
 
@@ -811,6 +847,9 @@ function LeaveRequests({ base }) {
       setBusyId('')
     }
   }
+
+  const opened = leaves.find((l) => l.id === openId) || null
+  const openedPerf = opened ? performanceOf(opened.taskStatus) : null
 
   return (
     <>
@@ -843,15 +882,28 @@ function LeaveRequests({ base }) {
           <thead>
             <tr>
               <IdentityHead />
-              <th>Leave</th><th>Reason</th><th>Task Status</th><th>Performance Status</th><th>Status</th><th>Action</th>
+              <th>Leave type</th><th>Leave</th><th>Reason</th><th>Task Status</th><th>Performance Status</th><th>Status</th><th>Action</th>
             </tr>
           </thead>
           <tbody>
-            {loading && !data && <EmptyRow cols={10}>Loading leave requests…</EmptyRow>}
-            {data && shown.length === 0 && <EmptyRow cols={10}>No leave requests.</EmptyRow>}
+            {loading && !data && <EmptyRow cols={11}>Loading leave requests…</EmptyRow>}
+            {data && shown.length === 0 && <EmptyRow cols={11}>No leave requests.</EmptyRow>}
             {shown.map((l) => (
-              <tr key={l.id}>
+              <tr
+                key={l.id}
+                className="lv-clickable"
+                tabIndex={0}
+                title="Click to see the leave details"
+                onClick={() => setOpenId(l.id)}
+                onKeyDown={(ev) => {
+                  if (ev.target === ev.currentTarget && (ev.key === 'Enter' || ev.key === ' ')) {
+                    ev.preventDefault()
+                    setOpenId(l.id)
+                  }
+                }}
+              >
                 <IdentityCells r={l.employee} />
+                <td><span className={`lv-type lv-type--${l.leaveType}`}>{leaveTypeLabel(l.leaveType)}</span></td>
                 <td>
                   <div className="att-leave">
                     <strong>{l.dayType === 'half' ? 'Half day' : 'Full day'}</strong>
@@ -880,7 +932,7 @@ function LeaveRequests({ base }) {
                   <Pill tone={LEAVE_TONE[l.status]}>{LEAVE_LABEL[l.status]}</Pill>
                   {l.reviewedBy && <small className="au-td-muted att-by">by {l.reviewedBy.name}</small>}
                 </td>
-                <td>
+                <td onClick={(ev) => ev.stopPropagation()}>
                   <div className="att-toggle" role="group" aria-label="Approve or reject leave">
                     <button
                       type="button"
@@ -911,6 +963,37 @@ function LeaveRequests({ base }) {
           </tbody>
         </table>
       </div>
+
+      {opened && (
+        <LeaveDetailsModal
+          leave={opened}
+          onClose={() => setOpenId(null)}
+          extraRows={[
+            ['Tasks approved', `${opened.taskStatus?.approved ?? 0} of ${opened.taskStatus?.total ?? 0}`],
+            ['Performance', openedPerf.pct === null ? openedPerf.label : `${openedPerf.label} (${openedPerf.pct}% approved)`],
+          ]}
+          actions={
+            <>
+              <button
+                type="button"
+                className="lv-btn lv-btn--ok"
+                disabled={busyId === opened.id || opened.status === 'approved'}
+                onClick={() => review(opened.id, 'approved')}
+              >
+                <Check size={15} /> Approve
+              </button>
+              <button
+                type="button"
+                className="lv-btn lv-btn--no"
+                disabled={busyId === opened.id || opened.status === 'rejected'}
+                onClick={() => review(opened.id, 'rejected')}
+              >
+                <X size={15} /> Reject
+              </button>
+            </>
+          }
+        />
+      )}
     </>
   )
 }

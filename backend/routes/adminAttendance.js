@@ -5,6 +5,7 @@ import Leave from '../models/Leave.js'
 import Task from '../models/Task.js'
 import presenceRoutes from './adminPresence.js'
 import mongoose from 'mongoose'
+import { isWeeklyOff } from '../utils/weeklyOff.js'
 import {
   MONTH_RE,
   halfDayAfter,
@@ -13,7 +14,6 @@ import {
   localParts,
   monthDays,
   timeZone,
-  weekday,
   windowFor,
 } from '../utils/attendanceTime.js'
 
@@ -244,13 +244,14 @@ router.get('/history', async (req, res) => {
   res.json({ date, timeZone: timeZone(), records, people })
 })
 
-// Attendance per person over a list of calendar days. Sundays are excluded and days
+// Attendance per person over a list of calendar days. Weekly-off days (see utils/weeklyOff.js) are excluded and days
 // before a person (or tracking) existed are never counted as absent.
 async function buildRows(days, roleFilter) {
   const now = new Date()
   const nowMs = now.getTime()
   const today = localParts(now).dayKey
   const half = halfDayAfter()
+  const late = lateAfter()
   const inRange = new Set(days)
 
   const [users, sessions, firstEver] = await Promise.all([
@@ -262,6 +263,19 @@ async function buildRows(days, roleFilter) {
   ])
 
   const trackingStart = firstEver ? localParts(firstEver.loginAt).dayKey : today
+
+  // Leave requests overlapping this period, per person (feeds the leave counts inside the badges).
+  const leaveDocs = await Leave.find({
+    employee: { $in: users.map((u) => u._id) },
+    fromDate: { $lte: days[days.length - 1] },
+    toDate: { $gte: days[0] },
+  }).select('employee dayType status leaveType')
+  const leavesByUser = new Map()
+  for (const l of leaveDocs) {
+    const key = String(l.employee)
+    if (!leavesByUser.has(key)) leavesByUser.set(key, [])
+    leavesByUser.get(key).push({ dayType: l.dayType || 'full', status: l.status, leaveType: l.leaveType || 'paid_sick' })
+  }
 
   // userId -> dayKey -> sessions
   const byUser = new Map()
@@ -286,7 +300,7 @@ async function buildRows(days, roleFilter) {
     const logoutMins = []
 
     for (const d of days) {
-      if (d > today || weekday(d) === 0) continue
+      if (d > today || isWeeklyOff(d)) continue
       const list = perDay.get(d)
       if (!list && d < startDay) continue
 
@@ -313,7 +327,7 @@ async function buildRows(days, roleFilter) {
       if (lastLogout) logoutMins.push(localParts(lastLogout).minutes)
       // First login at/after the cut-off (12:00 PM) is only half a day.
       const status = firstMinutes >= half.minutes ? 'half' : 'present'
-      daily.push({ date: d, status, firstLogin, lastLogout, minutes })
+      daily.push({ date: d, status, firstLogin, lastLogout, minutes, late: firstMinutes > late.minutes })
     }
 
     const fullDays = daily.filter((x) => x.status === 'present').length
@@ -331,14 +345,15 @@ async function buildRows(days, roleFilter) {
       halfDays,
       workingDays: fullDays + halfDays * 0.5,
       absentDays,
+      leaves: leavesByUser.get(String(u._id)) || [],
       daily,
     }
   })
 
-  return { rows, halfDayAfter: half.label }
+  return { rows, halfDayAfter: half.label, lateAfter: late.label }
 }
 
-// Month overview per person (?month=YYYY-MM, optional ?role=). Sundays are excluded.
+// Month overview per person (?month=YYYY-MM, optional ?role=). Weekly-off days are excluded.
 router.get('/monthly', async (req, res) => {
   const { month } = req.query
   if (!MONTH_RE.test(String(month))) {
@@ -347,8 +362,8 @@ router.get('/monthly', async (req, res) => {
   const roleFilter = parseRole(req, res)
   if (!roleFilter) return
 
-  const { rows, halfDayAfter: halfLabel } = await buildRows(monthDays(month), roleFilter)
-  res.json({ month, timeZone: timeZone(), halfDayAfter: halfLabel, rows })
+  const { rows, halfDayAfter: halfLabel, lateAfter: lateLabel } = await buildRows(monthDays(month), roleFilter)
+  res.json({ month, timeZone: timeZone(), halfDayAfter: halfLabel, lateAfter: lateLabel, rows })
 })
 
 // Any date range per person (?from=YYYY-MM-DD&to=YYYY-MM-DD, optional ?role=).
@@ -372,8 +387,8 @@ router.get('/range', async (req, res) => {
   const roleFilter = parseRole(req, res)
   if (!roleFilter) return
 
-  const { rows, halfDayAfter: halfLabel } = await buildRows(days, roleFilter)
-  res.json({ from, to, timeZone: timeZone(), halfDayAfter: halfLabel, rows })
+  const { rows, halfDayAfter: halfLabel, lateAfter: lateLabel } = await buildRows(days, roleFilter)
+  res.json({ from, to, timeZone: timeZone(), halfDayAfter: halfLabel, lateAfter: lateLabel, rows })
 })
 
 /* ------------------------------ Leave requests ------------------------------ */
@@ -405,14 +420,28 @@ const taskStatsFor = async (employeeIds) => {
 
 const leaveStats = (leaves) => taskStatsFor(leaves.map((l) => l.employee?._id).filter(Boolean))
 
+// Working days a leave is charged for: weekly-off days are skipped, a half day counts 0.5.
+const leaveWorkingDays = (l) => {
+  let count = 0
+  const end = new Date(`${l.toDate}T12:00:00Z`)
+  for (let d = new Date(`${l.fromDate}T12:00:00Z`); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
+    if (!isWeeklyOff(d.toISOString().slice(0, 10))) count++
+  }
+  return count * (l.dayType === 'half' ? 0.5 : 1)
+}
+
+const LEAVE_TYPES = ['paid_sick', 'privileged']
+
 const leaveShape = (l, stats) => ({
   id: l._id,
   employee: l.employee
     ? { id: l.employee._id, name: l.employee.name, email: l.employee.email, role: l.employee.role, ...profileOf(l.employee) }
     : null,
+  leaveType: l.leaveType || 'paid_sick',
   dayType: l.dayType || 'full',
   fromDate: l.fromDate,
   toDate: l.toDate,
+  days: leaveWorkingDays(l),
   reason: l.reason || '',
   status: l.status,
   reviewedBy: l.reviewedBy ? { id: l.reviewedBy._id, name: l.reviewedBy.name } : null,
@@ -455,9 +484,10 @@ router.get('/leaves', async (req, res) => {
 
 // Log a leave request for an employee.
 router.post('/leaves', async (req, res) => {
-  const { employee, dayType = 'full', fromDate, toDate, reason = '' } = req.body || {}
+  const { employee, leaveType = 'paid_sick', dayType = 'full', fromDate, toDate, reason = '' } = req.body || {}
   if (!mongoose.isValidObjectId(employee)) return res.status(400).json({ message: 'Choose an employee' })
-  if (!['full', 'half'].includes(dayType)) return res.status(400).json({ message: 'Invalid leave type' })
+  if (!LEAVE_TYPES.includes(leaveType)) return res.status(400).json({ message: 'Invalid leave type' })
+  if (!['full', 'half'].includes(dayType)) return res.status(400).json({ message: 'Invalid day type' })
   if (!isRealDate(String(fromDate)) || !isRealDate(String(toDate))) {
     return res.status(400).json({ message: 'Dates must be valid' })
   }
@@ -470,6 +500,7 @@ router.post('/leaves', async (req, res) => {
 
   const leave = await Leave.create({
     employee: user._id,
+    leaveType,
     dayType,
     fromDate,
     toDate,

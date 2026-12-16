@@ -9,7 +9,8 @@ import uploadToCloudinary from '../utils/uploadToCloudinary.js'
 import recruitmentRoutes from './recruitment.js'
 import roleSkillRoutes from './roleSkills.js'
 import attendanceRoutes from './adminAttendance.js'
-import { halfDayAfter, lateAfter, localParts, monthDays, weekday, windowFor } from '../utils/attendanceTime.js'
+import { halfDayAfter, lateAfter, localParts, monthDays, windowFor } from '../utils/attendanceTime.js'
+import { isWeeklyOff } from '../utils/weeklyOff.js'
 import { submitActionRequest, withPendingActions } from '../utils/actionRequests.js'
 import { loadHistory, lockFilledDetails, recordEdit, snapshotUser, stampDocuments, stampNewDocuments } from '../utils/editHistory.js'
 import {
@@ -141,14 +142,14 @@ router.get('/dashboard', async (req, res, next) => {
           nowMs - new Date(session.lastSeenAt).getTime() <= ONLINE_WINDOW_MS
         if (active) online = true
       }
-      // Same rule as the admin Users table: Sundays and days before the account
+      // Same rule as the admin Users table: weekly-off days and days before the account
       // (or attendance tracking) existed are not counted as working days.
       const joinedKey = user.createdAt ? localParts(user.createdAt).dayKey : today
       const startDay = [joinedKey, trackingStart].sort().pop()
       let presentMonth = 0
       let totalMonth = 0
       for (const dayKey of monthDayKeys) {
-        if (dayKey > today || weekday(dayKey) === 0 || dayKey < startDay) continue
+        if (dayKey > today || isWeeklyOff(dayKey) || dayKey < startDay) continue
         totalMonth += 1
         if (firstByDay.has(dayKey)) {
           // login at/after the half-day cut-off (12:00 PM) counts as 0.5

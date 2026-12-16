@@ -377,7 +377,7 @@
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.06em;
-  text-align: left;
+  text-align: center;
   text-transform: uppercase;
   color: #6b7280;
   background: #f9fafb;
@@ -1784,4 +1784,19 @@
   .company-modal-footer button {
     min-height: 37px;
   }
+}
+
+/* Overview badges act as table filters */
+.au-overview .stat-card--clickable {
+  cursor: pointer;
+  user-select: none;
+}
+
+.au-overview .stat-card--clickable:focus-visible {
+  outline: 2px solid var(--ink, #111827);
+  outline-offset: 2px;
+}
+
+.au-overview .stat-card.is-active {
+  box-shadow: inset 0 0 0 2px var(--ink, #111827);
 }

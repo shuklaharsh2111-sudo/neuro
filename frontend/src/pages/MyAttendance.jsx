@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 import axios from 'axios'
 import { createPortal } from 'react-dom'
 import { Plus, RefreshCw, X } from 'lucide-react'
+import HolidayCalendar from '../components/HolidayCalendar'
+import LeaveDetailsModal from '../components/LeaveDetailsModal'
+import { leaveTypeLabel } from '../utils/leaveTypes'
 import '../styles/myAttendance.css'
 
 const api = { withCredentials: true }
@@ -33,6 +36,7 @@ export default function MyAttendance() {
   const [month, setMonth] = useState(currentMonth())
   const [leaves, setLeaves] = useState([])
   const [showLeave, setShowLeave] = useState(false)
+  const [openLeave, setOpenLeave] = useState(null)
   const [form, setForm] = useState({ leaveType: 'paid_sick', dayType: 'full', fromDate: todayKey(), toDate: todayKey(), reason: '' })
   const [balance, setBalance] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -122,6 +126,7 @@ export default function MyAttendance() {
           <p>Track your daily presence, working hours and leave requests.</p>
         </div>
         <div className="my-att-header-actions">
+          <HolidayCalendar buttonClass="my-att-btn my-att-btn--icon" />
           <button type="button" className="my-att-btn my-att-btn--icon" onClick={() => setReload((v) => v + 1)} title="Refresh">
             <RefreshCw size={16} />
           </button>
@@ -251,10 +256,23 @@ export default function MyAttendance() {
         {leaves.length === 0 ? <div className="my-att-empty">No leave requests submitted yet.</div> : (
           <div className="my-att-leave-list">
             {leaves.map((l) => (
-              <div className="my-att-leave-row" key={l._id}>
+              <div
+                className="my-att-leave-row lv-clickable"
+                key={l._id}
+                role="button"
+                tabIndex={0}
+                title="Click to see the leave details"
+                onClick={() => setOpenLeave(l)}
+                onKeyDown={(ev) => {
+                  if (ev.key === 'Enter' || ev.key === ' ') {
+                    ev.preventDefault()
+                    setOpenLeave(l)
+                  }
+                }}
+              >
                 <div>
                   <strong>
-                    {l.leaveType === 'privileged' ? 'Privileged Leave' : 'Paid Sick Leave'}
+                    {leaveTypeLabel(l.leaveType)}
                     {' · '}
                     {l.dayType === 'half' ? 'Half Day' : 'Full Day'}
                   </strong>
@@ -270,6 +288,7 @@ export default function MyAttendance() {
         )}
       </section>
 
+      {openLeave && <LeaveDetailsModal leave={openLeave} onClose={() => setOpenLeave(null)} />}
     </div>
   )
 }

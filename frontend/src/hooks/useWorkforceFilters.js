@@ -4,6 +4,32 @@ import { roleLabel } from '../components/admin/users/userHelpers'
 export const getDisplayRole = u =>
   u.employment?.designation?.trim() || roleLabel(u.role)
 
+const DAY_MS = 24 * 60 * 60 * 1000
+const within30Days = value => {
+  const t = value ? new Date(value).getTime() : NaN
+  return !Number.isNaN(t) && Date.now() - t <= 30 * DAY_MS
+}
+
+// Same rules as the Overview badges (backend/utils/workforceStats.js), so a badge's number
+// matches the rows shown when it is clicked.
+const matchesStat = (u, key) => {
+  const deleted = u.accountStatus === 'deleted'
+  switch (key) {
+    case 'STAT:total':
+      return !deleted
+    case 'STAT:new':
+      return within30Days(u.createdAt)
+    case 'STAT:deactivated':
+      return !deleted && !u.isActive && within30Days(u.deactivatedAt)
+    case 'STAT:deleted':
+      return deleted && within30Days(u.deletedAt)
+    case 'STAT:onboarding':
+      return !deleted && !['Verified', 'Rejected'].includes(u.verification?.status)
+    default:
+      return true
+  }
+}
+
 // Search box + designation filter for the Workforce table (shared by Admin, HR and Super Admin).
 export default function useWorkforceFilters(users) {
   const [query, setQuery] = useState('')
@@ -56,6 +82,7 @@ export default function useWorkforceFilters(users) {
 
   const shown = searched.filter(u => {
     if (filter === 'ALL') return true
+    if (filter.startsWith('STAT:')) return matchesStat(u, filter)
     if (filter === 'INACTIVE') return !u.isActive
     return getDisplayRole(u) === filter
   })

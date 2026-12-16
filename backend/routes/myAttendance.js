@@ -3,6 +3,7 @@ import Session from '../models/Session.js'
 import Leave from '../models/Leave.js'
 import { protect } from '../middleware/auth.js'
 import User from '../models/User.js'
+import { isWeeklyOff } from '../utils/weeklyOff.js'
 
 const router = express.Router()
 const TZ = process.env.ATTENDANCE_TZ || 'Asia/Kolkata'
@@ -13,7 +14,7 @@ const leaveDayCount = (from, to) => {
   const end = new Date(`${to}T12:00:00Z`)
 
   for (let d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
-    if (d.getUTCDay() !== 0) count++
+    if (!isWeeklyOff(d.toISOString().slice(0, 10))) count++
   }
 
   return count
@@ -326,9 +327,7 @@ router.get('/monthly', protect, async (req, res) => {
 
     for (let d = 1; d <= endDate.getDate(); d++) {
       const date = `${month}-${pad(d)}`
-      const weekday = new Date(`${date}T12:00:00`).getDay()
-
-      if (weekday === 0) continue
+      if (isWeeklyOff(date)) continue
 
       const daySessions = sessions.filter(
         (s) => dayKey(s.loginAt) === date
@@ -382,8 +381,17 @@ router.get('/leave-balance', protect, async (req, res) => {
 
 router.get('/leaves', protect, async (req, res) => {
   try {
-    const leaves = await Leave.find({ employee: req.user._id }).sort({ createdAt: -1 }).lean()
-    res.json({ leaves })
+    const leaves = await Leave.find({ employee: req.user._id })
+      .sort({ createdAt: -1 })
+      .populate('reviewedBy', 'name')
+      .lean()
+    res.json({
+      leaves: leaves.map((l) => ({
+        ...l,
+        days: leaveDayCount(l.fromDate, l.toDate) * (l.dayType === 'half' ? 0.5 : 1),
+        reviewedBy: l.reviewedBy ? { name: l.reviewedBy.name } : null,
+      })),
+    })
   } catch {
     res.status(500).json({ message: 'Unable to load leave requests' })
   }

@@ -13,6 +13,15 @@ import EmployeeDetailsModal from '../../hr/EmployeeDetailsModal'
 import { useState } from 'react'
 
 function StatusBadge({ user, todayState }) {
+  if (user.accountStatus === 'deleted') {
+    return (
+      <>
+        <span className="au-status-pill au-status-pill--absent">DELETED</span>
+        {user.purgeAt && <small className="au-td-muted" style={{ display: 'block', marginTop: 4 }}>Removed for good on {fmtJoined(user.purgeAt)}</small>}
+        {user.statusReason && <small className="au-td-muted" style={{ display: 'block', marginTop: 4 }}>Reason: {user.statusReason}</small>}
+      </>
+    )
+  }
   if (!user.isActive) {
     return (
       <>
@@ -48,7 +57,6 @@ export default function UsersList({
   query,
   me,
   todayAttendance = {},
-  monthlyAttendance = {},
   onClearFilters,
   onEdit,
   onChangePassword,
@@ -97,8 +105,7 @@ export default function UsersList({
               <th>BGV STATUS</th>
               <th>ASSETS</th>
               <th>JOINED</th>
-              <th>PRESENT THIS MONTH</th>
-              <th>TODAY</th>
+              <th>STATUS</th>
               <th>Actions</th>
               <th aria-label="Actions" />
             </tr>
@@ -108,20 +115,17 @@ export default function UsersList({
             {shown.map(u => {
               const id = getId(u)
               const isMe = id === getId(me)
+              const isDeleted = u.accountStatus === 'deleted'
               const designation = u.employment?.designation?.trim()
               const displayRole = designation || roleLabel(u.role)
               const showRoleTag = Boolean(designation && u.role && u.role !== 'user')
               const joined = fmtJoined(u.employment?.joiningDate || u.createdAt)
-              const monthly = monthlyAttendance[id]
-              const present = monthly?.present ?? 0
-              const total = monthly?.total ?? 0
-              const pct = total > 0 ? Math.min(100, Math.round((present / total) * 100)) : 0
               const todayState = todayAttendance[id]
               const attachedDocs = countAttachedDocs(u)
               const assetCount = (u.assets || []).length
 
               return (
-                <tr key={id} className={u.isActive ? '' : 'is-inactive'}>
+                <tr key={id} className={u.isActive && !isDeleted ? '' : 'is-inactive'}>
                   <td className="au-td-muted au-nowrap">{u.employeeId || '—'}</td>
 
                   <td>
@@ -160,19 +164,6 @@ export default function UsersList({
                   <td className="au-td-muted au-nowrap">{joined}</td>
 
                   <td>
-                    {u.isActive ? (
-                      <div className="au-progress-cell">
-                        <div className="au-progress-track" aria-hidden="true">
-                          <div className="au-progress-fill" style={{ width: `${pct}%` }} />
-                        </div>
-                        <span className="au-progress-text">{present}/{total} days</span>
-                      </div>
-                    ) : (
-                      <span className="au-td-muted">—</span>
-                    )}
-                  </td>
-
-                  <td>
                     <StatusBadge user={u} todayState={todayState} />
                     {u.pendingAction && (
                       <span className="au-status-pill au-status-pill--left" style={{ display: 'inline-block', marginTop: 4 }}>
@@ -192,7 +183,7 @@ export default function UsersList({
                       >
                         <Eye size={15} />
                       </button>
-                      {canEdit && (
+                      {canEdit && !isDeleted && (
                         <button
                           type="button"
                           className="icon-btn"
@@ -204,7 +195,7 @@ export default function UsersList({
                         </button>
                       )}
 
-                      {canChangePassword && (
+                      {canChangePassword && !isDeleted && (
                         <button
                           type="button"
                           className="icon-btn"
@@ -216,7 +207,7 @@ export default function UsersList({
                         </button>
                       )}
 
-                      {!isMe && (
+                      {!isMe && !isDeleted && (
                         <button
                           type="button"
                           className={`icon-btn${u.isActive ? ' icon-btn--danger' : ''}`}
@@ -229,7 +220,7 @@ export default function UsersList({
                         </button>
                       )}
 
-                      {!isMe && (
+                      {!isMe && !isDeleted && (
                         <button
                           type="button"
                           className="icon-btn icon-btn--danger"

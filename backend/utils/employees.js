@@ -1,5 +1,6 @@
 import mongoose from 'mongoose'
 import User from '../models/User.js'
+import { purgeDate } from './purgeDeleted.js'
 // Helpers shared by the admin API (/api/admin) and the HR API (/api/hr),
 // so both panels read and write employee records the same way.
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -38,6 +39,10 @@ export const serialize = (u) => ({
   employeeId: u.employeeId || '',
   isActive: u.isActive !== false,
   statusReason: u.statusReason || '',
+  accountStatus: u.accountStatus || (u.isActive === false ? 'deactivated' : 'active'),
+  deactivatedAt: u.deactivatedAt || null,
+  deletedAt: u.deletedAt || null,
+  purgeAt: u.accountStatus === 'deleted' ? purgeDate(u.deletedAt) : null,
   manager: u.manager
     ? {
         id: u.manager._id ?? u.manager,

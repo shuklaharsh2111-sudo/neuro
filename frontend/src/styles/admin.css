@@ -794,6 +794,14 @@
 .att-page .select:focus { border-color: var(--ink); background: #fff; }
 .att-page .search input { width: 170px; }
 .att-page .att-toolbar .date-nav--flush { gap: 2px; }
+/* search on the left, every filter grouped on the right */
+.att-toolbar__filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
 
 /* chips become plain text filters */
 .att-page .chips { gap: 2px; margin-left: auto; }
@@ -871,6 +879,10 @@
 .att-page .au-status-pill--half { color: #1d4ed8; background: #e0ecff; }
 .att-page .att-detail .au-table-card { box-shadow: none; }
 .att-page .au-table .expand-btn { width: 100%; }
+.att-page .au-table .expand-btn--end { width: auto; margin-left: auto; padding: 4px; border-radius: 6px; }
+.att-page .au-table .att-expand-cell { width: 1%; text-align: right; }
+.att-page .au-table .expand-btn--end:hover { background: rgba(0, 0, 0, 0.06); }
+html[data-theme='dark'] .att-page .au-table .expand-btn--end:hover { background: rgba(255, 255, 255, 0.1); }
 html[data-theme='dark'] .att-page .au-status-pill--late { color: #edab83; background: #473d16; }
 html[data-theme='dark'] .att-page .au-status-pill--half { color: #93b4f5; background: #1e2a4a; }
 
