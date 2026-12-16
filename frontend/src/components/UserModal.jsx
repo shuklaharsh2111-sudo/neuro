@@ -5,95 +5,127 @@ import { ROLES, getId, roleLabel } from './admin/users/userHelpers'
 import { X, Plus, Trash2, UserRound, BriefcaseBusiness, Wallet, FileText, Laptop, ClipboardList } from 'lucide-react'
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const onlyDigits = value => String(value ?? '').replace(/\D/g, '')
+
 const validateEmployeeForm = form => {
+  const errors = {}
   const personal = form.personal || {}
   const currentAddress = personal.currentAddressDetails || {}
   const permanentAddress = personal.permanentAddressDetails || {}
   const statutory = form.statutory || {}
   const assets = form.assets || []
+
   const checks = [
     {
+      key: 'email',
       value: form.email,
       valid: value => !value || EMAIL_RE.test(value.trim()),
       message: 'Please enter a valid official email address.',
     },
     {
+      key: 'personal.personalEmail',
       value: personal.personalEmail,
       valid: value => !value || EMAIL_RE.test(value.trim()),
       message: 'Please enter a valid personal email address.',
     },
     {
+      key: 'personal.personalMobile',
       value: personal.personalMobile,
       valid: value => !value || /^\d{10}$/.test(String(value).trim()),
       message: 'Personal Mobile must contain exactly 10 digits.',
     },
     {
+      key: 'personal.emergencyContact.mobile',
       value: personal.emergencyContact?.mobile,
       valid: value => !value || /^\d{10}$/.test(String(value).trim()),
       message: 'Emergency Mobile must contain exactly 10 digits.',
     },
     {
+      key: 'personal.currentAddressDetails.pincode',
       value: currentAddress.pincode,
       valid: value => !value || /^\d{6}$/.test(value),
-      message: 'Current Address PIN Code must contain exactly 6 digits.',
+      message: 'PIN Code must contain exactly 6 digits.',
     },
     {
+      key: 'personal.permanentAddressDetails.pincode',
       value: permanentAddress.pincode,
       valid: value => !value || /^\d{6}$/.test(value),
-      message: 'Permanent Address PIN Code must contain exactly 6 digits.',
+      message: 'PIN Code must contain exactly 6 digits.',
     },
     {
+      key: 'statutory.pan',
       value: statutory.pan,
       valid: value => !value || /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(value.toUpperCase()),
       message: 'Please enter a valid 10-character PAN number.',
     },
     {
+      key: 'statutory.aadhaar',
       value: statutory.aadhaar,
       valid: value => !value || /^\d{12}$/.test(String(value).trim()),
       message: 'Aadhaar number must contain exactly 12 digits.',
     },
     {
+      key: 'statutory.accountNumber',
       value: statutory.accountNumber,
       valid: value => !value || /^\d{9,18}$/.test(String(value).trim()),
       message: 'Bank Account Number must contain 9 to 18 digits.',
     },
     {
+      key: 'statutory.ifsc',
       value: statutory.ifsc,
       valid: value => !value || /^[A-Z]{4}0[A-Z0-9]{6}$/.test(value.toUpperCase()),
       message: 'Please enter a valid 11-character IFSC code.',
     },
     {
+      key: 'payroll.monthlyGrossSalary',
       value: form.payroll?.monthlyGrossSalary,
-      valid: value => value === '' || value === null || value === undefined || (Number.isFinite(Number(value)) && Number(value) >= 0),
+      valid: value => value === '' || value === null || value === undefined ||
+        (Number.isFinite(Number(value)) && Number(value) >= 0),
       message: 'Gross Salary cannot be negative or invalid.',
     },
     {
+      key: 'hrNotes.previousExperienceYears',
       value: form.hrNotes?.previousExperienceYears,
-      valid: value => value === '' || value === null || value === undefined || (Number.isFinite(Number(value)) && Number(value) >= 0),
+      valid: value => value === '' || value === null || value === undefined ||
+        (Number.isFinite(Number(value)) && Number(value) >= 0),
       message: 'Previous Experience cannot be negative.',
     },
     {
+      key: 'hrNotes.previousCTC',
       value: form.hrNotes?.previousCTC,
-      valid: value => value === '' || value === null || value === undefined || (Number.isFinite(Number(value)) && Number(value) >= 0),
+      valid: value => value === '' || value === null || value === undefined ||
+        (Number.isFinite(Number(value)) && Number(value) >= 0),
       message: 'Previous CTC cannot be negative.',
     },
   ]
-  for (const check of checks) {
-    if (!check.valid(check.value)) return check.message
-  }
-  for (let index = 0; index < assets.length; index++) {
-    const asset = assets[index]
-    if (asset.simContactNumber && !/^\d{10}$/.test(String(asset.simContactNumber).trim())) {
+
+  checks.forEach(check => {
+    if (!check.valid(check.value)) {
+      errors[check.key] = check.message
     }
+  })
+
+  assets.forEach((asset, index) => {
+    if (asset.simContactNumber && !/^\d{10}$/.test(String(asset.simContactNumber).trim())) {
+      errors[`assets.${index}.simContactNumber`] =
+        'SIM Contact Number must contain exactly 10 digits.'
+    }
+
     for (const field of ['ctcAmount', 'basicRent', 'gstAmount']) {
       const value = asset[field]
-      if (value !== '' && value !== null && value !== undefined &&
-        (!Number.isFinite(Number(value)) || Number(value) < 0)) {
-        return `Asset #${index + 1}: ${field} cannot be negative or invalid.`
+
+      if (
+        value !== '' &&
+        value !== null &&
+        value !== undefined &&
+        (!Number.isFinite(Number(value)) || Number(value) < 0)
+      ) {
+        errors[`assets.${index}.${field}`] =
+          `${field} cannot be negative or invalid.`
       }
     }
-  }
-  return ''
+  })
+
+  return errors
 }
 const toDateInput = (value) => {
   if (!value) return ''
@@ -134,6 +166,14 @@ const departments = [
   'Strategy', 'Creative', 'Social Media', 'Performance Marketing',
   'Content & Copywriting', 'Video Production', 'Client Servicing',
   'Business Development', 'Operations', 'HR', 'Finance', 'Technology', 'Other',
+]
+const getDepartmentOptions = (users, currentDepartment) => [
+  ...new Set([
+    ...departments.filter(item => item !== 'Other'),
+    ...users.map(user => user.employment?.department).filter(item => item && item !== 'Other'),
+    ...(currentDepartment && currentDepartment !== 'Other' ? [currentDepartment] : []),
+  ]),
+  'Other',
 ]
 const skillsList = [
   'Strategy', 'Graphic Design', 'Video Editing', 'Motion Graphics',
@@ -564,6 +604,7 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
   const [history, setHistory] = useState([])
   const [original] = useState(() => (user ? buildForm(user) : null))
   const [availableBrands, setAvailableBrands] = useState([])
+  const [customDepartmentMode, setCustomDepartmentMode] = useState(false)
   useEffect(() => {
     let active = true
     axios.get('/api/admin/companies', { withCredentials: true })
@@ -817,18 +858,32 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
     }))
   }
   const uploadFile = async (file, folder = 'neuro/employees') => {
-    if (!file) return null
+    if (!(file instanceof File) || file.size === 0) {
+      setError('Selected file is empty or invalid. Please select another file.')
+      return null
+    }
+
     const data = new FormData()
-    data.append('file', file)
+    data.append('file', file, file.name)
     data.append('folder', folder)
+
     setUploading(true)
     setError('')
+
     try {
       const response = await axios.post(`${apiBase}/upload`, data, {
         withCredentials: true,
       })
+
       return response.data
     } catch (err) {
+      console.error('File upload error:', {
+        name: file.name,
+        size: file.size,
+        type: file.type,
+        response: err.response?.data,
+      })
+
       setError(err.response?.data?.message || 'File upload failed')
       return null
     } finally {
@@ -843,27 +898,60 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
       avatar: uploaded.secure_url || uploaded.url || '',
     }))
   }
+
+  const multipleDocumentCategories = [
+    'Educational Certificates',
+    'Three Months Payslip',
+  ]
+
   const handleDocumentUpload = async (category, file) => {
+    if (!(file instanceof File) || file.size === 0) {
+      setError('Please select a valid, non-empty PDF file.')
+      return
+    }
+
+    setError('')
+
     const uploaded = await uploadFile(file, 'neuro/employees/documents')
     if (!uploaded) return
+    const newDocument = {
+      category,
+      name: file.name,
+      url: uploaded.secure_url || uploaded.url || '',
+      publicId: uploaded.public_id || uploaded.publicId || '',
+      resourceType: uploaded.resource_type || uploaded.resourceType || '',
+      originalName: file.name,
+      uploadedAt: new Date().toISOString(),
+      uploadedBy: me?.name || me?.email || '',
+      uploadedByRole: me?.role || '',
+    }
+
     setForm(prev => ({
       ...prev,
-      documents: [
-        ...prev.documents.filter(doc => doc.category !== category),
-        {
-          category,
-          name: file.name,
-          url: uploaded.secure_url || uploaded.url || '',
-          publicId: uploaded.public_id || uploaded.publicId || '',
-          resourceType: uploaded.resource_type || uploaded.resourceType || '',
-          originalName: file.name,
-          uploadedAt: new Date().toISOString(),
-          uploadedBy: me?.name || me?.email || '',
-          uploadedByRole: me?.role || '',
-        },
-      ],
+      documents: multipleDocumentCategories.includes(category)
+        ? [...prev.documents, newDocument]
+        : [
+          ...prev.documents.filter(doc => doc.category !== category),
+          newDocument,
+        ],
     }))
   }
+
+  const handleDocumentRemove = (category, index) => {
+    setForm(prev => ({
+      ...prev,
+      documents: prev.documents.filter((doc, i) => {
+        if (doc.category !== category) return true
+
+        const categoryIndex = prev.documents
+          .slice(0, i)
+          .filter(item => item.category === category).length
+
+        return categoryIndex !== index
+      }),
+    }))
+  }
+
   const handleBankProofUpload = async (file) => {
     const uploaded = await uploadFile(file, 'neuro/employees/private')
     if (!uploaded) return
@@ -1154,6 +1242,11 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                 onChange={value => updatePersonal('personalEmail', value)}
                 {...lk('personal.personalEmail')}
               />
+              <div className="hr-form-row-3">
+                <Input label="Emergency Contact Name" value={form.personal.emergencyContact.name} onChange={value => updateEmergency('name', value)} {...lk('personal.emergencyContact.name')} />
+                <Input label="Emergency Relationship" value={form.personal.emergencyContact.relationship} onChange={value => updateEmergency('relationship', value)} {...lk('personal.emergencyContact.relationship')} />
+                <Input label="Emergency Mobile" type="tel" maxLength={10} value={form.personal.emergencyContact.mobile} onChange={value => updateEmergency('mobile', onlyDigits(value).slice(0, 10))} {...lk('personal.emergencyContact.mobile')} />
+              </div>
             </div>
             <div className="hr-address-heading" style={{ gridColumn: '1 / -1' }}>
               <strong>Current Address</strong>
@@ -1241,17 +1334,13 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
             <div className="hr-address-heading" style={{ gridColumn: '1 / -1' }}>
               <div className="hr-address-heading-top">
                 <strong>Permanent Address</strong>
-                <label className="hr-checkbox" style={{ cursor: 'pointer' }}>
-                  <input
-                    type="checkbox"
-                    checked={sameAddress}
-                    onChange={e => copyCurrentAddress(e.target.checked)}
-                  />
-                  Same as Current Address
-                </label>
               </div>
               <small>Enter your permanent residential address.</small>
             </div>
+            <label className="hr-checkbox" style={{ cursor: 'pointer' }}>
+              <input type="checkbox" checked={sameAddress} onChange={e => copyCurrentAddress(e.target.checked)} />
+              Same as Current Address
+            </label>
             <div className="hr-form-row-3">
               {[
                 ['flatRoomNo', 'Flat / House No.'],
@@ -1317,20 +1406,7 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                 />
               ))}
             </div>
-            <div className="hr-form-row-3">
-              <Input label="Emergency Contact Name" value={form.personal.emergencyContact.name} onChange={value => updateEmergency('name', value)} {...lk('personal.emergencyContact.name')} />
-              <Input label="Emergency Relationship" value={form.personal.emergencyContact.relationship} onChange={value => updateEmergency('relationship', value)} {...lk('personal.emergencyContact.relationship')} />
-              <Input
-                label="Emergency Mobile"
-                type="tel"
-                maxLength={10}
-                value={form.personal.emergencyContact.mobile}
-                onChange={value =>
-                  updateEmergency('mobile', onlyDigits(value).slice(0, 10))
-                }
-                {...lk('personal.emergencyContact.mobile')}
-              />
-            </div>
+
           </Section>
           <Section title="02 · Employment Details" icon={BriefcaseBusiness}>
             <div className={form.employment.type === 'Internship' ? 'hr-form-row-2' : 'hr-form-row-1'}>
@@ -1372,14 +1448,55 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                 onChange={value => updateEmployment('designation', value)}
                 {...lk('employment.designation')}
               />
-              <Select
-                label="Department"
-                required={!isAdminMode}
-                value={form.employment.department}
-                options={departments}
-                onChange={value => updateEmployment('department', value)}
-                {...lk('employment.department')}
-              />
+              {(() => {
+                const departmentOptions = getDepartmentOptions(
+                  users,
+                  form.employment.department
+                )
+
+                return (
+                  <>
+                    <Field
+                      label="Department"
+                      required={!isAdminMode}
+                      {...lk('employment.department')}
+                    >
+                      <select
+                        value={customDepartmentMode ? 'Other' : form.employment.department}
+                        disabled={isLocked('employment.department')}
+                        required={!isAdminMode && !customDepartmentMode}
+                        onChange={e => {
+                          const value = e.target.value
+
+                          if (value === 'Other') {
+                            setCustomDepartmentMode(true)
+                            updateEmployment('department', '')
+                          } else {
+                            setCustomDepartmentMode(false)
+                            updateEmployment('department', value)
+                          }
+                        }}
+                      >
+                        <option value="">Select Department</option>
+                        {departmentOptions.map(item => (
+                          <option key={item} value={item}>{item}</option>
+                        ))}
+                      </select>
+                    </Field>
+
+                    {customDepartmentMode && (
+                      <Input
+                        label="Custom Department Name"
+                        required={!isAdminMode}
+                        value={form.employment.department}
+                        onChange={value => updateEmployment('department', value)}
+                        placeholder="Enter department name"
+                        {...lk('employment.department')}
+                      />
+                    )}
+                  </>
+                )
+              })()}
             </div>
             <div className="hr-form-row-3">
               <Input
@@ -1463,27 +1580,7 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
               onChange={value => updateResponsibilities('assignedBrands', value)}
               {...lk('responsibilities.assignedBrands')}
             />
-            <div className="hr-ai-access-block">
-              <div className="hr-ai-access-heading">
-                <strong>AI Access Given</strong>
-              </div>
-              <div className="hr-form-row-2">
-                <Input
-                  label="AI Name"
-                  value={form.responsibilities?.aiAccess?.aiName || ''}
-                  onChange={value => updateAiAccess('aiName', value)}
-                  placeholder="Enter AI name"
-                  {...lk('responsibilities.aiAccess.aiName')}
-                />
-                <Input
-                  label="Purpose"
-                  value={form.responsibilities?.aiAccess?.purpose || ''}
-                  onChange={value => updateAiAccess('purpose', value)}
-                  placeholder="Enter purpose"
-                  {...lk('responsibilities.aiAccess.purpose')}
-                />
-              </div>
-            </div>
+
           </Section>
           <Section title="04 · Payroll & Compensation" icon={Wallet}>
             <Select
@@ -1604,43 +1701,109 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
               {...lk('statutory.accountNumber')}
             />
             <Input label="IFSC Code" value={form.statutory.ifsc} onChange={value => updateStatutory('ifsc', value.toUpperCase())} {...lk('statutory.ifsc')} />
+            <Input
+              label="Branch Name"
+              value={form.statutory.branchName}
+              onChange={value => updateStatutory('branchName', value)}
+              {...lk('statutory.branchName')}
+            />
             <Field label="Cancelled Cheque / Bank Proof" trail={trailFor('statutory.bankProof')}>
               <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={e => handleBankProofUpload(e.target.files?.[0])} />
               {form.statutory.bankProof?.name && <small>{form.statutory.bankProof.name}</small>}
             </Field>
           </Section>
+
           <Section title="06 · Employee Documents" icon={FileText}>
             {documentTypes.map(category => {
-              const doc = form.documents.find(item => item.category === category)
+              const multipleAllowed = multipleDocumentCategories.includes(category)
+              const docs = form.documents.filter(item => item.category === category)
+
+              const uploadButton = (label, key) => (
+                <div className="hr-document-add-wrap" key={key}>
+                  <button
+                    type="button"
+                    className="hr-document-add"
+                    onClick={e => e.currentTarget.parentElement.querySelector('input[type="file"]').click()}
+                  >
+                    <Plus size={16} />
+                    <span>{label}</span>
+                  </button>
+                  <input
+                    type="file"
+                    accept=".pdf,application/pdf"
+                    hidden
+                    onChange={async e => {
+                      const file = e.target.files?.[0]
+                      if (file) await handleDocumentUpload(category, file)
+                      e.target.value = ''
+                    }}
+                  />
+                </div>
+              )
+
               return (
                 <Field label={category} key={category}>
                   <div className="hr-document-upload">
-                    <input
-                      type="file"
-                      accept=".pdf,application/pdf"
-                      onChange={e => handleDocumentUpload(category, e.target.files?.[0])}
-                    />
-                    <small>Upload documents in PDF format only.</small>
-                    {doc && (
-                      <small className="hr-uploaded-file">
-                        Uploaded: {doc.name}
-                        {' · by '}{doc.uploadedBy || 'Unknown'}{doc.uploadedByRole ? ` (${doc.uploadedByRole})` : ''}
-                        {' · '}{formatStamp(doc.uploadedAt)}
-                      </small>
-                    )}
+                    {docs.length === 0 && uploadButton('Upload Document', 'initial')}
+
+                    {docs.map((doc, index) => (
+                      <div
+                        className="hr-document-file-row"
+                        key={doc.publicId || doc.url || `${category}-${index}`}
+                      >
+                        <div className="hr-document-file-info">
+                          <FileText size={16} />
+                          <div>
+                            <small className="hr-document-file-name">{doc.name}</small>
+                            <small className="hr-uploaded-file">
+                              Uploaded: {doc.uploadedBy || 'Unknown'}
+                              {doc.uploadedByRole ? ` (${doc.uploadedByRole})` : ''}
+                              {' · '}{formatStamp(doc.uploadedAt)}
+                            </small>
+                          </div>
+                        </div>
+
+                        <div className="hr-document-file-actions">
+                          {multipleAllowed && index === docs.length - 1 &&
+                            uploadButton('Add PDF', `add-${index}`)}
+
+                          <button
+                            type="button"
+                            className="hr-document-remove"
+                            onClick={() => handleDocumentRemove(category, index)}
+                            title="Remove document"
+                          >
+                            <X size={15} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+
+                    {!multipleAllowed && docs.length > 0 &&
+                      uploadButton('Replace Document', 'replace')}
+
+                    <small>
+                      {multipleAllowed
+                        ? 'You can add multiple PDF files one by one.'
+                        : 'Only one PDF document is allowed.'}
+                    </small>
                   </div>
                 </Field>
               )
             })}
+
             <Select label="Background Verification" value={form.verification.status} options={['Pending', 'In Progress', 'Verify +', 'Verified -']} onChange={value => updateVerification('status', value)} {...lk('verification.status')} />
+
             <Field label="Verified By">
               <select value={form.verification.verifiedBy || ''} onChange={e => updateVerification('verifiedBy', e.target.value)}>
                 <option value="">Select verifier</option>
                 {managerOptions}
               </select>
             </Field>
+
             <Input label="Verification Date" type="date" value={form.verification.verificationDate} onChange={value => updateVerification('verificationDate', value)} {...lk('verification.verificationDate')} />
           </Section>
+
           <Section title="07 · Assets & Equipment" icon={Laptop}>
             <div className="hr-assets-area">
               <button type="button" className="hr-add-asset" onClick={addAsset}>
@@ -1720,6 +1883,27 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                 </span>
               </div>
             </Field>
+            <div className="hr-ai-access-block">
+              <div className="hr-ai-access-heading">
+                <strong>AI Access</strong>
+              </div>
+              <div className="hr-form-row-2">
+                <Input
+                  label="AI Name"
+                  value={form.responsibilities?.aiAccess?.aiName || ''}
+                  onChange={value => updateAiAccess('aiName', value)}
+                  placeholder="Enter AI name"
+                  {...lk('responsibilities.aiAccess.aiName')}
+                />
+                <Input
+                  label="Purpose"
+                  value={form.responsibilities?.aiAccess?.purpose || ''}
+                  onChange={value => updateAiAccess('purpose', value)}
+                  placeholder="Enter purpose"
+                  {...lk('responsibilities.aiAccess.purpose')}
+                />
+              </div>
+            </div>
           </Section>
           <Section title="09 · HR Notes & Recruitment" icon={ClipboardList}>
             <Select label="Recruitment Source" value={form.hrNotes.recruitmentSource} options={['LinkedIn', 'Naukri', 'Referral', 'Instagram', 'Website', 'Consultant', 'Indeed', 'Other']} onChange={value => updateHrNotes('recruitmentSource', value)} {...lk('hrNotes.recruitmentSource')} />
@@ -1731,11 +1915,13 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
             </Field>
             <Input label="Offer Date" type="date" value={form.hrNotes.offerDate} onChange={value => updateHrNotes('offerDate', value)} {...lk('hrNotes.offerDate')} />
             <Input label="Acceptance Date" type="date" value={form.hrNotes.acceptanceDate} onChange={value => updateHrNotes('acceptanceDate', value)} {...lk('hrNotes.acceptanceDate')} />
+            <Input label="Previous Designation" value={form.employment.previousDesignation || ''} onChange={value => update('employment', 'previousDesignation', value)} placeholder="Enter previous designation" {...lk('employment.previousDesignation')} />
             <Input label="Previous Experience (Years)" type="number" value={form.hrNotes.previousExperienceYears} onChange={value => updateHrNotes('previousExperienceYears', value)} {...lk('hrNotes.previousExperienceYears')} />
             <Input label="Previous CTC (₹)" type="number" value={form.hrNotes.previousCTC} onChange={value => updateHrNotes('previousCTC', value)} {...lk('hrNotes.previousCTC')} />
-            <Input label="Previous Designation" value={form.employment.previousDesignation || ''} onChange={value => update('employment', 'previousDesignation', value)} placeholder="Enter previous designation" {...lk('employment.previousDesignation')} />
+
+            <Textarea label="Reason to leave previous job" value={form.hrNotes.internalRemarks} onChange={value => updateHrNotes('internalRemarks', value)} {...lk('hrNotes.internalRemarks')} />
             <Textarea label="HR Notes" value={form.hrNotes.notes} onChange={value => updateHrNotes('notes', value)} {...lk('hrNotes.notes')} />
-            {/*<Textarea label="Internal Remarks" value={form.hrNotes.internalRemarks} onChange={value => updateHrNotes('internalRemarks', value)} {...lk('hrNotes.internalRemarks')} />*/}
+
           </Section>
           {error && <div className="hr-form-error">{error}</div>}
           <div className="hr-modal-footer">

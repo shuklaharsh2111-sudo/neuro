@@ -328,7 +328,7 @@ router.patch('/users/:id', async (req, res, next) => {
 })
 
 // Upload employee photo or HR documents.
-router.post('/upload', upload.single('file'), async (req, res, next) => {
+/*router.post('/upload', upload.single('file'), async (req, res, next) => {
   try {
     if (!req.file) {
       return res.status(400).json({ message: 'Please select a file' })
@@ -341,8 +341,35 @@ router.post('/upload', upload.single('file'), async (req, res, next) => {
   } catch (error) {
     next(error)
   }
-})
+})*/
+router.post('/upload', upload.single('file'), async (req, res, next) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ message: 'Please select a file' })
+    }
 
+    console.log('UPLOAD DEBUG:', {
+      originalname: req.file.originalname,
+      mimetype: req.file.mimetype,
+      size: req.file.size,
+      hasBuffer: !!req.file.buffer,
+      bufferLength: req.file.buffer?.length,
+      path: req.file.path,
+    })
+
+    if (!req.file.size) {
+      return res.status(400).json({ message: 'Uploaded file is empty' })
+    }
+
+    const folder = String(req.body.folder || 'neuro/employees')
+    const uploaded = await uploadToCloudinary(req.file, folder)
+
+    res.status(201).json(uploaded)
+  } catch (error) {
+    console.error('UPLOAD ROUTE ERROR:', error)
+    next(error)
+  }
+})
 // Ask the super admin to deactivate, reactivate or delete an account. Nothing changes until it is
 // approved, and a reason is required.
 router.post('/users/:id/action-request', async (req, res, next) => {
