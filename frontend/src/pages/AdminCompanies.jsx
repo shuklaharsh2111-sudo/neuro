@@ -1,11 +1,13 @@
 {/*AdminCompanies.jsx */ }
 import { useEffect, useMemo, useRef, useState } from 'react'
 import axios from 'axios'
-import { Building2, ImagePlus, Mail, Pencil, Plus, Search, Trash2, X, ChevronDown, ChevronUp, BriefcaseBusiness, FileText, Receipt, Users, ShieldCheck, FolderOpen, Globe, Save, ListChecks } from 'lucide-react'
+import { Eye, TriangleAlert, Building2, CircleCheck, FolderKanban, Flame, ImagePlus, CirclePause, Target, UserX, Mail, Pencil, Plus, Search, Trash2, X, ChevronDown, ChevronUp, BriefcaseBusiness, FileText, Receipt, Users, ShieldCheck, FolderOpen, Globe, Save, ListChecks } from 'lucide-react'
 import '../styles/admin.css'
 import '../styles/adminusers.css'
 import '../styles/adminextra.css'
 import CompanyTasks from '../components/CompanyTasks'
+import StatCard from '../components/StatCard'
+import { daysRemaining } from '../data/dashboardData'
 import '../styles/companytasks.css'
 const api = { withCredentials: true }
 const MAX_LOGO = 1024 * 1024
@@ -126,6 +128,60 @@ const emptyForm = () => ({
   ownership: { businessDevelopmentOwner: '', accountManager: '', status: 'Active', internalNotes: '' },
   brandAssets: { guidelines: '', logoAssets: '', assetsFolder: '', credentialReference: '', communicationGroup: '', workspace: '' }
 })
+// ---------- Brand overview badges ----------
+// Every brand gets ONE state, checked in this order:
+//   Lost        -> Brand Status is Inactive or Archived
+//   In Hold     -> it has accounts and at least one is On Hold, none are Active / Onboarding
+//   otherwise it is running, and its open tasks (not completed / approved) decide the health:
+//   Critical    -> at least one open task is overdue
+//   At Risk     -> nothing overdue, but an open task is due within 2 days
+//   Healthy     -> everything else (including brands with no open tasks)
+// Near Completion is a separate view over running brands: 80% or more of its tasks are completed / approved
+// and some work is still open.
+const DONE_TASK = ['completed', 'approved']
+const LOST_BRAND = ['Inactive', 'Archived']
+const RUNNING_ACCOUNT = ['Active', 'Onboarding']
+
+function brandState(company, tasks = []) {
+  const brandStatus = company.ownership?.status || 'Active'
+  if (LOST_BRAND.includes(brandStatus)) return { state: 'lost', near: false }
+
+  const accounts = company.accounts || []
+  const onHold = accounts.some(a => a.status === 'On Hold')
+  const running = accounts.some(a => RUNNING_ACCOUNT.includes(a.status))
+  if (onHold && !running) return { state: 'hold', near: false }
+
+  const open = tasks.filter(t => !DONE_TASK.includes(t.status))
+  const dated = open.filter(t => t.dueDate).map(t => daysRemaining(t.dueDate))
+  let state = 'healthy'
+  if (dated.some(d => d < 0)) state = 'critical'
+  else if (dated.some(d => d <= 2)) state = 'risk'
+
+  const done = tasks.length - open.length
+  const near = tasks.length > 0 && open.length > 0 && done / tasks.length >= 0.8
+  return { state, near }
+}
+
+function brandOverview(companies, tasks) {
+  const byBrand = new Map()
+  for (const t of tasks) {
+    if (!t.company) continue
+    if (!byBrand.has(t.company)) byBrand.set(t.company, [])
+    byBrand.get(t.company).push(t)
+  }
+  const states = new Map()
+  const stats = { activeBrands: 0, activeProjects: 0, healthy: 0, risk: 0, critical: 0, hold: 0, lost: 0, near: 0 }
+  for (const c of companies) {
+    const { state, near } = brandState(c, byBrand.get(c.id))
+    states.set(c.id, { state, near })
+    if ((c.ownership?.status || 'Active') === 'Active') stats.activeBrands += 1
+    stats.activeProjects += (c.accounts || []).filter(a => a.accountType === 'Project' && RUNNING_ACCOUNT.includes(a.status)).length
+    stats[state] += 1
+    if (near) stats.near += 1
+  }
+  return { stats, states }
+}
+
 function Field({ label, value, onChange, type = 'text', options, required = false, placeholder = '', rows = 3, min, step }) {
   return (
     <label className="x-field">
@@ -188,14 +244,19 @@ export default function AdminCompanies() {
   const [delTarget, setDelTarget] = useState(null)
   const [delBusy, setDelBusy] = useState(false)
   const [agreementFiles, setAgreementFiles] = useState({})
-  const [openToastId, setOpenToastId] = useState(null)
+  const [openToastId, setOpenToastId] = useState(null) // brand whose details are open
   const [selectedCompany, setSelectedCompany] = useState(null)
+  const [tasks, setTasks] = useState([])
+  const [filter, setFilter] = useState('ALL')
   const me = JSON.parse(localStorage.getItem('user') || 'null')
   useEffect(() => {
     axios.get('/api/admin/companies', api)
       .then(({ data }) => setCompanies(data))
       .catch(err => setError(errMsg(err)))
       .finally(() => setLoading(false))
+    axios.get('/api/tasks', api)
+      .then(({ data }) => setTasks(Array.isArray(data) ? data : data.tasks || []))
+      .catch(() => setTasks([]))
     axios.get('/api/admin/users', api)
       .then(({ data }) => setEmployees(Array.isArray(data) ? data : data.users || []))
       .catch(() => setEmployees([]))
@@ -372,12 +433,44 @@ export default function AdminCompanies() {
     }
   }
   const q = query.trim().toLowerCase()
-  const shown = useMemo(() => companies.filter(c => `${c.name} ${c.email} ${c.industry || ''} ${c.sector || ''}`.toLowerCase().includes(q)), [companies, q])
+  const viewed = companies.find(c => c.id === openToastId) || null
+  const { stats, states } = useMemo(() => brandOverview(companies, tasks), [companies, tasks])
+  const matchesFilter = c => {
+    const st = states.get(c.id)
+    switch (filter) {
+      case 'STAT:activeBrands': return (c.ownership?.status || 'Active') === 'Active'
+      case 'STAT:activeProjects': return (c.accounts || []).some(a => a.accountType === 'Project' && RUNNING_ACCOUNT.includes(a.status))
+      case 'STAT:healthy': return st?.state === 'healthy'
+      case 'STAT:risk': return st?.state === 'risk'
+      case 'STAT:critical': return st?.state === 'critical'
+      case 'STAT:hold': return st?.state === 'hold'
+      case 'STAT:lost': return st?.state === 'lost'
+      case 'STAT:near': return Boolean(st?.near)
+      default: return true
+    }
+  }
+  const shown = useMemo(
+    () => companies.filter(c => matchesFilter(c) && `${c.name} ${c.email} ${c.industry || ''} ${c.sector || ''}`.toLowerCase().includes(q)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [companies, q, filter, states]
+  )
+  const overviewCards = [
+    { label: 'Active Brands', key: 'STAT:activeBrands', value: stats.activeBrands, icon: Building2, hint: 'Brands with Brand Status Active' },
+    { label: 'Active Projects', key: 'STAT:activeProjects', value: stats.activeProjects, icon: FolderKanban, hint: 'Project accounts that are Active or Onboarding' },
+    { label: 'Healthy', key: 'STAT:healthy', value: stats.healthy, icon: CircleCheck, hint: 'Running brands with nothing overdue or due within 2 days' },
+    { label: 'At Risk', key: 'STAT:risk', value: stats.risk, icon: TriangleAlert, hint: 'Nothing overdue, but a task is due within 2 days' },
+    { label: 'Critical', key: 'STAT:critical', value: stats.critical, icon: Flame, hint: 'At least one open task is overdue' },
+    { label: 'In Hold', key: 'STAT:hold', value: stats.hold, icon: CirclePause, hint: 'Accounts are On Hold and none are running' },
+    { label: 'Lost', key: 'STAT:lost', value: stats.lost, icon: UserX, hint: 'Brand Status is Inactive or Archived' },
+    { label: 'Near Completion', key: 'STAT:near', value: stats.near, icon: Target, hint: '80% or more of tasks done, some still open' }
+  ]
   return (
     <div className="admin-window au-page brand-management-page">
       <header className="admin-header">
         <div><h1>Brand & Account Management</h1><p className="content__date">Manage brands, accounts, scope of work and commercial details.</p></div>
-        <button type="button" className="btn btn--primary" onClick={openNew}><Plus size={16} /> Add Brand</button>
+        <div className="admin-header__right">
+          <button type="button" className="btn btn--primary" onClick={openNew}><Plus size={16} /> Add Brand</button>
+        </div>
       </header>
       {error && <p className="form-error" role="alert">{error}</p>}
       {notice && <p className="success-message" role="status">{notice}</p>}
@@ -1067,87 +1160,97 @@ export default function AdminCompanies() {
         </form>
       )}
       {!loading && companies.length > 0 && (
-        <div className="au-toolbar">
-          <div className="au-search"><Search size={16} className="au-search-icon" /><input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search brands…" autoComplete="off" /></div>
-          <span className="au-search-count">{q ? `${shown.length} of ${companies.length}` : companies.length} brands</span>
+        <>
+          <div className="au-toolbar au-toolbar--wide">
+            <div className="au-search au-search--wide">
+              <Search size={16} className="au-search-icon" aria-hidden="true" />
+              <input
+                type="search"
+                value={query}
+                onChange={e => setQuery(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Escape') setQuery('') }}
+                placeholder="Search brands…"
+                aria-label="Search brands"
+                autoComplete="off"
+              />
+              {query && (
+                <button type="button" className="au-search-clear" aria-label="Clear search" onClick={() => setQuery('')}>
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <section className="au-overview brand-overview">
+            <h2 className="section-title">Overview</h2>
+            <div className="stats-grid brand-stats">
+              {overviewCards.map(card => (
+                <StatCard
+                  key={card.label}
+                  label={card.label}
+                  value={card.value}
+                  icon={card.icon}
+                  active={filter === card.key}
+                  onClick={() => setFilter(filter === card.key ? 'ALL' : card.key)}
+                />
+              ))}
+            </div>
+          </section>
+        </>
+      )}
+      {!loading && companies.length > 0 && (
+        <div className="brand-section-head">
+          <h2 className="section-title">Brands</h2>
+          <span className="au-search-count">{q || filter !== 'ALL' ? `${shown.length} of ${companies.length}` : companies.length} brands</span>
         </div>
       )}
       {loading ? <p className="muted">Loading…</p> : companies.length === 0 ? (
         <div className="au-empty"><Building2 size={30} /><p>No brands yet. Press “Add Brand” to create the first one.</p></div>
       ) : shown.length === 0 ? (
-        <div className="au-empty"><Search size={30} /><p>No brands match “{query.trim()}”.</p></div>
+        <div className="au-empty"><Search size={30} /><p>{q ? `No brands match “${query.trim()}”.` : 'No brands in this view.'}</p></div>
       ) : (
-        <div className="au-list">
+        <div className="brand-grid">
           {shown.map(c => (
-            <div
-              key={c.id}
-              className={`au-card ${openToastId === c.id ? 'is-toast-open' : ''}`}
-            >
-              <div className="au-card-top">
-                <div
-                  role="button"
-                  tabIndex={0}
-                  className="au-avatar ac-logo"
-                  onClick={() => setOpenToastId(prev => (prev === c.id ? null : c.id))}
-                  onKeyDown={e => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault()
-                      setOpenToastId(prev => (prev === c.id ? null : c.id))
-                    }
-                  }}
-                >
-                  {c.logo ? <img src={c.logo} alt={`${c.name} logo`} /> : <span>{initialsOf(c.name)}</span>}
-                </div>
-                <div className="au-id">
-                  <h3>{c.name}</h3>
-                </div>
-                <button
-                  type="button"
-                  className="btn btn--primary"
-                  onClick={() => {
-                    setOpenToastId(null)
-                    setSelectedCompany(c)
-                  }}
-                >
-                  <ListChecks size={15} /> Tasks
-                </button>
+            <article key={c.id} className="brand-card">
+              <div className="brand-card__logo">
+                {c.logo ? <img src={c.logo} alt={`${c.name} logo`} /> : <span>{initialsOf(c.name)}</span>}
               </div>
-              {openToastId === c.id && (
-                <div className="brand-toast" role="status">
-                  <div className="brand-toast__title">{c.name}</div>
-                  {c.email && <div className="brand-toast__row"><strong>Email:</strong> {c.email}</div>}
-                  {(c.industry || c.sector) && (
-                    <div className="brand-toast__row">
-                      <strong>Domain:</strong> {[c.industry, c.sector].filter(Boolean).join(' · ')}
-                    </div>
-                  )}
-                  {c.accounts?.length > 0 && (
-                    <div className="brand-toast__row">
-                      <strong>Accounts:</strong> {c.accounts.map(a => `${a.accountType} (${a.status})`).join(', ')}
-                    </div>
-                  )}
-                  <div className="brand-toast__actions">
-                    <button
-                      type="button"
-                      className="brand-toast__btn"
-                      onClick={() => {
-                        setOpenToastId(null)
-                        setSelectedCompany(c)
-                      }}
-                    >
-                      Tasks
-                    </button>
-                    <button type="button" className="brand-toast__btn" onClick={() => { setOpenToastId(null); openEdit(c) }}>
-                      Edit
-                    </button>
-                    <button type="button" className="brand-toast__btn brand-toast__btn--danger" onClick={() => { setOpenToastId(null); setDelTarget(c) }}>
-                      Delete
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
+              <h3 className="brand-card__name" title={c.name}>{c.name}</h3>
+              <p className="brand-card__industry" title={c.industry || ''}>{c.industry || '—'}</p>
+              <button type="button" className="btn brand-card__view" onClick={() => setOpenToastId(c.id)}>
+                <Eye size={15} /> View
+              </button>
+            </article>
           ))}
+        </div>
+      )}
+      {viewed && (
+        <div className="modal-overlay" onClick={() => setOpenToastId(null)}>
+          <div className="modal brand-view" role="dialog" aria-modal="true" aria-label={`${viewed.name} details`} onClick={e => e.stopPropagation()}>
+            <div className="brand-view__head">
+              <div className="brand-card__logo brand-card__logo--sm">
+                {viewed.logo ? <img src={viewed.logo} alt="" /> : <span>{initialsOf(viewed.name)}</span>}
+              </div>
+              <div>
+                <h3>{viewed.name}</h3>
+                {viewed.industry && <p>{[viewed.industry, viewed.sector].filter(Boolean).join(' · ')}</p>}
+              </div>
+              <button type="button" className="icon-btn" onClick={() => setOpenToastId(null)} aria-label="Close"><X size={16} /></button>
+            </div>
+            <dl className="brand-view__rows">
+              {viewed.email && <div><dt>Email</dt><dd>{viewed.email}</dd></div>}
+              {viewed.website && <div><dt>Website</dt><dd>{viewed.website}</dd></div>}
+              <div><dt>Brand status</dt><dd>{viewed.ownership?.status || 'Active'}</dd></div>
+              {viewed.accounts?.length > 0 && (
+                <div><dt>Accounts</dt><dd>{viewed.accounts.map(a => `${a.accountType} (${a.status})`).join(', ')}</dd></div>
+              )}
+            </dl>
+            <div className="modal__footer brand-view__actions">
+              <button type="button" className="btn btn--danger" onClick={() => { setOpenToastId(null); setDelTarget(viewed) }}><Trash2 size={15} /> Delete</button>
+              <button type="button" className="btn" onClick={() => { setOpenToastId(null); openEdit(viewed) }}><Pencil size={15} /> Edit</button>
+              <button type="button" className="btn btn--primary" onClick={() => { setOpenToastId(null); setSelectedCompany(viewed) }}><ListChecks size={15} /> Tasks</button>
+            </div>
+          </div>
         </div>
       )}
       {delTarget && (
