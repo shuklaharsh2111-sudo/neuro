@@ -7,6 +7,7 @@ import TopNavbar from '../components/TopNavbar'
 import StatCard from '../components/StatCard'
 import ConfirmLogoutModal from '../components/ConfirmLogoutModal'
 import SuperAdminWorkforce from './SuperAdminWorkforce'
+import HolidayCalendar from '../components/HolidayCalendar'
 import { homeFor } from '../utils/roles'
 import '../styles/admin.css'
 import '../styles/adminshell.css'
@@ -195,7 +196,7 @@ export default function SuperAdminPanel() {
         />
 
         <div className="panel-column">
-          <TopNavbar user={me} />
+          <TopNavbar user={me} actions={<HolidayCalendar canManage />} />
 
           <main className="content admin-content">
             {onWorkforce ? (

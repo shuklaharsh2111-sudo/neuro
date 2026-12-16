@@ -11,7 +11,8 @@ function getGreeting(date) {
 
 // Common top navigation bar used by every panel (Admin, HR, Employee):
 // greeting on the left; date, time, dark/light switch and the user on the right.
-export default function TopNavbar({ user }) {
+// `actions` is an optional spot for extra buttons (e.g. the holiday calendar) before the theme switch.
+export default function TopNavbar({ user, actions = null }) {
   const [now, setNow] = useState(() => new Date())
 
   useEffect(() => {
@@ -53,6 +54,7 @@ export default function TopNavbar({ user }) {
           <span className="top-navbar__date">{dateText}</span>
           <span className="top-navbar__time">{timeText}</span>
         </div>
+        {actions}
         <ThemeToggle inline />
         <div className="top-navbar__user" title={name}>
           <span className="top-navbar__avatar">

@@ -105,7 +105,7 @@ export default function UsersList({
               <th>BGV STATUS</th>
               <th>ASSETS</th>
               <th>JOINED</th>
-              <th>TODAY</th>
+              <th>STATUS</th>
               <th>Actions</th>
               <th aria-label="Actions" />
             </tr>

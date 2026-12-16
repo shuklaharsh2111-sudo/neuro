@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import axios from 'axios'
-import { CalendarDays, ChevronLeft, ChevronRight, Trash2, X } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, Settings, X } from 'lucide-react'
+import HolidaySettings from './HolidaySettings'
 import '../styles/holidaycalendar.css'
 
 const api = { withCredentials: true }
@@ -17,7 +18,8 @@ const prettyDate = (iso) =>
 const errMsg = (err, fallback) => err?.response?.data?.message || fallback
 
 // Calendar icon button + a pop-up calendar that shows every holiday.
-// canManage = admin / HR / super admin: they can also add and remove holidays.
+// canManage = admin / HR / super admin: they also get a settings (gear) icon beside the calendar icon,
+// which opens the holiday settings (add, edit and remove holidays).
 export default function HolidayCalendar({ canManage = false, className = '', buttonClass = 'icon-btn' }) {
   const now = new Date()
   const todayIso = toIso(now.getFullYear(), now.getMonth(), now.getDate())
@@ -27,9 +29,8 @@ export default function HolidayCalendar({ canManage = false, className = '', but
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [view, setView] = useState({ year: now.getFullYear(), month: now.getMonth() })
-  const [date, setDate] = useState('')
-  const [name, setName] = useState('')
-  const [saving, setSaving] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [pickedDate, setPickedDate] = useState('')
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -45,15 +46,15 @@ export default function HolidayCalendar({ canManage = false, className = '', but
   }, [])
 
   useEffect(() => {
-    if (open) load()
-  }, [open, load])
+    if (open || settingsOpen) load()
+  }, [open, settingsOpen, load])
 
   useEffect(() => {
-    if (!open) return undefined
+    if (!open || settingsOpen) return undefined
     const onKey = (e) => { if (e.key === 'Escape') setOpen(false) }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [open])
+  }, [open, settingsOpen])
 
   const byDate = useMemo(() => new Map(holidays.map((h) => [h.date, h])), [holidays])
   const yearList = useMemo(() => holidays.filter((h) => h.date.startsWith(`${view.year}-`)), [holidays, view.year])
@@ -68,28 +69,10 @@ export default function HolidayCalendar({ canManage = false, className = '', but
   const daysInMonth = new Date(view.year, view.month + 1, 0).getDate()
   const cells = [...Array(offset).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)]
 
-  const add = async (e) => {
-    e.preventDefault()
-    setSaving(true)
-    try {
-      await axios.post('/api/holidays', { date, name }, api)
-      setDate('')
-      setName('')
-      await load()
-    } catch (err) {
-      setError(errMsg(err, 'Could not add the holiday'))
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  const remove = async (h) => {
-    try {
-      await axios.delete(`/api/holidays/${h.id}`, api)
-      await load()
-    } catch (err) {
-      setError(errMsg(err, 'Could not remove the holiday'))
-    }
+  const openSettings = (iso = '') => {
+    setPickedDate(iso)
+    setOpen(false)
+    setSettingsOpen(true)
   }
 
   return (
@@ -103,6 +86,27 @@ export default function HolidayCalendar({ canManage = false, className = '', but
       >
         <CalendarDays size={16} />
       </button>
+
+      {canManage && (
+        <button
+          type="button"
+          className={`${buttonClass} ${className}`.trim()}
+          onClick={() => openSettings()}
+          aria-label="Holiday settings"
+          title="Holiday settings"
+        >
+          <Settings size={16} />
+        </button>
+      )}
+
+      {canManage && settingsOpen && (
+        <HolidaySettings
+          holidays={holidays}
+          initialDate={pickedDate}
+          onClose={() => setSettingsOpen(false)}
+          onChanged={load}
+        />
+      )}
 
       {open && createPortal(
         <div className="hol-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false) }}>
@@ -147,8 +151,8 @@ export default function HolidayCalendar({ canManage = false, className = '', but
                     key={iso}
                     type="button"
                     className={cls}
-                    title={holiday ? holiday.name : sunday ? 'Weekly off' : undefined}
-                    onClick={() => canManage && !holiday && setDate(iso)}
+                    title={holiday ? holiday.name : sunday ? 'Weekly off' : canManage ? 'Add a holiday on this day' : undefined}
+                    onClick={() => canManage && !holiday && openSettings(iso)}
                     tabIndex={canManage ? 0 : -1}
                   >
                     <span>{day}</span>
@@ -162,22 +166,6 @@ export default function HolidayCalendar({ canManage = false, className = '', but
               <span><i className="hol-dot hol-dot--holiday" /> Holiday</span>
               <span><i className="hol-dot hol-dot--off" /> Sunday (weekly off)</span>
             </div>
-
-            {canManage && (
-              <form className="hol-add" onSubmit={add}>
-                <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required aria-label="Holiday date" />
-                <input
-                  type="text"
-                  value={name}
-                  maxLength={80}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="Holiday name"
-                  required
-                  aria-label="Holiday name"
-                />
-                <button type="submit" disabled={saving}>{saving ? 'Adding…' : 'Add holiday'}</button>
-              </form>
-            )}
 
             <h4 className="hol-list-title">All holidays in {view.year}</h4>
             {loading && holidays.length === 0 ? (
@@ -196,17 +184,6 @@ export default function HolidayCalendar({ canManage = false, className = '', but
                       <span className="hol-list__date">{prettyDate(h.date)}</span>
                       <span className="hol-list__name">{h.name}</span>
                     </button>
-                    {canManage && (
-                      <button
-                        type="button"
-                        className="hol-list__del"
-                        onClick={() => remove(h)}
-                        aria-label={`Remove ${h.name}`}
-                        title="Remove holiday"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    )}
                   </li>
                 ))}
               </ul>
