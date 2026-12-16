@@ -939,30 +939,40 @@ html[data-theme='dark'] .att-summary > div.att-summary__active { border-color: #
 .att-page .att-act--ok { color: #166534; background: #dcfce7; }
 .att-page .att-act--no { color: #b91c1c; background: #fee2e2; }
 
-/* one Approve | Reject toggle (pending = neither side selected) */
-.att-page .att-toggle {
-  display: inline-flex; padding: 3px; gap: 2px;
-  background: #f1f3f5; border-radius: 10px;
+/* one Approve / Reject switch: knob left = rejected, centre = pending, right = approved */
+.att-page .att-switch {
+  position: relative; display: inline-grid; grid-template-columns: 1fr 1fr; align-items: center;
+  width: 68px; height: 32px; padding: 0 9px; box-sizing: border-box; cursor: pointer;
+  background: #e5e7eb; border: 0; border-radius: 999px; transition: background 0.2s;
 }
-.att-page .att-toggle__opt {
-  display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 30px; padding: 0;
-  font: inherit; font-size: 12px; font-weight: 600; color: #6b7280;
-  background: transparent; border: 0; border-radius: 8px; cursor: pointer;
-  transition: background 0.15s, color 0.15s;
+.att-page .att-switch:focus-visible { outline: 2px solid #6366f1; outline-offset: 2px; }
+.att-page .att-switch:disabled { cursor: wait; }
+.att-page .att-switch__ico { position: relative; z-index: 1; opacity: 0.55; }
+.att-page .att-switch__ico--no { justify-self: start; color: #dc2626; }
+.att-page .att-switch__ico--ok { justify-self: end; color: #16a34a; }
+.att-page .att-switch__knob {
+  position: absolute; z-index: 2; top: 3px; left: calc(50% - 13px); width: 26px; height: 26px;
+  display: inline-flex; align-items: center; justify-content: center; color: #fff;
+  background: #9ca3af; border-radius: 50%; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  transition: left 0.2s, background 0.2s;
 }
-.att-page .att-toggle__opt:hover:not(.is-active):not(:disabled) { background: rgba(15, 23, 42, 0.06); color: var(--text-h); }
-.att-page .att-toggle__opt:disabled { opacity: 0.6; cursor: wait; }
-.att-page .att-toggle__opt--ok.is-active { color: #fff; background: #16a34a; }
-.att-page .att-toggle__opt--no.is-active { color: #fff; background: #dc2626; }
+.att-page .att-switch--approved { background: #bbf7d0; }
+.att-page .att-switch--approved .att-switch__knob { left: calc(100% - 29px); background: #16a34a; }
+.att-page .att-switch--rejected { background: #fecaca; }
+.att-page .att-switch--rejected .att-switch__knob { left: 3px; background: #dc2626; }
+.att-page .att-switch--approved .att-switch__ico--ok,
+.att-page .att-switch--rejected .att-switch__ico--no { opacity: 0; }
+.att-page .att-switch.is-busy { opacity: 0.6; }
 html[data-theme='dark'] .att-page .att-form { background: #1b1d22; }
 html[data-theme='dark'] .att-page .att-add { background: #202227; }
 html[data-theme='dark'] .att-page .att-act--ok { color: #86efac; background: #14301f; }
 html[data-theme='dark'] .att-page .att-act--no { color: #fca5a5; background: #3a1a1a; }
-html[data-theme='dark'] .att-page .att-toggle { background: #202227; }
-html[data-theme='dark'] .att-page .att-toggle__opt { color: #9098a5; }
-html[data-theme='dark'] .att-page .att-toggle__opt:hover:not(.is-active):not(:disabled) { background: rgba(255, 255, 255, 0.07); color: #eef0f4; }
-html[data-theme='dark'] .att-page .att-toggle__opt--ok.is-active { color: #fff; background: #15803d; }
-html[data-theme='dark'] .att-page .att-toggle__opt--no.is-active { color: #fff; background: #b91c1c; }
+html[data-theme='dark'] .att-page .att-switch { background: #2b2e36; }
+html[data-theme='dark'] .att-page .att-switch--approved { background: #14301f; }
+html[data-theme='dark'] .att-page .att-switch--approved .att-switch__knob { background: #15803d; }
+html[data-theme='dark'] .att-page .att-switch--rejected { background: #3a1a1a; }
+html[data-theme='dark'] .att-page .att-switch--rejected .att-switch__knob { background: #b91c1c; }
+html[data-theme='dark'] .att-page .att-switch__knob { background: #6b7280; }
 
 /* ---------- Attendance: monthly charts ---------- */
 .att-page .att-charts { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 14px; margin: 0 0 16px; }
@@ -1046,3 +1056,26 @@ html[data-theme='dark'] .att-page .att-chart { background: #1b1d22; }
 /* attendance search bar stretches across the full row; filters stay on the right */
 .att-page .att-toolbar .search { flex: 1 1 260px; min-width: 0; }
 .att-page .att-toolbar .search input { flex: 1; width: 100%; min-width: 0; }
+
+/* leave history: applied -> each approve / reject, in order */
+.att-page .lv-timeline { position: relative; display: flex; flex-direction: column; gap: 12px; margin: 10px 0 2px; padding: 0 0 0 4px; list-style: none; }
+.att-page .lv-timeline li { position: relative; display: flex; align-items: flex-start; gap: 12px; }
+.att-page .lv-timeline li:not(:last-child)::before {
+  content: ''; position: absolute; left: 5px; top: 16px; bottom: -14px; width: 2px; background: rgba(128, 128, 140, 0.3);
+}
+.att-page .lv-timeline__dot { flex: none; width: 12px; height: 12px; margin-top: 4px; border-radius: 50%; background: #9ca3af; }
+.att-page .lv-timeline__dot--online { background: #16a34a; }
+.att-page .lv-timeline__dot--absent { background: #dc2626; }
+.att-page .lv-timeline li > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.att-page .lv-timeline__who { font-size: 12.5px; font-weight: 600; color: var(--text-h); }
+.att-page .lv-timeline__at { font-size: 12px; color: #9ca3af; font-variant-numeric: tabular-nums; }
+.att-page .lv-timeline li.is-current .lv-timeline__who { color: var(--ink, inherit); }
+
+/* confirm-decision dialog (reuses the leave modal shell) */
+.lv-confirm { width: min(420px, 100%); }
+.lv-confirm h3 { margin: 0 0 10px; font-size: 16px; font-weight: 600; color: var(--text-h, #111827); }
+.lv-confirm__who { display: flex; flex-direction: column; gap: 2px; margin: 0 0 10px; padding: 10px 12px; background: #f5f6f8; border-radius: 10px; }
+.lv-confirm__who span { font-size: 12.5px; color: #6b7280; }
+.lv-confirm__note { margin: 0 0 14px; font-size: 13px; color: #6b7280; }
+html[data-theme='dark'] .lv-confirm__who { background: #202227; }
+html[data-theme='dark'] .att-page .lv-timeline__who { color: #eef0f4; }
