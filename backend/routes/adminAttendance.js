@@ -251,6 +251,7 @@ async function buildRows(days, roleFilter) {
   const nowMs = now.getTime()
   const today = localParts(now).dayKey
   const half = halfDayAfter()
+  const late = lateAfter()
   const inRange = new Set(days)
 
   const [users, sessions, firstEver] = await Promise.all([
@@ -262,6 +263,19 @@ async function buildRows(days, roleFilter) {
   ])
 
   const trackingStart = firstEver ? localParts(firstEver.loginAt).dayKey : today
+
+  // Leave requests overlapping this period, per person (feeds the leave counts inside the badges).
+  const leaveDocs = await Leave.find({
+    employee: { $in: users.map((u) => u._id) },
+    fromDate: { $lte: days[days.length - 1] },
+    toDate: { $gte: days[0] },
+  }).select('employee dayType status leaveType')
+  const leavesByUser = new Map()
+  for (const l of leaveDocs) {
+    const key = String(l.employee)
+    if (!leavesByUser.has(key)) leavesByUser.set(key, [])
+    leavesByUser.get(key).push({ dayType: l.dayType || 'full', status: l.status, leaveType: l.leaveType || 'paid_sick' })
+  }
 
   // userId -> dayKey -> sessions
   const byUser = new Map()
@@ -313,7 +327,7 @@ async function buildRows(days, roleFilter) {
       if (lastLogout) logoutMins.push(localParts(lastLogout).minutes)
       // First login at/after the cut-off (12:00 PM) is only half a day.
       const status = firstMinutes >= half.minutes ? 'half' : 'present'
-      daily.push({ date: d, status, firstLogin, lastLogout, minutes })
+      daily.push({ date: d, status, firstLogin, lastLogout, minutes, late: firstMinutes > late.minutes })
     }
 
     const fullDays = daily.filter((x) => x.status === 'present').length
@@ -331,11 +345,12 @@ async function buildRows(days, roleFilter) {
       halfDays,
       workingDays: fullDays + halfDays * 0.5,
       absentDays,
+      leaves: leavesByUser.get(String(u._id)) || [],
       daily,
     }
   })
 
-  return { rows, halfDayAfter: half.label }
+  return { rows, halfDayAfter: half.label, lateAfter: late.label }
 }
 
 // Month overview per person (?month=YYYY-MM, optional ?role=). Sundays are excluded.
@@ -347,8 +362,8 @@ router.get('/monthly', async (req, res) => {
   const roleFilter = parseRole(req, res)
   if (!roleFilter) return
 
-  const { rows, halfDayAfter: halfLabel } = await buildRows(monthDays(month), roleFilter)
-  res.json({ month, timeZone: timeZone(), halfDayAfter: halfLabel, rows })
+  const { rows, halfDayAfter: halfLabel, lateAfter: lateLabel } = await buildRows(monthDays(month), roleFilter)
+  res.json({ month, timeZone: timeZone(), halfDayAfter: halfLabel, lateAfter: lateLabel, rows })
 })
 
 // Any date range per person (?from=YYYY-MM-DD&to=YYYY-MM-DD, optional ?role=).
@@ -372,8 +387,8 @@ router.get('/range', async (req, res) => {
   const roleFilter = parseRole(req, res)
   if (!roleFilter) return
 
-  const { rows, halfDayAfter: halfLabel } = await buildRows(days, roleFilter)
-  res.json({ from, to, timeZone: timeZone(), halfDayAfter: halfLabel, rows })
+  const { rows, halfDayAfter: halfLabel, lateAfter: lateLabel } = await buildRows(days, roleFilter)
+  res.json({ from, to, timeZone: timeZone(), halfDayAfter: halfLabel, lateAfter: lateLabel, rows })
 })
 
 /* ------------------------------ Leave requests ------------------------------ */
