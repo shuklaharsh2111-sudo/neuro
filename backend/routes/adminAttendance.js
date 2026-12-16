@@ -420,14 +420,28 @@ const taskStatsFor = async (employeeIds) => {
 
 const leaveStats = (leaves) => taskStatsFor(leaves.map((l) => l.employee?._id).filter(Boolean))
 
+// Working days a leave is charged for: weekly-off days are skipped, a half day counts 0.5.
+const leaveWorkingDays = (l) => {
+  let count = 0
+  const end = new Date(`${l.toDate}T12:00:00Z`)
+  for (let d = new Date(`${l.fromDate}T12:00:00Z`); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
+    if (!isWeeklyOff(d.toISOString().slice(0, 10))) count++
+  }
+  return count * (l.dayType === 'half' ? 0.5 : 1)
+}
+
+const LEAVE_TYPES = ['paid_sick', 'privileged']
+
 const leaveShape = (l, stats) => ({
   id: l._id,
   employee: l.employee
     ? { id: l.employee._id, name: l.employee.name, email: l.employee.email, role: l.employee.role, ...profileOf(l.employee) }
     : null,
+  leaveType: l.leaveType || 'paid_sick',
   dayType: l.dayType || 'full',
   fromDate: l.fromDate,
   toDate: l.toDate,
+  days: leaveWorkingDays(l),
   reason: l.reason || '',
   status: l.status,
   reviewedBy: l.reviewedBy ? { id: l.reviewedBy._id, name: l.reviewedBy.name } : null,
@@ -470,9 +484,10 @@ router.get('/leaves', async (req, res) => {
 
 // Log a leave request for an employee.
 router.post('/leaves', async (req, res) => {
-  const { employee, dayType = 'full', fromDate, toDate, reason = '' } = req.body || {}
+  const { employee, leaveType = 'paid_sick', dayType = 'full', fromDate, toDate, reason = '' } = req.body || {}
   if (!mongoose.isValidObjectId(employee)) return res.status(400).json({ message: 'Choose an employee' })
-  if (!['full', 'half'].includes(dayType)) return res.status(400).json({ message: 'Invalid leave type' })
+  if (!LEAVE_TYPES.includes(leaveType)) return res.status(400).json({ message: 'Invalid leave type' })
+  if (!['full', 'half'].includes(dayType)) return res.status(400).json({ message: 'Invalid day type' })
   if (!isRealDate(String(fromDate)) || !isRealDate(String(toDate))) {
     return res.status(400).json({ message: 'Dates must be valid' })
   }
@@ -485,6 +500,7 @@ router.post('/leaves', async (req, res) => {
 
   const leave = await Leave.create({
     employee: user._id,
+    leaveType,
     dayType,
     fromDate,
     toDate,

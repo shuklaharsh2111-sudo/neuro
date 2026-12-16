@@ -4,6 +4,8 @@ import { Check, ChevronDown, ChevronRight, RefreshCw, Search, X } from 'lucide-r
 import '../styles/admin.css'
 import '../styles/adminusers.css'
 import HolidayCalendar from '../components/HolidayCalendar'
+import LeaveDetailsModal from '../components/LeaveDetailsModal'
+import { leaveTypeLabel } from '../utils/leaveTypes'
 import { roleLabel } from '../utils/roles'
 
 const roleName = roleLabel
@@ -799,6 +801,7 @@ function LeaveRequests({ base }) {
   const [status, setStatus] = useState('all')
   const [query, setQuery] = useState('')
   const [busyId, setBusyId] = useState('')
+  const [openId, setOpenId] = useState(null) // leave whose details are open
 
   useEffect(() => {
     let cancelled = false
@@ -829,7 +832,7 @@ function LeaveRequests({ base }) {
       if (status !== 'all' && l.status !== status) return false
       if (!q) return true
       const e = l.employee
-      return [e.name, e.email, e.employeeId, e.designation, e.department, l.reason].some((v) => (v || '').toLowerCase().includes(q))
+      return [e.name, e.email, e.employeeId, e.designation, e.department, l.reason, leaveTypeLabel(l.leaveType)].some((v) => (v || '').toLowerCase().includes(q))
     })
   }, [leaves, status, query])
 
@@ -844,6 +847,9 @@ function LeaveRequests({ base }) {
       setBusyId('')
     }
   }
+
+  const opened = leaves.find((l) => l.id === openId) || null
+  const openedPerf = opened ? performanceOf(opened.taskStatus) : null
 
   return (
     <>
@@ -876,15 +882,28 @@ function LeaveRequests({ base }) {
           <thead>
             <tr>
               <IdentityHead />
-              <th>Leave</th><th>Reason</th><th>Task Status</th><th>Performance Status</th><th>Status</th><th>Action</th>
+              <th>Leave type</th><th>Leave</th><th>Reason</th><th>Task Status</th><th>Performance Status</th><th>Status</th><th>Action</th>
             </tr>
           </thead>
           <tbody>
-            {loading && !data && <EmptyRow cols={10}>Loading leave requests…</EmptyRow>}
-            {data && shown.length === 0 && <EmptyRow cols={10}>No leave requests.</EmptyRow>}
+            {loading && !data && <EmptyRow cols={11}>Loading leave requests…</EmptyRow>}
+            {data && shown.length === 0 && <EmptyRow cols={11}>No leave requests.</EmptyRow>}
             {shown.map((l) => (
-              <tr key={l.id}>
+              <tr
+                key={l.id}
+                className="lv-clickable"
+                tabIndex={0}
+                title="Click to see the leave details"
+                onClick={() => setOpenId(l.id)}
+                onKeyDown={(ev) => {
+                  if (ev.target === ev.currentTarget && (ev.key === 'Enter' || ev.key === ' ')) {
+                    ev.preventDefault()
+                    setOpenId(l.id)
+                  }
+                }}
+              >
                 <IdentityCells r={l.employee} />
+                <td><span className={`lv-type lv-type--${l.leaveType}`}>{leaveTypeLabel(l.leaveType)}</span></td>
                 <td>
                   <div className="att-leave">
                     <strong>{l.dayType === 'half' ? 'Half day' : 'Full day'}</strong>
@@ -913,7 +932,7 @@ function LeaveRequests({ base }) {
                   <Pill tone={LEAVE_TONE[l.status]}>{LEAVE_LABEL[l.status]}</Pill>
                   {l.reviewedBy && <small className="au-td-muted att-by">by {l.reviewedBy.name}</small>}
                 </td>
-                <td>
+                <td onClick={(ev) => ev.stopPropagation()}>
                   <div className="att-toggle" role="group" aria-label="Approve or reject leave">
                     <button
                       type="button"
@@ -944,6 +963,37 @@ function LeaveRequests({ base }) {
           </tbody>
         </table>
       </div>
+
+      {opened && (
+        <LeaveDetailsModal
+          leave={opened}
+          onClose={() => setOpenId(null)}
+          extraRows={[
+            ['Tasks approved', `${opened.taskStatus?.approved ?? 0} of ${opened.taskStatus?.total ?? 0}`],
+            ['Performance', openedPerf.pct === null ? openedPerf.label : `${openedPerf.label} (${openedPerf.pct}% approved)`],
+          ]}
+          actions={
+            <>
+              <button
+                type="button"
+                className="lv-btn lv-btn--ok"
+                disabled={busyId === opened.id || opened.status === 'approved'}
+                onClick={() => review(opened.id, 'approved')}
+              >
+                <Check size={15} /> Approve
+              </button>
+              <button
+                type="button"
+                className="lv-btn lv-btn--no"
+                disabled={busyId === opened.id || opened.status === 'rejected'}
+                onClick={() => review(opened.id, 'rejected')}
+              >
+                <X size={15} /> Reject
+              </button>
+            </>
+          }
+        />
+      )}
     </>
   )
 }

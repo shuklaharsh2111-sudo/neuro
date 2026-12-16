@@ -381,8 +381,17 @@ router.get('/leave-balance', protect, async (req, res) => {
 
 router.get('/leaves', protect, async (req, res) => {
   try {
-    const leaves = await Leave.find({ employee: req.user._id }).sort({ createdAt: -1 }).lean()
-    res.json({ leaves })
+    const leaves = await Leave.find({ employee: req.user._id })
+      .sort({ createdAt: -1 })
+      .populate('reviewedBy', 'name')
+      .lean()
+    res.json({
+      leaves: leaves.map((l) => ({
+        ...l,
+        days: leaveDayCount(l.fromDate, l.toDate) * (l.dayType === 'half' ? 0.5 : 1),
+        reviewedBy: l.reviewedBy ? { name: l.reviewedBy.name } : null,
+      })),
+    })
   } catch {
     res.status(500).json({ message: 'Unable to load leave requests' })
   }
