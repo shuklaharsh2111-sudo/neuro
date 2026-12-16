@@ -1,7 +1,5 @@
-
 import mongoose from 'mongoose'
 import bcrypt from 'bcryptjs'
-
 const documentSchema = new mongoose.Schema(
   {
     category: { type: String, default: 'other' },
@@ -16,8 +14,6 @@ const documentSchema = new mongoose.Schema(
   },
   { _id: true }
 )
-
-
 const addressSchema = new mongoose.Schema(
   {
     flatRoomNo: { type: String, default: '' },
@@ -32,8 +28,6 @@ const addressSchema = new mongoose.Schema(
   },
   { _id: false }
 )
-
-
 const assetSchema = new mongoose.Schema(
   {
     asset: { type: String, default: '' },
@@ -54,16 +48,13 @@ const assetSchema = new mongoose.Schema(
   },
   { _id: true }
 )
-
 const userSchema = new mongoose.Schema(
   {
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     password: { type: String, required: true, minlength: 6, select: false },
     avatar: { type: String, default: '' },
-
     employeeId: { type: String, unique: true, sparse: true, default: null },
-
     personal: {
       dob: { type: Date, default: null },
       gender: { type: String, enum: ['Female', 'Male', 'Other', ''], default: '' },
@@ -85,7 +76,6 @@ const userSchema = new mongoose.Schema(
         mobile: { type: String, default: '' },
       },
     },
-
     employment: {
       type: { type: String, enum: ['Full-time', 'Internship', ''], default: '' },
       department: { type: String, default: '' },
@@ -112,19 +102,28 @@ const userSchema = new mongoose.Schema(
       skills: { type: [String], default: [] },
       softwareTools: { type: [String], default: [] },
       assignedBrands: { type: [String], default: [] },
+      aiAccess: {
+        aiName: { type: String, default: '' },
+        purpose: { type: String, default: '' },
+      },
     },
 
     payroll: {
-      salaryType: { type: String, enum: ['Monthly Fixed Salary', 'Stipend', ''], default: '' },
+      salaryType: {
+        type: String,
+        enum: ['Monthly Fixed Salary', 'Stipend', 'Unpaid', ''],
+        default: '',
+      },
       grossSalary: { type: Number, default: 0 },
       basicSalary: { type: Number, default: 0 },
       hra: { type: Number, default: 0 },
       otherAllowances: { type: Number, default: 0 },
+      professionalTax: { type: Number, default: 0 },
+      netSalary: { type: Number, default: 0 },
       salaryRevisionDate: { type: Date, default: null },
       nextAppraisalDate: { type: Date, default: null },
       incentiveStructure: { type: String, default: '' },
     },
-
     statutory: {
       pan: { type: String, default: '' },
       aadhaarReference: { type: String, default: '' },
@@ -134,7 +133,6 @@ const userSchema = new mongoose.Schema(
       ifsc: { type: String, default: '' },
       bankProof: { type: mongoose.Schema.Types.Mixed, default: null },
     },
-
     documents: { type: [documentSchema], default: [] },
     verification: {
       status: {
@@ -146,14 +144,11 @@ const userSchema = new mongoose.Schema(
       verificationDate: { type: Date, default: null },
       signedHRManual: { type: Boolean, default: false },
     },
-
     assets: { type: [assetSchema], default: [] },
-
     systemAccess: {
       officialEmail: { type: String, default: '' },
       socialAccounts: { type: [String], default: [] },
     },
-
     hrNotes: {
       recruitmentSource: { type: String, default: '' },
       interviewer: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
@@ -164,7 +159,6 @@ const userSchema = new mongoose.Schema(
       notes: { type: String, default: '' },
       internalRemarks: { type: String, default: '' },
     },
-
     manager: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     role: { type: String, enum: ['user', 'hr', 'admin'], default: 'user' },
     isActive: { type: Boolean, default: true },
@@ -181,14 +175,11 @@ const userSchema = new mongoose.Schema(
   },
   { timestamps: true }
 )
-
 userSchema.pre('save', async function () {
   if (!this.isModified('password')) return
   this.password = await bcrypt.hash(this.password, 10)
 })
-
 userSchema.methods.matchPassword = function (plain) {
   return bcrypt.compare(plain, this.password)
 }
-
 export default mongoose.model('User', userSchema)
