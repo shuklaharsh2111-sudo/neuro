@@ -403,6 +403,23 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
     return () => { cancelled = true }
   }, [isEdit, apiBase, userId])
 
+  useEffect(() => {
+    if (isEdit) return undefined
+    let cancelled = false
+    axios
+      .get(`${apiBase}/next-employee-id`, { withCredentials: true })
+      .then(({ data }) => {
+        if (!cancelled) {
+          setForm(prev => ({
+            ...prev,
+            employeeId: prev.employeeId || data.employeeId,
+          }))
+        }
+      })
+      .catch(() => { })
+    return () => { cancelled = true }
+  }, [isEdit, apiBase])
+
   const isLocked = path =>
     Boolean(
       isEdit && original &&
@@ -777,7 +794,7 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
 
         <form onSubmit={handleSubmit} className="hr-modal-form">
           <Section title="01 · Basic Information" icon={UserRound}>
-            <Input label="Employee ID" value={form.employeeId} onChange={value => setForm(prev => ({ ...prev, employeeId: value }))} placeholder="Auto-generated if empty" {...lk('employeeId')} />
+            <Input label="Employee ID" value={form.employeeId} onChange={value => setForm(prev => ({ ...prev, employeeId: value }))} placeholder="Employee ID" {...lk('employeeId')} />
             <Input label="Full Name" value={form.name} required onChange={value => setForm(prev => ({ ...prev, name: value }))} {...lk('name')} />
             <Select label="Gender" value={form.personal.gender} options={['Female', 'Male', 'Other']} onChange={value => updatePersonal('gender', value)} {...lk('personal.gender')} />
             <Input label="Date of Birth" type="date" value={form.personal.dob} onChange={value => updatePersonal('dob', value)} {...lk('personal.dob')} />

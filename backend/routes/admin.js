@@ -68,6 +68,13 @@ router.get('/users', async (req, res, next) => {
   }
 })
 
+router.get('/next-employee-id', async (req, res, next) => {
+  try {
+    res.json({ employeeId: await generateEmployeeId() })
+  } catch (error) {
+    next(error)
+  }
+})
 
 router.get('/users/:id/edit-history', async (req, res, next) => {
   try {
