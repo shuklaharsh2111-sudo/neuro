@@ -569,6 +569,14 @@ function PeriodAttendance({ base, mode }) {
     }
   }, [shown])
 
+  // Last 7 days, Monthly and Custom range show every badge as a percentage of all working person-days
+  // (each employee's working days in the period, added up). The raw count stays in the hover text.
+  const asPercent = mode === 'week' || mode === 'monthly' || mode === 'custom'
+  const totalDays = useMemo(() => shown.reduce((sum, r) => sum + r.daily.length, 0), [shown])
+  const pctOf = (n) => (totalDays ? `${Math.round((n / totalDays) * 1000) / 10}%` : '0%')
+  const show = (n) => (asPercent ? pctOf(n) : n)
+  const withCount = (hint, n) => (asPercent ? `${hint} · ${n} of ${totalDays} working days` : hint)
+
   // Clicking a badge keeps only the people who have at least one such day in this period.
   const tableRows = useMemo(() => {
     if (status === 'present') return shown.filter((r) => r.fullDays + r.halfDays > 0)
@@ -618,31 +626,40 @@ function PeriodAttendance({ base, mode }) {
         />
       )}
 
-      <Summary
-        items={[
-          ['Total Workforce', counts.employees, null, 'Active employees', null, 'all'],
-          ['Workforce Present', counts.present, null, singleDay ? 'Logged in at least once' : 'Days with at least one login, added up for everyone', null, 'present'],
-          [
-            'Workforce Absent',
-            counts.absent,
-            counts.absent ? 'bad' : null,
-            singleDay ? 'No login on this day' : 'Working days with no login, added up for everyone',
-            [['Sick leave', counts.absentLeave.sick], ['Paid leave', counts.absentLeave.paid], ['Unapproved leave', counts.absentLeave.unapproved]],
-            'absent',
-          ],
-          ['Late Remark', counts.late, counts.late ? 'warn' : null, `First login after ${data?.lateAfter || '10:30'}`, null, 'late'],
-          [
-            'Workforce Half Day',
-            counts.half,
-            counts.half ? 'warn' : null,
-            `First login at or after ${fmtCutoff(data?.halfDayAfter)}`,
-            [['Total leave', counts.halfLeave.total], ['Approved', counts.halfLeave.approved], ['Rejected', counts.halfLeave.rejected]],
-            'half',
-          ],
-        ]}
-        active={status}
-        onSelect={setStatus}
-      />
+      {(mode !== 'custom' || searched) && (
+        <Summary
+          items={[
+            [
+              'Total Workforce',
+              asPercent ? (counts.employees ? '100%' : '0%') : counts.employees,
+              null,
+              asPercent ? `Active employees · ${counts.employees} employees, ${totalDays} working days` : 'Active employees',
+              null,
+              'all',
+            ],
+            ['Workforce Present', show(counts.present), null, withCount(singleDay ? 'Logged in at least once' : 'Days with at least one login, added up for everyone', counts.present), null, 'present'],
+            [
+              'Workforce Absent',
+              show(counts.absent),
+              counts.absent ? 'bad' : null,
+              withCount(singleDay ? 'No login on this day' : 'Working days with no login, added up for everyone', counts.absent),
+              [['Sick leave', counts.absentLeave.sick], ['Paid leave', counts.absentLeave.paid], ['Unapproved leave', counts.absentLeave.unapproved]],
+              'absent',
+            ],
+            ['Late Remark', show(counts.late), counts.late ? 'warn' : null, withCount(`First login after ${data?.lateAfter || '10:30'}`, counts.late), null, 'late'],
+            [
+              'Workforce Half Day',
+              show(counts.half),
+              counts.half ? 'warn' : null,
+              withCount(`First login at or after ${fmtCutoff(data?.halfDayAfter)}`, counts.half),
+              [['Total leave', counts.halfLeave.total], ['Approved', counts.halfLeave.approved], ['Rejected', counts.halfLeave.rejected]],
+              'half',
+            ],
+          ]}
+          active={status}
+          onSelect={setStatus}
+        />
+      )}
 
       <div className="att-toolbar">
         <SearchBox value={query} onChange={setQuery} placeholder="Search name, ID, department…" />

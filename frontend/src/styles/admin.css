@@ -1042,3 +1042,7 @@ html[data-theme='dark'] .att-page .att-chart { background: #1b1d22; }
   white-space: nowrap;
   opacity: 0.9;
 }
+
+/* attendance search bar stretches across the full row; filters stay on the right */
+.att-page .att-toolbar .search { flex: 1 1 260px; min-width: 0; }
+.att-page .att-toolbar .search input { flex: 1; width: 100%; min-width: 0; }
