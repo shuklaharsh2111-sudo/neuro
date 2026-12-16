@@ -6,6 +6,7 @@ import '../styles/admin.css'
 import '../styles/adminusers.css'
 import '../styles/leavedetails.css'
 import HolidayCalendar from '../components/HolidayCalendar'
+import AttendanceCharts from '../components/AttendanceCharts'
 import { leaveTypeLabel } from '../utils/leaveTypes'
 import { roleLabel } from '../utils/roles'
 
@@ -367,114 +368,6 @@ function CurrentDay({ base }) {
   )
 }
 
-/* ------------------------------ Monthly charts ------------------------------ */
-
-const CHART = { present: '#22a447', half: '#dfa51f', absent: '#e5484d' }
-
-// Daily stacked bars (present / half day / absent) plus an overall donut for the month.
-function MonthCharts({ rows, overviewTitle = 'Month overview', overviewNote = 'All working days', emptyText = 'No attendance data for this month.' }) {
-  const { days, totals } = useMemo(() => {
-    const map = new Map()
-    const sum = { present: 0, half: 0, absent: 0 }
-    for (const r of rows) {
-      for (const d of r.daily) {
-        if (!map.has(d.date)) map.set(d.date, { date: d.date, present: 0, half: 0, absent: 0 })
-        map.get(d.date)[d.status] += 1
-        sum[d.status] += 1
-      }
-    }
-    return { days: [...map.values()].sort((a, b) => a.date.localeCompare(b.date)), totals: sum }
-  }, [rows])
-
-  const grand = totals.present + totals.half + totals.absent
-  const maxDay = Math.max(1, ...days.map((d) => d.present + d.half + d.absent))
-
-  // Donut segments
-  const R = 52
-  const CIRC = 2 * Math.PI * R
-  let offset = 0
-  const segments = ['present', 'half', 'absent'].map((k) => {
-    const len = grand ? (totals[k] / grand) * CIRC : 0
-    const seg = { key: k, len, offset }
-    offset += len
-    return seg
-  })
-  const pct = (n) => (grand ? Math.round((n / grand) * 100) : 0)
-  const LABEL = { present: 'Present', half: 'Half day', absent: 'Absent' }
-
-  return (
-    <div className="att-charts">
-      <section className="att-chart att-chart--bars">
-        <header>
-          <strong>Daily attendance</strong>
-          <span>Employees per day</span>
-        </header>
-        {days.length === 0 ? (
-          <p className="muted att-chart__empty">{emptyText}</p>
-        ) : (
-          <div className="att-bars" role="img" aria-label="Daily attendance bar chart">
-            {days.map((d) => {
-              const total = d.present + d.half + d.absent
-              return (
-                <div
-                  key={d.date}
-                  className="att-bars__col"
-                  title={`${formatDay(d.date)}\nPresent ${d.present} · Half day ${d.half} · Absent ${d.absent}`}
-                >
-                  <div className="att-bars__stack" style={{ height: `${(total / maxDay) * 100}%` }}>
-                    {['absent', 'half', 'present'].map((k) =>
-                      d[k] ? <i key={k} style={{ flex: d[k], background: CHART[k] }} /> : null
-                    )}
-                  </div>
-                  <small>{Number(d.date.slice(8))}</small>
-                </div>
-              )
-            })}
-          </div>
-        )}
-      </section>
-
-      <section className="att-chart att-chart--donut">
-        <header>
-          <strong>{overviewTitle}</strong>
-          <span>{overviewNote}</span>
-        </header>
-        <div className="att-donut">
-          <svg viewBox="0 0 140 140" role="img" aria-label="Attendance split">
-            <circle cx="70" cy="70" r={R} className="att-donut__track" />
-            {grand > 0 && segments.map((seg) => (
-              <circle
-                key={seg.key}
-                cx="70"
-                cy="70"
-                r={R}
-                fill="none"
-                stroke={CHART[seg.key]}
-                strokeWidth="16"
-                strokeDasharray={`${seg.len} ${CIRC - seg.len}`}
-                strokeDashoffset={-seg.offset}
-                transform="rotate(-90 70 70)"
-              />
-            ))}
-            <text x="70" y="66" textAnchor="middle" className="att-donut__big">{pct(totals.present)}%</text>
-            <text x="70" y="84" textAnchor="middle" className="att-donut__small">present</text>
-          </svg>
-          <ul className="att-legend">
-            {['present', 'half', 'absent'].map((k) => (
-              <li key={k}>
-                <i style={{ background: CHART[k] }} />
-                <span>{LABEL[k]}</span>
-                <b>{totals[k]}</b>
-                <em>{pct(totals[k])}%</em>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-    </div>
-  )
-}
-
 /* ------------------- Yesterday / Last 7 days / Monthly / Custom ------------------- */
 
 const shortDay = (value) =>
@@ -610,9 +503,9 @@ function PeriodAttendance({ base, mode }) {
 
       {error && <p className="form-error" role="alert">{error}</p>}
 
-      {mode === 'monthly' && <MonthCharts rows={shown} />}
+      {mode === 'monthly' && <AttendanceCharts rows={shown} />}
       {mode === 'week' && !singleDay && (
-        <MonthCharts
+        <AttendanceCharts
           rows={shown}
           overviewTitle="Last 7 days overview"
           overviewNote="All working days"
@@ -620,7 +513,7 @@ function PeriodAttendance({ base, mode }) {
         />
       )}
       {mode === 'custom' && searched && !singleDay && (
-        <MonthCharts
+        <AttendanceCharts
           rows={shown}
           overviewTitle="Selected range overview"
           overviewNote={`${shortDay(searched.from)} – ${shortDay(searched.to)}`}
