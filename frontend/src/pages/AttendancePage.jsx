@@ -189,7 +189,7 @@ const TABS = [
   ['yesterday', 'Yesterday'],
   ['week', 'Last 7 days'],
   ['monthly', 'Monthly'],
-  ['custom', 'Custom range'],
+  
   ['leave', 'Leave requests'],
 ]
 
