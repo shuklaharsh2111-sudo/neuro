@@ -4,6 +4,98 @@ import '../styles/usermodal.css'
 import { ROLES, getId, roleLabel } from './admin/users/userHelpers'
 import { X, Plus, Trash2, UserRound, BriefcaseBusiness, Wallet, FileText, Laptop, ClipboardList } from 'lucide-react'
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const onlyDigits = value => String(value ?? '').replace(/\D/g, '')
+const validateEmployeeForm = form => {
+  const personal = form.personal || {}
+  const currentAddress = personal.currentAddressDetails || {}
+  const permanentAddress = personal.permanentAddressDetails || {}
+  const statutory = form.statutory || {}
+  const assets = form.assets || []
+  const checks = [
+    {
+      value: form.email,
+      valid: value => !value || EMAIL_RE.test(value.trim()),
+      message: 'Please enter a valid official email address.',
+    },
+    {
+      value: personal.personalEmail,
+      valid: value => !value || EMAIL_RE.test(value.trim()),
+      message: 'Please enter a valid personal email address.',
+    },
+    {
+      value: personal.personalMobile,
+      valid: value => !value || onlyDigits(value).length === 10,
+      message: 'Personal Mobile must contain exactly 10 digits.',
+    },
+    {
+      value: personal.emergencyContact?.mobile,
+      valid: value => !value || onlyDigits(value).length === 10,
+      message: 'Emergency Mobile must contain exactly 10 digits.',
+    },
+    {
+      value: currentAddress.pincode,
+      valid: value => !value || /^\d{6}$/.test(value),
+      message: 'Current Address PIN Code must contain exactly 6 digits.',
+    },
+    {
+      value: permanentAddress.pincode,
+      valid: value => !value || /^\d{6}$/.test(value),
+      message: 'Permanent Address PIN Code must contain exactly 6 digits.',
+    },
+    {
+      value: statutory.pan,
+      valid: value => !value || /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(value.toUpperCase()),
+      message: 'Please enter a valid 10-character PAN number.',
+    },
+    {
+      value: statutory.aadhaar,
+      valid: value => !value || /^\d{12}$/.test(onlyDigits(value)),
+      message: 'Aadhaar number must contain exactly 12 digits.',
+    },
+    {
+      value: statutory.accountNumber,
+      valid: value => !value || /^\d{9,18}$/.test(onlyDigits(value)),
+      message: 'Bank Account Number must contain 9 to 18 digits.',
+    },
+    {
+      value: statutory.ifsc,
+      valid: value => !value || /^[A-Z]{4}0[A-Z0-9]{6}$/.test(value.toUpperCase()),
+      message: 'Please enter a valid 11-character IFSC code.',
+    },
+    {
+      value: form.payroll?.monthlyGrossSalary,
+      valid: value => value === '' || value === null || value === undefined || (Number.isFinite(Number(value)) && Number(value) >= 0),
+      message: 'Gross Salary cannot be negative or invalid.',
+    },
+    {
+      value: form.hrNotes?.previousExperienceYears,
+      valid: value => value === '' || value === null || value === undefined || (Number.isFinite(Number(value)) && Number(value) >= 0),
+      message: 'Previous Experience cannot be negative.',
+    },
+    {
+      value: form.hrNotes?.previousCTC,
+      valid: value => value === '' || value === null || value === undefined || (Number.isFinite(Number(value)) && Number(value) >= 0),
+      message: 'Previous CTC cannot be negative.',
+    },
+  ]
+  for (const check of checks) {
+    if (!check.valid(check.value)) return check.message
+  }
+  for (let index = 0; index < assets.length; index++) {
+    const asset = assets[index]
+    if (asset.simContactNumber && onlyDigits(asset.simContactNumber).length !== 10) {
+      return `Asset #${index + 1}: SIM Contact Number must contain exactly 10 digits.`
+    }
+    for (const field of ['ctcAmount', 'basicRent', 'gstAmount']) {
+      const value = asset[field]
+      if (value !== '' && value !== null && value !== undefined &&
+        (!Number.isFinite(Number(value)) || Number(value) < 0)) {
+        return `Asset #${index + 1}: ${field} cannot be negative or invalid.`
+      }
+    }
+  }
+  return ''
+}
 const toDateInput = (value) => {
   if (!value) return ''
   const str = String(value)
@@ -189,13 +281,14 @@ function Field({ label, children, required, as: Tag = 'label', locked = false, t
     </Tag>
   )
 }
-function Input({ label, value, onChange, type = 'text', required, placeholder, readOnly, locked, trail }) {
+function Input({ label, value, onChange, onBlur, type = 'text', required, placeholder, readOnly, locked, trail }) {
   return (
     <Field label={label} required={required} locked={locked} trail={trail}>
       <input
         type={type}
         value={value ?? ''}
         onChange={e => onChange?.(e.target.value)}
+        onBlur={onBlur}
         required={required}
         placeholder={placeholder || ''}
         readOnly={readOnly || locked}
@@ -568,6 +661,36 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
       }
     })
   }
+  const lookupPincode = async (section, pincode) => {
+    const pin = onlyDigits(pincode)
+    if (!/^\d{6}$/.test(pin)) return
+    try {
+      const { data } = await axios.get(
+        `https://api.postalpincode.in/pincode/${pin}`
+      )
+      const result = data?.[0]
+      if (result?.Status !== 'Success' || !result.PostOffice?.length) {
+        setError(`No address details found for PIN Code ${pin}.`)
+        return
+      }
+      const postOffice = result.PostOffice[0]
+      setForm(prev => ({
+        ...prev,
+        personal: {
+          ...prev.personal,
+          [section]: {
+            ...prev.personal[section],
+            state: postOffice.State || prev.personal[section].state,
+            country: postOffice.Country || prev.personal[section].country,
+          },
+        },
+      }))
+      setError('')
+    } catch (err) {
+      console.error('PIN code lookup failed:', err)
+      setError('Unable to fetch PIN Code details. Please try again.')
+    }
+  }
   const copyCurrentAddress = (checked) => {
     setSameAddress(checked)
     if (checked) {
@@ -823,6 +946,11 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
       setError('Password must be at least 6 characters.')
       return
     }
+    const validationMessage = validateEmployeeForm(form)
+    if (validationMessage) {
+      setError(validationMessage)
+      return
+    }
     const payload = {
       ...form,
       name: form.name.trim(),
@@ -997,12 +1125,7 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
               </div>
             )}
             <div className="hr-form-row-2">
-              <Input
-                label="Personal Mobile"
-                value={form.personal.personalMobile}
-                onChange={value => updatePersonal('personalMobile', value)}
-                {...lk('personal.personalMobile')}
-              />
+<Input label="Personal Mobile" type="tel" value={form.personal.personalMobile} onChange={value => updatePersonal('personalMobile', value)} {...lk('personal.personalMobile')} />
               <Input
                 label="Personal Email"
                 type="email"
@@ -1040,7 +1163,14 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                   key={`current-${field}`}
                   label={label}
                   value={form.personal.currentAddressDetails[field]}
-                  onChange={value => updateAddress('currentAddressDetails', field, value)}
+                  onChange={value => {
+                    updateAddress('currentAddressDetails', field, onlyDigits(value).slice(0, 6))
+                  }}
+                  onBlur={
+                    field === 'pincode'
+                      ? () => lookupPincode('currentAddressDetails', form.personal.currentAddressDetails.pincode)
+                      : undefined
+                  }
                   {...lk(`personal.currentAddressDetails.${field}`)}
                 />
               ))}
@@ -1100,7 +1230,14 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                   key={`permanent-${field}`}
                   label={label}
                   value={form.personal.permanentAddressDetails[field]}
-                  onChange={value => updateAddress('permanentAddressDetails', field, value)}
+                  onChange={value => {
+                    updateAddress('permanentAddressDetails', field, field === 'pincode' ? onlyDigits(value).slice(0, 6) : value)
+                  }}
+                  onBlur={
+                    field === 'pincode'
+                      ? () => lookupPincode('permanentAddressDetails', form.personal.permanentAddressDetails.pincode)
+                      : undefined
+                  }
                   {...lk(`personal.permanentAddressDetails.${field}`)}
                   readOnly={sameAddress}
                 />
@@ -1125,7 +1262,7 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
             <div className="hr-form-row-3">
               <Input label="Emergency Contact Name" value={form.personal.emergencyContact.name} onChange={value => updateEmergency('name', value)} {...lk('personal.emergencyContact.name')} />
               <Input label="Emergency Relationship" value={form.personal.emergencyContact.relationship} onChange={value => updateEmergency('relationship', value)} {...lk('personal.emergencyContact.relationship')} />
-              <Input label="Emergency Mobile" value={form.personal.emergencyContact.mobile} onChange={value => updateEmergency('mobile', value)} {...lk('personal.emergencyContact.mobile')} />
+             <Input label="Emergency Mobile" type="tel" value={form.personal.emergencyContact.mobile} onChange={value => updateEmergency('mobile', value)} {...lk('personal.emergencyContact.mobile')} />
             </div>
           </Section>
           <Section title="02 · Employment Details" icon={BriefcaseBusiness}>
@@ -1377,10 +1514,10 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
           </Section>
           <Section title="05 · Statutory & Banking Details" icon={Wallet}>
             <Input label="PAN Number" value={form.statutory.pan} onChange={value => updateStatutory('pan', value.toUpperCase())} {...lk('statutory.pan')} />
-            <Input label="Aadhaar No." value={form.statutory.aadhaar} onChange={value => updateStatutory('aadhaar', value)} {...lk('statutory.aadhaar')} />
+            <Input label="Aadhaar No." type="text" value={form.statutory.aadhaar} onChange={value => updateStatutory('aadhaar', onlyDigits(value).slice(0, 12))} {...lk('statutory.aadhaar')} />
             <Input label="Bank Account Holder" value={form.statutory.bankAccountHolder} onChange={value => updateStatutory('bankAccountHolder', value)} {...lk('statutory.bankAccountHolder')} />
             <Input label="Bank Name" value={form.statutory.bankName} onChange={value => updateStatutory('bankName', value)} {...lk('statutory.bankName')} />
-            <Input label="Bank Account Number" value={form.statutory.accountNumber} onChange={value => updateStatutory('accountNumber', value)} {...lk('statutory.accountNumber')} />
+            <Input label="Bank Account Number" type="text" value={form.statutory.accountNumber} onChange={value => updateStatutory('accountNumber', onlyDigits(value).slice(0, 18))} {...lk('statutory.accountNumber')} />
             <Input label="IFSC Code" value={form.statutory.ifsc} onChange={value => updateStatutory('ifsc', value.toUpperCase())} {...lk('statutory.ifsc')} />
             <Field label="Cancelled Cheque / Bank Proof" trail={trailFor('statutory.bankProof')}>
               <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={e => handleBankProofUpload(e.target.files?.[0])} />
@@ -1464,7 +1601,7 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                       <>
                         <Select label="SIM Type" value={asset.simType} options={['Prepaid', 'Postpaid']} onChange={value => updateAsset(index, 'simType', value)} />
                         <Input label="Telecom Provider" value={asset.telecomProvider} onChange={value => updateAsset(index, 'telecomProvider', value)} placeholder="Jio, Airtel, Vi, BSNL" />
-                        <Input label="SIM Contact Number" type="tel" value={asset.simContactNumber} onChange={value => updateAsset(index, 'simContactNumber', value)} placeholder="Enter SIM mobile number" />
+                        <Input label="SIM Contact Number" type="tel" value={asset.simContactNumber} onChange={value => updateAsset(index, 'simContactNumber', value)} placeholder="Enter 10-digit SIM mobile number" />
                       </>
                     )}
                   </div>
