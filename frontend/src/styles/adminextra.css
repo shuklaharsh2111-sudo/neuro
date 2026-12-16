@@ -880,3 +880,28 @@ html[data-theme='dark'] .brand-card__logo img { background: #14161a; }
 .brand-management-page .brand-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 12px; }
 .brand-management-page .brand-section-head .section-title { margin: 0; }
 html[data-theme='dark'] .brand-management-page .brand-overview { border-bottom-color: #2b2e36; }
+
+/* brands on the left, Upcoming Brands box on the right */
+.brand-management-page .brand-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 22px; align-items: start; }
+.brand-management-page .brand-main { min-width: 0; }
+.brand-upcoming {
+  padding: 0 0 0 22px;
+  background: transparent; border: 0; border-left: 1px solid #e5e7eb; border-radius: 0; box-shadow: none;
+}
+.brand-upcoming__head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 12px; }
+.brand-upcoming__head .section-title { margin: 0; }
+.brand-upcoming__empty { margin: 0; font-size: 12.5px; color: #9ca3af; }
+.brand-upcoming__list { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.brand-upcoming__item {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 0; text-align: left; font: inherit; cursor: pointer;
+  background: transparent; border: 0; border-radius: 0;
+}
+.brand-upcoming__item:hover .brand-upcoming__text strong { text-decoration: underline; }
+.brand-upcoming__text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.brand-upcoming__text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 600; color: var(--text-h); }
+.brand-upcoming__text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: #9ca3af; }
+@media (max-width: 1000px) {
+  .brand-management-page .brand-layout { grid-template-columns: 1fr; }
+  .brand-upcoming { padding: 18px 0 0; border-left: 0; border-top: 1px solid #e5e7eb; }
+}
+html[data-theme='dark'] .brand-upcoming { border-color: #2b2e36; }

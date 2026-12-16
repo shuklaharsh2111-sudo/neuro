@@ -433,6 +433,8 @@ export default function AdminCompanies() {
     }
   }
   const q = query.trim().toLowerCase()
+  // Brands that are not live yet: Brand Status is Prospect or Onboarding.
+  const upcoming = companies.filter(c => ['Prospect', 'Onboarding'].includes(c.ownership?.status))
   const viewed = companies.find(c => c.id === openToastId) || null
   const { stats, states } = useMemo(() => brandOverview(companies, tasks), [companies, tasks])
   const matchesFilter = c => {
@@ -1198,6 +1200,8 @@ export default function AdminCompanies() {
           </section>
         </>
       )}
+      <div className="brand-layout">
+      <div className="brand-main">
       {!loading && companies.length > 0 && (
         <div className="brand-section-head">
           <h2 className="section-title">Brands</h2>
@@ -1224,6 +1228,37 @@ export default function AdminCompanies() {
           ))}
         </div>
       )}
+      </div>
+
+      {!loading && companies.length > 0 && (
+        <aside className="brand-upcoming" aria-label="Upcoming brands">
+          <div className="brand-upcoming__head">
+            <h2 className="section-title">Upcoming Brands</h2>
+            <span className="au-search-count">{upcoming.length}</span>
+          </div>
+          {upcoming.length === 0 ? (
+            <p className="brand-upcoming__empty">No upcoming brands.</p>
+          ) : (
+            <ul className="brand-upcoming__list">
+              {upcoming.map(c => (
+                <li key={c.id}>
+                  <button type="button" className="brand-upcoming__item" onClick={() => setOpenToastId(c.id)} title={`View ${c.name}`}>
+                    <span className="brand-card__logo brand-card__logo--sm">
+                      {c.logo ? <img src={c.logo} alt="" /> : <span>{initialsOf(c.name)}</span>}
+                    </span>
+                    <span className="brand-upcoming__text">
+                      <strong>{c.name}</strong>
+                      <span>Industry: {c.industry || '—'}</span>
+                      <span>Sector: {c.sector || '—'}</span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </aside>
+      )}
+      </div>
       {viewed && (
         <div className="modal-overlay" onClick={() => setOpenToastId(null)}>
           <div className="modal brand-view" role="dialog" aria-modal="true" aria-label={`${viewed.name} details`} onClick={e => e.stopPropagation()}>
