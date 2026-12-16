@@ -1,10 +1,11 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import axios from 'axios'
 import { Check, ChevronDown, ChevronRight, RefreshCw, Search, X } from 'lucide-react'
 import '../styles/admin.css'
 import '../styles/adminusers.css'
+import '../styles/leavedetails.css'
 import HolidayCalendar from '../components/HolidayCalendar'
-import LeaveDetailsModal from '../components/LeaveDetailsModal'
 import { leaveTypeLabel } from '../utils/leaveTypes'
 import { roleLabel } from '../utils/roles'
 
@@ -90,12 +91,13 @@ const IdentityHead = () => (
 )
 
 // `nameCell` lets a table put an expand button around the name.
-const IdentityCells = ({ r, sub, nameCell }) => (
+// `hover` adds a hover tooltip with the full text on each column.
+const IdentityCells = ({ r, sub, nameCell, hover = false }) => (
   <>
-    <td className="au-td-muted au-nowrap">{r.employeeId || '—'}</td>
-    <td>{nameCell || <Person name={r.name} sub={sub ?? r.email} />}</td>
-    <td className="au-td-muted">{r.designation || '—'}</td>
-    <td className="au-td-muted">{r.department || '—'}</td>
+    <td className="au-td-muted au-nowrap" title={hover ? `Employee ID: ${r.employeeId || '—'}` : undefined}>{r.employeeId || '—'}</td>
+    <td title={hover ? [r.name, r.email].filter(Boolean).join('\n') : undefined}>{nameCell || <Person name={r.name} sub={sub ?? r.email} />}</td>
+    <td className="au-td-muted" title={hover ? `Designation: ${r.designation || '—'}` : undefined}>{r.designation || '—'}</td>
+    <td className="au-td-muted" title={hover ? `Department: ${r.department || '—'}` : undefined}>{r.department || '—'}</td>
   </>
 )
 
@@ -569,6 +571,14 @@ function PeriodAttendance({ base, mode }) {
     }
   }, [shown])
 
+  // Last 7 days, Monthly and Custom range show every badge as a percentage of all working person-days
+  // (each employee's working days in the period, added up). The raw count stays in the hover text.
+  const asPercent = mode === 'week' || mode === 'monthly' || mode === 'custom'
+  const totalDays = useMemo(() => shown.reduce((sum, r) => sum + r.daily.length, 0), [shown])
+  const pctOf = (n) => (totalDays ? `${Math.round((n / totalDays) * 1000) / 10}%` : '0%')
+  const show = (n) => (asPercent ? pctOf(n) : n)
+  const withCount = (hint, n) => (asPercent ? `${hint} · ${n} of ${totalDays} working days` : hint)
+
   // Clicking a badge keeps only the people who have at least one such day in this period.
   const tableRows = useMemo(() => {
     if (status === 'present') return shown.filter((r) => r.fullDays + r.halfDays > 0)
@@ -618,31 +628,40 @@ function PeriodAttendance({ base, mode }) {
         />
       )}
 
-      <Summary
-        items={[
-          ['Total Workforce', counts.employees, null, 'Active employees', null, 'all'],
-          ['Workforce Present', counts.present, null, singleDay ? 'Logged in at least once' : 'Days with at least one login, added up for everyone', null, 'present'],
-          [
-            'Workforce Absent',
-            counts.absent,
-            counts.absent ? 'bad' : null,
-            singleDay ? 'No login on this day' : 'Working days with no login, added up for everyone',
-            [['Sick leave', counts.absentLeave.sick], ['Paid leave', counts.absentLeave.paid], ['Unapproved leave', counts.absentLeave.unapproved]],
-            'absent',
-          ],
-          ['Late Remark', counts.late, counts.late ? 'warn' : null, `First login after ${data?.lateAfter || '10:30'}`, null, 'late'],
-          [
-            'Workforce Half Day',
-            counts.half,
-            counts.half ? 'warn' : null,
-            `First login at or after ${fmtCutoff(data?.halfDayAfter)}`,
-            [['Total leave', counts.halfLeave.total], ['Approved', counts.halfLeave.approved], ['Rejected', counts.halfLeave.rejected]],
-            'half',
-          ],
-        ]}
-        active={status}
-        onSelect={setStatus}
-      />
+      {(mode !== 'custom' || searched) && (
+        <Summary
+          items={[
+            [
+              'Total Workforce',
+              asPercent ? (counts.employees ? '100%' : '0%') : counts.employees,
+              null,
+              asPercent ? `Active employees · ${counts.employees} employees, ${totalDays} working days` : 'Active employees',
+              null,
+              'all',
+            ],
+            ['Workforce Present', show(counts.present), null, withCount(singleDay ? 'Logged in at least once' : 'Days with at least one login, added up for everyone', counts.present), null, 'present'],
+            [
+              'Workforce Absent',
+              show(counts.absent),
+              counts.absent ? 'bad' : null,
+              withCount(singleDay ? 'No login on this day' : 'Working days with no login, added up for everyone', counts.absent),
+              [['Sick leave', counts.absentLeave.sick], ['Paid leave', counts.absentLeave.paid], ['Unapproved leave', counts.absentLeave.unapproved]],
+              'absent',
+            ],
+            ['Late Remark', show(counts.late), counts.late ? 'warn' : null, withCount(`First login after ${data?.lateAfter || '10:30'}`, counts.late), null, 'late'],
+            [
+              'Workforce Half Day',
+              show(counts.half),
+              counts.half ? 'warn' : null,
+              withCount(`First login at or after ${fmtCutoff(data?.halfDayAfter)}`, counts.half),
+              [['Total leave', counts.halfLeave.total], ['Approved', counts.halfLeave.approved], ['Rejected', counts.halfLeave.rejected]],
+              'half',
+            ],
+          ]}
+          active={status}
+          onSelect={setStatus}
+        />
+      )}
 
       <div className="att-toolbar">
         <SearchBox value={query} onChange={setQuery} placeholder="Search name, ID, department…" />
@@ -790,8 +809,89 @@ const performanceOf = ({ approved = 0, total = 0 } = {}) => {
   return { label: 'Good', tone: 'online', pct }
 }
 
+const stampOf = (value) =>
+  value
+    ? new Date(value).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true })
+    : '—'
+
 const leaveDates = (l) =>
   l.fromDate === l.toDate ? shortDay(l.fromDate) : `${shortDay(l.fromDate)} – ${shortDay(l.toDate)}`
+
+// Decisions in the order they happened: applied, then each approve / reject with who and when.
+function LeaveTimeline({ leave }) {
+  const steps = [
+    { key: 'applied', label: 'Applied', tone: 'left', by: leave.employee?.name, at: leave.createdAt },
+    ...(leave.history || []).map((h, i) => ({
+      key: `${h.status}-${i}`,
+      label: LEAVE_LABEL[h.status] || h.status,
+      tone: LEAVE_TONE[h.status] || 'left',
+      by: h.by,
+      at: h.at,
+    })),
+  ]
+  return (
+    <div className="att-detail">
+      <strong>{leave.employee?.name} · leave history</strong>
+      <ol className="lv-timeline">
+        {steps.map((st, i) => (
+          <li key={st.key} className={i === steps.length - 1 ? 'is-current' : ''}>
+            <i className={`lv-timeline__dot lv-timeline__dot--${st.tone}`} />
+            <div>
+              <Pill tone={st.tone}>{st.label}</Pill>
+              <span className="lv-timeline__who">{st.by ? `by ${st.by}` : 'by —'}</span>
+              <time className="lv-timeline__at">{stampOf(st.at)}</time>
+            </div>
+          </li>
+        ))}
+        {(leave.history || []).length === 0 && (
+          <li className="lv-timeline__none"><span className="muted">No decision yet.</span></li>
+        )}
+      </ol>
+    </div>
+  )
+}
+
+// Second click: nothing is saved until the reviewer confirms here.
+function ConfirmDecision({ leave, next, busy, onCancel, onConfirm }) {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape' && !busy) onCancel() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [busy, onCancel])
+
+  const name = leave.employee?.name || 'this employee'
+  const options = next ? [next] : ['approved', 'rejected']
+  const summary = `${leaveTypeLabel(leave.leaveType)} · ${leave.dayType === 'half' ? 'Half day' : 'Full day'} · ${leaveDates(leave)}`
+
+  return createPortal(
+    <div className="lv-backdrop" onMouseDown={(ev) => { if (ev.target === ev.currentTarget && !busy) onCancel() }}>
+      <div className="lv-modal lv-confirm" role="alertdialog" aria-modal="true" aria-label="Confirm leave decision">
+        <h3>{next ? `Change to ${LEAVE_LABEL[next]}?` : 'Approve or reject this leave?'}</h3>
+        <p className="lv-confirm__who"><strong>{name}</strong><span>{summary}</span></p>
+        <p className="lv-confirm__note">
+          {next
+            ? `This leave is currently ${LEAVE_LABEL[leave.status].toLowerCase()}. Your name and the time will be recorded in its history.`
+            : 'Please confirm your decision. Your name and the time will be recorded in its history.'}
+        </p>
+        <div className="lv-actions">
+          <button type="button" className="lv-btn" onClick={onCancel} disabled={busy}>Cancel</button>
+          {options.map((o) => (
+            <button
+              key={o}
+              type="button"
+              className={`lv-btn ${o === 'approved' ? 'lv-btn--ok' : 'lv-btn--no'}`}
+              disabled={busy}
+              onClick={() => onConfirm(o)}
+            >
+              {o === 'approved' ? <Check size={15} /> : <X size={15} />} {busy ? 'Saving…' : o === 'approved' ? 'Yes, approve' : 'Yes, reject'}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>,
+    document.body
+  )
+}
 
 function LeaveRequests({ base }) {
   const [data, setData] = useState(null)
@@ -801,7 +901,8 @@ function LeaveRequests({ base }) {
   const [status, setStatus] = useState('all')
   const [query, setQuery] = useState('')
   const [busyId, setBusyId] = useState('')
-  const [openId, setOpenId] = useState(null) // leave whose details are open
+  const [confirm, setConfirm] = useState(null) // { leave, next } waiting for the second click
+  const [expandedId, setExpandedId] = useState('') // leave whose decision history is open
 
   useEffect(() => {
     let cancelled = false
@@ -840,6 +941,7 @@ function LeaveRequests({ base }) {
     setBusyId(id)
     try {
       await axios.patch(`${base}/leaves/${id}`, { status: next }, api)
+      setConfirm(null)
       setReloadKey((k) => k + 1)
     } catch (err) {
       setError(errMsg(err))
@@ -847,9 +949,6 @@ function LeaveRequests({ base }) {
       setBusyId('')
     }
   }
-
-  const opened = leaves.find((l) => l.id === openId) || null
-  const openedPerf = opened ? performanceOf(opened.taskStatus) : null
 
   return (
     <>
@@ -882,116 +981,114 @@ function LeaveRequests({ base }) {
           <thead>
             <tr>
               <IdentityHead />
-              <th>Leave type</th><th>Leave</th><th>Reason</th><th>Task Status</th><th>Performance Status</th><th>Status</th><th>Action</th>
+              <th>Leave type</th><th>Leave</th><th>Reason</th><th>Task Status</th><th>Performance Status</th><th>Status</th><th>Action</th><th aria-label="Show decision history" />
             </tr>
           </thead>
           <tbody>
-            {loading && !data && <EmptyRow cols={11}>Loading leave requests…</EmptyRow>}
-            {data && shown.length === 0 && <EmptyRow cols={11}>No leave requests.</EmptyRow>}
-            {shown.map((l) => (
-              <tr
-                key={l.id}
-                className="lv-clickable"
-                tabIndex={0}
-                title="Click to see the leave details"
-                onClick={() => setOpenId(l.id)}
-                onKeyDown={(ev) => {
-                  if (ev.target === ev.currentTarget && (ev.key === 'Enter' || ev.key === ' ')) {
-                    ev.preventDefault()
-                    setOpenId(l.id)
-                  }
-                }}
-              >
-                <IdentityCells r={l.employee} />
-                <td><span className={`lv-type lv-type--${l.leaveType}`}>{leaveTypeLabel(l.leaveType)}</span></td>
-                <td>
+            {loading && !data && <EmptyRow cols={12}>Loading leave requests…</EmptyRow>}
+            {data && shown.length === 0 && <EmptyRow cols={12}>No leave requests.</EmptyRow>}
+            {shown.map((l) => {
+              const perf = performanceOf(l.taskStatus)
+              const tasksDone = l.taskStatus?.approved ?? 0
+              const tasksAll = l.taskStatus?.total ?? 0
+              const tips = {
+                type: `Leave type: ${leaveTypeLabel(l.leaveType)}`,
+                leave: [
+                  `Duration: ${l.dayType === 'half' ? 'Half day' : 'Full day'}`,
+                  `Dates: ${leaveDates(l)}`,
+                  `Days charged: ${l.days ?? '—'}`,
+                  `Applied on: ${stampOf(l.createdAt)}`,
+                ].join('\n'),
+                reason: l.reason || 'No reason provided',
+                tasks: `${tasksDone} of ${tasksAll} tasks approved`,
+                perf: perf.pct === null ? perf.label : `${perf.label} (${perf.pct}% approved)`,
+                status: [
+                  `Status: ${LEAVE_LABEL[l.status]}`,
+                  l.status !== 'pending'
+                    ? `${LEAVE_LABEL[l.status]}${l.reviewedBy?.name ? ` by ${l.reviewedBy.name}` : ''}${l.reviewedAt ? ` on ${stampOf(l.reviewedAt)}` : ''}`
+                    : 'Waiting for a decision',
+                ].join('\n'),
+              }
+              const expanded = expandedId === l.id
+              return (
+              <Fragment key={l.id}>
+              <tr className={expanded ? 'row--open' : ''}>
+                <IdentityCells r={l.employee} hover />
+                <td title={tips.type}><span className={`lv-type lv-type--${l.leaveType}`}>{leaveTypeLabel(l.leaveType)}</span></td>
+                <td title={tips.leave}>
                   <div className="att-leave">
                     <strong>{l.dayType === 'half' ? 'Half day' : 'Full day'}</strong>
                     <span>{leaveDates(l)}</span>
                   </div>
                 </td>
-                <td className="au-td-muted att-reason">{l.reason || '—'}</td>
-                <td>
-                  <div className="att-leave att-tasks" title={`${l.taskStatus?.approved ?? 0} of ${l.taskStatus?.total ?? 0} tasks approved`}>
+                <td className="au-td-muted att-reason" title={tips.reason}>{l.reason || '—'}</td>
+                <td title={tips.tasks}>
+                  <div className="att-leave att-tasks">
                     <strong>{l.taskStatus?.approved ?? 0}/{l.taskStatus?.total ?? 0}</strong>
                     <span>approved</span>
                   </div>
                 </td>
-                <td>
-                  {(() => {
-                    const perf = performanceOf(l.taskStatus)
-                    return (
-                      <>
-                        <Pill tone={perf.tone}>{perf.label}</Pill>
-                        {perf.pct !== null && <small className="au-td-muted att-by">{perf.pct}% approved</small>}
-                      </>
-                    )
-                  })()}
+                <td title={tips.perf}>
+                  <Pill tone={perf.tone}>{perf.label}</Pill>
+                  {perf.pct !== null && <small className="au-td-muted att-by">{perf.pct}% approved</small>}
                 </td>
-                <td>
+                <td title={tips.status}>
                   <Pill tone={LEAVE_TONE[l.status]}>{LEAVE_LABEL[l.status]}</Pill>
                   {l.reviewedBy && <small className="au-td-muted att-by">by {l.reviewedBy.name}</small>}
                 </td>
-                <td onClick={(ev) => ev.stopPropagation()}>
-                  <div className="att-toggle" role="group" aria-label="Approve or reject leave">
-                    <button
-                      type="button"
-                      className={`att-toggle__opt att-toggle__opt--ok${l.status === 'approved' ? ' is-active' : ''}`}
-                      aria-pressed={l.status === 'approved'}
-                      aria-label="Approve"
-                      title="Approve"
-                      disabled={busyId === l.id}
-                      onClick={() => l.status !== 'approved' && review(l.id, 'approved')}
-                    >
-                      <Check size={16} />
-                    </button>
-                    <button
-                      type="button"
-                      className={`att-toggle__opt att-toggle__opt--no${l.status === 'rejected' ? ' is-active' : ''}`}
-                      aria-pressed={l.status === 'rejected'}
-                      aria-label="Reject"
-                      title="Reject"
-                      disabled={busyId === l.id}
-                      onClick={() => l.status !== 'rejected' && review(l.id, 'rejected')}
-                    >
-                      <X size={16} />
-                    </button>
-                  </div>
+                <td>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={l.status === 'approved'}
+                    aria-label={l.status === 'pending' ? 'Decide leave' : `Leave is ${LEAVE_LABEL[l.status]}. Click to change`}
+                    className={`att-switch att-switch--${l.status}${busyId === l.id ? ' is-busy' : ''}`}
+                    title={l.status === 'pending' ? 'Click to approve or reject' : `${LEAVE_LABEL[l.status]} · click to change`}
+                    disabled={busyId === l.id}
+                    onClick={() => setConfirm({ leave: l, next: l.status === 'approved' ? 'rejected' : l.status === 'rejected' ? 'approved' : null })}
+                  >
+                    <X size={13} className="att-switch__ico att-switch__ico--no" aria-hidden="true" />
+                    <Check size={13} className="att-switch__ico att-switch__ico--ok" aria-hidden="true" />
+                    <span className="att-switch__knob" aria-hidden="true">
+                      {l.status === 'approved' && <Check size={14} />}
+                      {l.status === 'rejected' && <X size={14} />}
+                    </span>
+                  </button>
+                </td>
+                <td className="att-expand-cell">
+                  <button
+                    type="button"
+                    className="expand-btn expand-btn--end"
+                    aria-expanded={expanded}
+                    aria-label={`${expanded ? 'Hide' : 'Show'} decision history for ${l.employee.name}`}
+                    title={expanded ? 'Hide history' : 'Show who approved / rejected, and when'}
+                    onClick={() => setExpandedId(expanded ? '' : l.id)}
+                  >
+                    {expanded ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                  </button>
                 </td>
               </tr>
-            ))}
+              {expanded && (
+                <tr className="row--detail">
+                  <td colSpan={12}>
+                    <LeaveTimeline leave={l} />
+                  </td>
+                </tr>
+              )}
+              </Fragment>
+              )
+            })}
           </tbody>
         </table>
       </div>
 
-      {opened && (
-        <LeaveDetailsModal
-          leave={opened}
-          onClose={() => setOpenId(null)}
-          extraRows={[
-            ['Tasks approved', `${opened.taskStatus?.approved ?? 0} of ${opened.taskStatus?.total ?? 0}`],
-            ['Performance', openedPerf.pct === null ? openedPerf.label : `${openedPerf.label} (${openedPerf.pct}% approved)`],
-          ]}
-          actions={
-            <>
-              <button
-                type="button"
-                className="lv-btn lv-btn--ok"
-                disabled={busyId === opened.id || opened.status === 'approved'}
-                onClick={() => review(opened.id, 'approved')}
-              >
-                <Check size={15} /> Approve
-              </button>
-              <button
-                type="button"
-                className="lv-btn lv-btn--no"
-                disabled={busyId === opened.id || opened.status === 'rejected'}
-                onClick={() => review(opened.id, 'rejected')}
-              >
-                <X size={15} /> Reject
-              </button>
-            </>
-          }
+      {confirm && (
+        <ConfirmDecision
+          leave={confirm.leave}
+          next={confirm.next}
+          busy={busyId === confirm.leave.id}
+          onCancel={() => setConfirm(null)}
+          onConfirm={(status) => review(confirm.leave.id, status)}
         />
       )}
     </>

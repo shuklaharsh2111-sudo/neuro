@@ -432,6 +432,15 @@ const leaveWorkingDays = (l) => {
 
 const LEAVE_TYPES = ['paid_sick', 'privileged']
 
+// Decisions in the order they were made. Older leaves saved before history existed fall back to their last decision.
+const historyOf = (l) => {
+  const rows = (l.history || []).map((h) => ({ status: h.status, by: h.byName || '', at: h.at }))
+  if (rows.length === 0 && l.status !== 'pending' && l.reviewedAt) {
+    rows.push({ status: l.status, by: l.reviewedBy?.name || l.reviewedByName || '', at: l.reviewedAt })
+  }
+  return rows
+}
+
 const leaveShape = (l, stats) => ({
   id: l._id,
   employee: l.employee
@@ -444,8 +453,13 @@ const leaveShape = (l, stats) => ({
   days: leaveWorkingDays(l),
   reason: l.reason || '',
   status: l.status,
-  reviewedBy: l.reviewedBy ? { id: l.reviewedBy._id, name: l.reviewedBy.name } : null,
+  reviewedBy: l.reviewedBy
+    ? { id: l.reviewedBy._id, name: l.reviewedBy.name }
+    : l.reviewedByName
+      ? { id: null, name: l.reviewedByName }
+      : null,
   reviewedAt: l.reviewedAt,
+  history: historyOf(l),
   createdAt: l.createdAt,
   taskStatus: (l.employee && stats?.get(String(l.employee._id))) || { total: 0, approved: 0 },
 })
@@ -519,9 +533,23 @@ router.patch('/leaves/:id', async (req, res) => {
   const leave = await Leave.findById(req.params.id)
   if (!leave) return res.status(404).json({ message: 'Leave request not found' })
 
+  // Seed the log for leaves decided before history existed, so the earlier decision is not lost.
+  if ((leave.history || []).length === 0 && leave.status !== 'pending' && leave.reviewedAt) {
+    leave.history.push({
+      status: leave.status,
+      by: leave.reviewedBy || null,
+      byName: leave.reviewedByName || '',
+      at: leave.reviewedAt,
+    })
+  }
+
+  const byName = String(req.user?.name || '').slice(0, 120)
+  const at = new Date()
   leave.status = status
   leave.reviewedBy = status === 'pending' || !mongoose.isValidObjectId(req.user?._id) ? null : req.user._id
-  leave.reviewedAt = status === 'pending' ? null : new Date()
+  leave.reviewedByName = status === 'pending' ? '' : byName
+  leave.reviewedAt = status === 'pending' ? null : at
+  leave.history.push({ status, by: leave.reviewedBy, byName, at })
   await leave.save()
   await leave.populate([
     { path: 'employee', select: `name email role ${PROFILE_FIELDS}` },

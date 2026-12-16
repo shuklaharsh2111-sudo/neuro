@@ -30,13 +30,11 @@ function StatusBadge({ user, todayState }) {
       </>
     )
   }
-  if (todayState === 'online') {
-    return <span className="au-status-pill au-status-pill--online">ONLINE</span>
+  // Enabled account: Active if they have signed in today (still online or already signed out), otherwise Inactive.
+  if (todayState === 'online' || todayState === 'left') {
+    return <span className="au-status-pill au-status-pill--online" title="Signed in today">ACTIVE</span>
   }
-  if (todayState === 'left') {
-    return <span className="au-status-pill au-status-pill--left">LEFT</span>
-  }
-  return <span className="au-status-pill au-status-pill--absent">ABSENT</span>
+  return <span className="au-status-pill au-status-pill--left" title="Not signed in today">INACTIVE</span>
 }
 
 function BgvBadge({ status }) {
