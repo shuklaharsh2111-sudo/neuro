@@ -1079,3 +1079,11 @@ html[data-theme='dark'] .att-page .att-chart { background: #1b1d22; }
 .lv-confirm__note { margin: 0 0 14px; font-size: 13px; color: #6b7280; }
 html[data-theme='dark'] .lv-confirm__who { background: #202227; }
 html[data-theme='dark'] .att-page .lv-timeline__who { color: #eef0f4; }
+
+/* ECharts attendance charts */
+.att-page .att-chart__canvas { width: 100%; }
+.att-page .att-legend--center { justify-content: center; justify-items: start; margin: 4px auto 0; width: max-content; max-width: 100%; }
+.att-page .att-facts { display: grid; gap: 6px; margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--border); font-size: 12.5px; }
+.att-page .att-facts > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.att-page .att-facts dt { color: #9ca3af; }
+.att-page .att-facts dd { margin: 0; font-weight: 600; color: var(--text-h); font-variant-numeric: tabular-nums; text-align: right; }
