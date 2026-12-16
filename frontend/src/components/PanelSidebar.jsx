@@ -3,9 +3,7 @@ import { NavLink } from 'react-router-dom'
 import { Building2, LogOut, PanelLeftClose, PanelLeftOpen, Settings } from 'lucide-react'
 import SettingsModal from './SettingsModal'
 import '../styles/sidebar.css'
-
 const COLLAPSE_KEY = 'neuro-sidebar-collapsed'
-
 function readCollapsed() {
   try {
     const saved = localStorage.getItem(COLLAPSE_KEY)
@@ -13,11 +11,9 @@ function readCollapsed() {
   } catch { /* storage blocked */ }
   return typeof window !== 'undefined' && window.innerWidth < 900
 }
-
 function getInitials(name = '') {
   return name.trim().split(/\s+/).map(n => n[0]).slice(0, 2).join('').toUpperCase() || 'U'
 }
-
 // The shell shared by the Admin panel and the HR panel: same look, different menus.
 export default function PanelSidebar({
   me,
@@ -32,7 +28,6 @@ export default function PanelSidebar({
 }) {
   const [collapsed, setCollapsed] = useState(readCollapsed)
   const [settingsOpen, setSettingsOpen] = useState(false)
-
   const toggle = () => {
     setCollapsed(prev => {
       const next = !prev
@@ -40,11 +35,9 @@ export default function PanelSidebar({
       return next
     })
   }
-
   const name = me?.name || fallbackTitle
   const designation = me?.designation || me?.employment?.designation || fallbackTitle
   const department = me?.department || me?.employment?.department || 'Management'
-
   return (
     <aside className={`sidebar sidebar--panel${collapsed ? ' sidebar--collapsed' : ''}`}>
       <div className="sidebar__brand">
@@ -53,7 +46,6 @@ export default function PanelSidebar({
           <h2>NEURO</h2>
           <span>{workspace}</span>
         </div>
-
         <button
           type="button"
           className="sidebar__toggle"
@@ -65,7 +57,6 @@ export default function PanelSidebar({
           {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
         </button>
       </div>
-
       <div className="sidebar__profile">
         <div className="sidebar__avatar-wrap" title={collapsed ? name : undefined}>
           {me?.avatar ? (
@@ -76,21 +67,16 @@ export default function PanelSidebar({
             </div>
           )}
         </div>
-
         <h2 className="sidebar__name">{name}</h2>
         <p className="sidebar__designation">{designation}</p>
-
         <div className="sidebar__department">
           <Building2 size={13} />
           <span>{department}</span>
         </div>
       </div>
-
       <div className="sidebar__divider" />
-
       <nav className="sidebar__nav" aria-label={navLabel}>
         <p className="sidebar__nav-label">{sectionLabel}</p>
-
         {nav.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
@@ -107,9 +93,7 @@ export default function PanelSidebar({
           </NavLink>
         ))}
       </nav>
-
       <div className="sidebar__spacer" />
-
       <div className="sidebar__bottom">
         {showSettings && (
           <button
@@ -123,17 +107,14 @@ export default function PanelSidebar({
             <span>Settings</span>
           </button>
         )}
-
         <button type="button" className="sidebar__logout" onClick={onLogout} title={collapsed ? 'Logout' : undefined} aria-label="Logout">
           <LogOut size={17} />
           <span>Logout</span>
         </button>
-
         <p className="sidebar__footer">
           NEURO <span>·</span> {workspace}
         </p>
       </div>
-
       {showSettings && settingsOpen && (
         <SettingsModal
           me={me}

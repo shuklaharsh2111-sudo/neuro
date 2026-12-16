@@ -1163,7 +1163,22 @@ export default function AdminCompanies() {
       )}
       {!loading && companies.length > 0 && (
         <>
-          <div className="au-toolbar au-toolbar--wide">
+          <section className="au-overview brand-overview">
+            <h2 className="section-title">Overview</h2>
+            <div className="stats-grid brand-stats">
+              {overviewCards.map(card => (
+                <StatCard
+                  key={card.label}
+                  label={card.label}
+                  value={card.value}
+                  icon={card.icon}
+                  active={filter === card.key}
+                  onClick={() => setFilter(filter === card.key ? 'ALL' : card.key)}
+                />
+              ))}
+            </div>
+          </section>
+                    <div className="au-toolbar au-toolbar--wide">
             <div className="au-search au-search--wide">
               <Search size={16} className="au-search-icon" aria-hidden="true" />
               <input
@@ -1182,22 +1197,6 @@ export default function AdminCompanies() {
               )}
             </div>
           </div>
-
-          <section className="au-overview brand-overview">
-            <h2 className="section-title">Overview</h2>
-            <div className="stats-grid brand-stats">
-              {overviewCards.map(card => (
-                <StatCard
-                  key={card.label}
-                  label={card.label}
-                  value={card.value}
-                  icon={card.icon}
-                  active={filter === card.key}
-                  onClick={() => setFilter(filter === card.key ? 'ALL' : card.key)}
-                />
-              ))}
-            </div>
-          </section>
         </>
       )}
       <div className="brand-layout">

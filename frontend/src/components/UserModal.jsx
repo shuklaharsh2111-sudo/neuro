@@ -320,22 +320,49 @@ function Field({ label, children, required, as: Tag = 'label', locked = false, t
     </Tag>
   )
 }
-function Input({ label, value, onChange, onBlur, type = 'text', required, placeholder, readOnly, locked, trail, maxLength, }) {
+
+function Input({
+  label,
+  value,
+  onChange,
+  onBlur,
+  type = 'text',
+  required,
+  placeholder,
+  readOnly,
+  locked,
+  trail,
+  maxLength,
+  error,
+  validationKey,
+  onErrorClear,
+}) {
   return (
     <Field label={label} required={required} locked={locked} trail={trail}>
       <input
         type={type}
         value={value ?? ''}
-        onChange={e => onChange?.(e.target.value)}
+        data-validation-field={validationKey}
+        className={error ? 'hr-input-error' : ''}
+        onChange={e => {
+          onChange?.(e.target.value)
+          if (validationKey) onErrorClear?.(validationKey)
+        }}
         onBlur={onBlur}
         required={required}
         placeholder={placeholder || ''}
         readOnly={readOnly || locked}
         maxLength={maxLength}
       />
+      {error && (
+        <small className="hr-validation-error" role="alert">
+          {error}
+        </small>
+      )}
     </Field>
   )
 }
+
 function Select({ label, value, onChange, options, required, locked, trail }) {
   return (
     <Field label={label} required={required} locked={locked} trail={trail}>
@@ -605,6 +632,7 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
   const [original] = useState(() => (user ? buildForm(user) : null))
   const [availableBrands, setAvailableBrands] = useState([])
   const [customDepartmentMode, setCustomDepartmentMode] = useState(false)
+  const [validationErrors, setValidationErrors] = useState({})
   useEffect(() => {
     let active = true
     axios.get('/api/admin/companies', { withCredentials: true })
@@ -1031,6 +1059,15 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
       assets: prev.assets.filter((_, i) => i !== index),
     }))
   }
+  const clearValidationError = key => {
+    setValidationErrors(prev => {
+      if (!prev[key]) return prev
+
+      const updated = { ...prev }
+      delete updated[key]
+      return updated
+    })
+  }
   const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
@@ -1046,7 +1083,32 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
       setError('Password must be at least 6 characters.')
       return
     }
-    const validationMessage = validateEmployeeForm(form)
+    const errors = validateEmployeeForm(form)
+
+    setValidationErrors(errors)
+
+    if (Object.keys(errors).length > 0) {
+      setError('')
+
+      const firstErrorKey = Object.keys(errors)[0]
+
+      requestAnimationFrame(() => {
+        const invalidField = document.querySelector(
+          `[data-validation-field="${firstErrorKey}"]`
+        )
+
+        if (invalidField) {
+          invalidField.scrollIntoView({
+            behavior: 'smooth',
+            block: 'center',
+          })
+
+          invalidField.focus({ preventScroll: true })
+        }
+      })
+
+      return
+    }
     if (validationMessage) {
       setError(validationMessage)
       return
@@ -1234,6 +1296,9 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                   updatePersonal('personalMobile', onlyDigits(value).slice(0, 10))
                 }
                 {...lk('personal.personalMobile')}
+                error={validationErrors['personal.personalMobile']}
+                validationKey="personal.personalMobile"
+                onErrorClear={clearValidationError}
               />
               <Input
                 label="Personal Email"
@@ -1241,11 +1306,17 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                 value={form.personal.personalEmail}
                 onChange={value => updatePersonal('personalEmail', value)}
                 {...lk('personal.personalEmail')}
+                error={validationErrors['personal.personalEmail']}
+                validationKey="personal.personalEmail"
+                onErrorClear={clearValidationError}
               />
               <div className="hr-form-row-3">
                 <Input label="Emergency Contact Name" value={form.personal.emergencyContact.name} onChange={value => updateEmergency('name', value)} {...lk('personal.emergencyContact.name')} />
                 <Input label="Emergency Relationship" value={form.personal.emergencyContact.relationship} onChange={value => updateEmergency('relationship', value)} {...lk('personal.emergencyContact.relationship')} />
-                <Input label="Emergency Mobile" type="tel" maxLength={10} value={form.personal.emergencyContact.mobile} onChange={value => updateEmergency('mobile', onlyDigits(value).slice(0, 10))} {...lk('personal.emergencyContact.mobile')} />
+                <Input label="Emergency Mobile" type="tel" maxLength={10} value={form.personal.emergencyContact.mobile} onChange={value => updateEmergency('mobile', onlyDigits(value).slice(0, 10))} {...lk('personal.emergencyContact.mobile')}
+                  error={validationErrors['personal.emergencyContact.mobile']}
+                  validationKey="personal.emergencyContact.mobile"
+                  onErrorClear={clearValidationError} />
               </div>
             </div>
             <div className="hr-address-heading" style={{ gridColumn: '1 / -1' }}>
@@ -1313,6 +1384,9 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                   }
                   maxLength={field === 'pincode' ? 6 : undefined}
                   {...lk(`personal.currentAddressDetails.${field}`)}
+                  error={validationErrors['personal.currentAddressDetails.pincode']}
+                  validationKey="personal.currentAddressDetails.pincode"
+                  onErrorClear={clearValidationError}
                 />
               ))}
             </div>
@@ -1387,6 +1461,9 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                   maxLength={field === 'pincode' ? 6 : undefined}
                   {...lk(`personal.permanentAddressDetails.${field}`)}
                   readOnly={sameAddress}
+                  error={validationErrors['personal.permanentAddressDetails.pincode']}
+                  validationKey="personal.permanentAddressDetails.pincode"
+                  onErrorClear={clearValidationError}
                 />
               ))}
             </div>
@@ -1604,6 +1681,9 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                   onChange={value => updatePayroll('monthlyGrossSalary', value)}
                   placeholder="Enter total monthly gross salary"
                   {...lk('payroll.monthlyGrossSalary')}
+                  error={validationErrors['payroll.monthlyGrossSalary']}
+                  validationKey="payroll.monthlyGrossSalary"
+                  onErrorClear={clearValidationError}
                 />
                 <div className="hr-salary-table-wrap">
                   <h4>Salary Structure</h4>
@@ -1677,7 +1757,10 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
             />
           </Section>
           <Section title="05 · Statutory & Banking Details" icon={Wallet}>
-            <Input label="PAN Number" value={form.statutory.pan} onChange={value => updateStatutory('pan', value.toUpperCase())} {...lk('statutory.pan')} />
+            <Input label="PAN Number" value={form.statutory.pan} onChange={value => updateStatutory('pan', value.toUpperCase())} {...lk('statutory.pan')}
+              error={validationErrors['statutory.pan']}
+              validationKey="statutory.pan"
+              onErrorClear={clearValidationError} />
             <Input
               label="Aadhaar No."
               type="text"
@@ -1687,6 +1770,9 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                 updateStatutory('aadhaar', onlyDigits(value).slice(0, 12))
               }
               {...lk('statutory.aadhaar')}
+              error={validationErrors['statutory.aadhaar']}
+              validationKey="statutory.aadhaar"
+              onErrorClear={clearValidationError}
             />
             <Input label="Bank Account Holder" value={form.statutory.bankAccountHolder} onChange={value => updateStatutory('bankAccountHolder', value)} {...lk('statutory.bankAccountHolder')} />
             <Input label="Bank Name" value={form.statutory.bankName} onChange={value => updateStatutory('bankName', value)} {...lk('statutory.bankName')} />
@@ -1699,8 +1785,14 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                 updateStatutory('accountNumber', onlyDigits(value).slice(0, 18))
               }
               {...lk('statutory.accountNumber')}
+              error={validationErrors['statutory.accountNumber']}
+              validationKey="statutory.accountNumber"
+              onErrorClear={clearValidationError}
             />
-            <Input label="IFSC Code" value={form.statutory.ifsc} onChange={value => updateStatutory('ifsc', value.toUpperCase())} {...lk('statutory.ifsc')} />
+            <Input label="IFSC Code" value={form.statutory.ifsc} onChange={value => updateStatutory('ifsc', value.toUpperCase())} {...lk('statutory.ifsc')}
+              error={validationErrors['statutory.accountNumber']}
+              validationKey="statutory.accountNumber"
+              onErrorClear={clearValidationError} />
             <Input
               label="Branch Name"
               value={form.statutory.branchName}
@@ -1916,8 +2008,14 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
             <Input label="Offer Date" type="date" value={form.hrNotes.offerDate} onChange={value => updateHrNotes('offerDate', value)} {...lk('hrNotes.offerDate')} />
             <Input label="Acceptance Date" type="date" value={form.hrNotes.acceptanceDate} onChange={value => updateHrNotes('acceptanceDate', value)} {...lk('hrNotes.acceptanceDate')} />
             <Input label="Previous Designation" value={form.employment.previousDesignation || ''} onChange={value => update('employment', 'previousDesignation', value)} placeholder="Enter previous designation" {...lk('employment.previousDesignation')} />
-            <Input label="Previous Experience (Years)" type="number" value={form.hrNotes.previousExperienceYears} onChange={value => updateHrNotes('previousExperienceYears', value)} {...lk('hrNotes.previousExperienceYears')} />
-            <Input label="Previous CTC (₹)" type="number" value={form.hrNotes.previousCTC} onChange={value => updateHrNotes('previousCTC', value)} {...lk('hrNotes.previousCTC')} />
+            <Input label="Previous Experience (Years)" type="number" value={form.hrNotes.previousExperienceYears} onChange={value => updateHrNotes('previousExperienceYears', value)} {...lk('hrNotes.previousExperienceYears')}
+              error={validationErrors['hrNotes.previousExperienceYears']}
+              validationKey="hrNotes.previousExperienceYears"
+              onErrorClear={clearValidationError} />
+            <Input label="Previous CTC (₹)" type="number" value={form.hrNotes.previousCTC} onChange={value => updateHrNotes('previousCTC', value)} {...lk('hrNotes.previousCTC')}
+              error={validationErrors['hrNotes.previousCTC']}
+              validationKey="hrNotes.previousCTC"
+              onErrorClear={clearValidationError} />
 
             <Textarea label="Reason to leave previous job" value={form.hrNotes.internalRemarks} onChange={value => updateHrNotes('internalRemarks', value)} {...lk('hrNotes.internalRemarks')} />
             <Textarea label="HR Notes" value={form.hrNotes.notes} onChange={value => updateHrNotes('notes', value)} {...lk('hrNotes.notes')} />
