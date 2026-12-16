@@ -18,6 +18,7 @@ import myAttendanceRoutes from './routes/myAttendance.js'
 import { startPurgeJob } from './utils/purgeDeleted.js'
 import holidayRoutes from './routes/holidays.js'
 import { seedHolidays } from './utils/seedHolidays.js'
+import { loadWeeklyOff } from './utils/weeklyOff.js'
 
 const app = express()
 
@@ -68,6 +69,7 @@ try {
   await connectDB()
   startPurgeJob()
   await seedHolidays()
+  await loadWeeklyOff()
   if (superAdminConfig()) warnIfWeak()
   else console.log('Super admin is off: set SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD in .env to turn it on.')
   app.listen(PORT, () => {

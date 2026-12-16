@@ -3,6 +3,7 @@ import Holiday from '../models/Holiday.js'
 import { protectAllowSuper } from '../middleware/auth.js'
 import { isRealDate } from '../utils/attendanceTime.js'
 import { validId } from '../utils/employees.js'
+import { cleanRules, getWeeklyOff, loadWeeklyOff, saveWeeklyOff } from '../utils/weeklyOff.js'
 
 const router = Router()
 router.use(protectAllowSuper)
@@ -24,6 +25,26 @@ const canEdit = (req, res, next) => {
   }
   next()
 }
+
+// Weekly off (e.g. Sundays and the 2nd / 4th Saturday). Defined before the /:id routes below.
+router.get('/weekly-off', async (req, res, next) => {
+  try {
+    await loadWeeklyOff()
+    res.json({ rules: getWeeklyOff() })
+  } catch (err) {
+    next(err)
+  }
+})
+
+router.put('/weekly-off', canEdit, async (req, res, next) => {
+  try {
+    const { rules, error } = cleanRules(req.body?.rules)
+    if (error) return res.status(400).json({ message: error })
+    res.json({ rules: await saveWeeklyOff(rules, req.user?.name || '') })
+  } catch (err) {
+    next(err)
+  }
+})
 
 const MAX_RANGE_DAYS = 31
 

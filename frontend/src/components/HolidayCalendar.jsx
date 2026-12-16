@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import axios from 'axios'
 import { CalendarDays, ChevronLeft, ChevronRight, Settings, X } from 'lucide-react'
 import HolidaySettings from './HolidaySettings'
+import { DEFAULT_RULES, describeRules, isWeeklyOff } from '../utils/weeklyOff'
 import '../styles/holidaycalendar.css'
 
 const api = { withCredentials: true }
@@ -26,6 +27,7 @@ export default function HolidayCalendar({ canManage = false, className = '', but
 
   const [open, setOpen] = useState(false)
   const [holidays, setHolidays] = useState([])
+  const [weeklyOff, setWeeklyOff] = useState(DEFAULT_RULES)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [view, setView] = useState({ year: now.getFullYear(), month: now.getMonth() })
@@ -35,8 +37,12 @@ export default function HolidayCalendar({ canManage = false, className = '', but
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const { data } = await axios.get('/api/holidays', api)
-      setHolidays(Array.isArray(data) ? data : [])
+      const [list, off] = await Promise.all([
+        axios.get('/api/holidays', api),
+        axios.get('/api/holidays/weekly-off', api).catch(() => null),
+      ])
+      setHolidays(Array.isArray(list.data) ? list.data : [])
+      if (Array.isArray(off?.data?.rules)) setWeeklyOff(off.data.rules)
       setError('')
     } catch (err) {
       setError(errMsg(err, 'Could not load holidays'))
@@ -102,6 +108,7 @@ export default function HolidayCalendar({ canManage = false, className = '', but
       {canManage && settingsOpen && (
         <HolidaySettings
           holidays={holidays}
+          weeklyOff={weeklyOff}
           initialDate={pickedDate}
           onClose={() => setSettingsOpen(false)}
           onChanged={load}
@@ -139,11 +146,11 @@ export default function HolidayCalendar({ canManage = false, className = '', but
                 if (!day) return <span key={`e${i}`} />
                 const iso = toIso(view.year, view.month, day)
                 const holiday = byDate.get(iso)
-                const sunday = (offset + day - 1) % 7 === 6
+                const weekOff = isWeeklyOff(iso, weeklyOff)
                 const cls = [
                   'hol-day',
                   holiday ? 'hol-day--holiday' : '',
-                  sunday && !holiday ? 'hol-day--off' : '',
+                  weekOff && !holiday ? 'hol-day--off' : '',
                   iso === todayIso ? 'hol-day--today' : '',
                 ].filter(Boolean).join(' ')
                 return (
@@ -151,7 +158,7 @@ export default function HolidayCalendar({ canManage = false, className = '', but
                     key={iso}
                     type="button"
                     className={cls}
-                    title={holiday ? holiday.name : sunday ? 'Weekly off' : canManage ? 'Add a holiday on this day' : undefined}
+                    title={holiday ? holiday.name : weekOff ? 'Weekly off' : canManage ? 'Add a holiday on this day' : undefined}
                     onClick={() => canManage && !holiday && openSettings(iso)}
                     tabIndex={canManage ? 0 : -1}
                   >
@@ -164,7 +171,7 @@ export default function HolidayCalendar({ canManage = false, className = '', but
 
             <div className="hol-legend">
               <span><i className="hol-dot hol-dot--holiday" /> Holiday</span>
-              <span><i className="hol-dot hol-dot--off" /> Sunday (weekly off)</span>
+              <span><i className="hol-dot hol-dot--off" /> Weekly off ({describeRules(weeklyOff)})</span>
             </div>
 
             <h4 className="hol-list-title">All holidays in {view.year}</h4>

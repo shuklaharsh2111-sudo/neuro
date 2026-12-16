@@ -5,6 +5,7 @@ import Leave from '../models/Leave.js'
 import Task from '../models/Task.js'
 import presenceRoutes from './adminPresence.js'
 import mongoose from 'mongoose'
+import { isWeeklyOff } from '../utils/weeklyOff.js'
 import {
   MONTH_RE,
   halfDayAfter,
@@ -13,7 +14,6 @@ import {
   localParts,
   monthDays,
   timeZone,
-  weekday,
   windowFor,
 } from '../utils/attendanceTime.js'
 
@@ -244,7 +244,7 @@ router.get('/history', async (req, res) => {
   res.json({ date, timeZone: timeZone(), records, people })
 })
 
-// Attendance per person over a list of calendar days. Sundays are excluded and days
+// Attendance per person over a list of calendar days. Weekly-off days (see utils/weeklyOff.js) are excluded and days
 // before a person (or tracking) existed are never counted as absent.
 async function buildRows(days, roleFilter) {
   const now = new Date()
@@ -300,7 +300,7 @@ async function buildRows(days, roleFilter) {
     const logoutMins = []
 
     for (const d of days) {
-      if (d > today || weekday(d) === 0) continue
+      if (d > today || isWeeklyOff(d)) continue
       const list = perDay.get(d)
       if (!list && d < startDay) continue
 
@@ -353,7 +353,7 @@ async function buildRows(days, roleFilter) {
   return { rows, halfDayAfter: half.label, lateAfter: late.label }
 }
 
-// Month overview per person (?month=YYYY-MM, optional ?role=). Sundays are excluded.
+// Month overview per person (?month=YYYY-MM, optional ?role=). Weekly-off days are excluded.
 router.get('/monthly', async (req, res) => {
   const { month } = req.query
   if (!MONTH_RE.test(String(month))) {

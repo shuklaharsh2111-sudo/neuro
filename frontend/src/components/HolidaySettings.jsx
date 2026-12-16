@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import axios from 'axios'
 import { Check, Pencil, Plus, Search, Trash2, X } from 'lucide-react'
+import { DEFAULT_RULES, WEEKDAYS, WEEK_LABELS, describeRules } from '../utils/weeklyOff'
 import '../styles/holidaycalendar.css'
 
 const api = { withCredentials: true }
@@ -16,7 +17,32 @@ const prettyDate = (iso) =>
 
 // Holiday settings: add, edit and remove holidays.
 // Only rendered for HR, admin and super admin (the server checks the role again).
-export default function HolidaySettings({ holidays, initialDate = '', onClose, onChanged }) {
+// Rules from the server -> one editable row per weekday: { mode: 'work' | 'every' | 'weeks', weeks: [] }.
+const toDraft = (rules) =>
+  Object.fromEntries(
+    WEEKDAYS.map(({ day }) => {
+      const r = rules.find((x) => x.day === day)
+      return [day, !r ? { mode: 'work', weeks: [] } : r.weeks.length ? { mode: 'weeks', weeks: r.weeks } : { mode: 'every', weeks: [] }]
+    })
+  )
+
+const fromDraft = (draft) =>
+  WEEKDAYS.flatMap(({ day }) => {
+    const d = draft[day]
+    if (d.mode === 'work') return []
+    return [{ day, weeks: d.mode === 'weeks' ? d.weeks : [] }]
+  })
+
+export default function HolidaySettings({ holidays, weeklyOff = DEFAULT_RULES, initialDate = '', onClose, onChanged }) {
+  const [tab, setTab] = useState('holidays')
+  const [draft, setDraft] = useState(() => toDraft(weeklyOff))
+  // The saved rule can arrive after this opens (or change after a save): restart the editor from it.
+  const savedKey = JSON.stringify(weeklyOff)
+  const [seenKey, setSeenKey] = useState(savedKey)
+  if (seenKey !== savedKey) {
+    setSeenKey(savedKey)
+    setDraft(toDraft(weeklyOff))
+  }
   const [date, setDate] = useState(initialDate)
   const [endDate, setEndDate] = useState('')
   const [multiDay, setMultiDay] = useState(false)
@@ -52,6 +78,35 @@ export default function HolidaySettings({ holidays, initialDate = '', onClose, o
       (h) => h.date.startsWith(`${year}-`) && (!q || h.name.toLowerCase().includes(q))
     )
   }, [holidays, year, query])
+
+  const setMode = (day, mode) =>
+    setDraft((d) => ({ ...d, [day]: { mode, weeks: mode === 'weeks' && d[day].weeks.length === 0 ? [2, 4] : d[day].weeks } }))
+
+  const toggleWeek = (day, n) =>
+    setDraft((d) => {
+      const has = d[day].weeks.includes(n)
+      const weeks = has ? d[day].weeks.filter((w) => w !== n) : [...d[day].weeks, n].sort((a, b) => a - b)
+      return { ...d, [day]: { ...d[day], weeks } }
+    })
+
+  const missingWeeks = WEEKDAYS.some(({ day }) => draft[day].mode === 'weeks' && draft[day].weeks.length === 0)
+  const rulesToSave = fromDraft(draft)
+  const dirty = JSON.stringify(rulesToSave) !== JSON.stringify(weeklyOff.map((r) => ({ day: r.day, weeks: r.weeks })).sort((a, b) => WEEKDAYS.findIndex((w) => w.day === a.day) - WEEKDAYS.findIndex((w) => w.day === b.day)))
+
+  const saveWeeklyOff = async () => {
+    setSaving(true)
+    setError('')
+    setNotice('')
+    try {
+      await axios.put('/api/holidays/weekly-off', { rules: rulesToSave }, api)
+      flash('Weekly off updated')
+      await onChanged()
+    } catch (err) {
+      setError(errMsg(err, 'Could not save the weekly off'))
+    } finally {
+      setSaving(false)
+    }
+  }
 
   const flash = (msg) => {
     setNotice(msg)
@@ -142,6 +197,61 @@ export default function HolidaySettings({ holidays, initialDate = '', onClose, o
         {error && <p className="hol-error" role="alert">{error}</p>}
         {notice && <p className="hol-notice" role="status">{notice}</p>}
 
+        <div className="hol-tabs" role="tablist" aria-label="Holiday settings sections">
+          <button type="button" role="tab" aria-selected={tab === 'holidays'} className={tab === 'holidays' ? 'is-active' : ''} onClick={() => setTab('holidays')}>
+            Holidays
+          </button>
+          <button type="button" role="tab" aria-selected={tab === 'weekoff'} className={tab === 'weekoff' ? 'is-active' : ''} onClick={() => setTab('weekoff')}>
+            Weekly off
+          </button>
+        </div>
+
+        {tab === 'weekoff' && (
+          <div className="hol-weekoff">
+            <p className="hol-hint">
+              Weekly-off days are left out of attendance and leave counts. Currently off: <strong>{describeRules(weeklyOff)}</strong>.
+            </p>
+            <ul className="hol-wk-list">
+              {WEEKDAYS.map(({ day, name }) => (
+                <li key={day}>
+                  <span className="hol-wk-name">{name}</span>
+                  <select value={draft[day].mode} onChange={(e) => setMode(day, e.target.value)} aria-label={`${name} setting`}>
+                    <option value="work">Working day</option>
+                    <option value="every">Off every week</option>
+                    <option value="weeks">Off on selected weeks</option>
+                  </select>
+                  {draft[day].mode === 'weeks' && (
+                    <span className="hol-wk-weeks" role="group" aria-label={`Weeks of the month ${name} is off`}>
+                      {WEEK_LABELS.map((label, i) => (
+                        <button
+                          key={label}
+                          type="button"
+                          className={draft[day].weeks.includes(i + 1) ? 'is-on' : ''}
+                          aria-pressed={draft[day].weeks.includes(i + 1)}
+                          onClick={() => toggleWeek(day, i + 1)}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {missingWeeks && <p className="hol-error">Pick at least one week, or set that day to a working day.</p>}
+            <div className="hol-wk-actions">
+              <button type="button" className="hol-ghost" onClick={() => setDraft(toDraft(DEFAULT_RULES))}>
+                Reset to preset
+              </button>
+              <button type="button" className="hol-primary" onClick={saveWeeklyOff} disabled={saving || missingWeeks || !dirty}>
+                {saving ? 'Saving…' : 'Save weekly off'}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {tab === 'holidays' && (
+        <>
         <form className="hol-set-form" onSubmit={add}>
           <h4 className="hol-list-title hol-list-title--first">Add new holiday</h4>
           <input
@@ -258,6 +368,8 @@ export default function HolidaySettings({ holidays, initialDate = '', onClose, o
               )
             )}
           </ul>
+        )}
+        </>
         )}
       </div>
     </div>,
