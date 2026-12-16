@@ -17,6 +17,23 @@ const documentSchema = new mongoose.Schema(
   { _id: true }
 )
 
+
+const addressSchema = new mongoose.Schema(
+  {
+    flatRoomNo: { type: String, default: '' },
+    buildingName: { type: String, default: '' },
+    street: { type: String, default: '' },
+    area: { type: String, default: '' },
+    landmark: { type: String, default: '' },
+    city: { type: String, default: '' },
+    state: { type: String, default: '' },
+    pincode: { type: String, default: '' },
+    country: { type: String, default: 'India' },
+  },
+  { _id: false }
+)
+
+
 const assetSchema = new mongoose.Schema(
   {
     asset: { type: String, default: '' },
@@ -54,6 +71,14 @@ const userSchema = new mongoose.Schema(
       personalEmail: { type: String, default: '' },
       currentAddress: { type: String, default: '' },
       permanentAddress: { type: String, default: '' },
+      currentAddressDetails: {
+        type: addressSchema,
+        default: () => ({}),
+      },
+      permanentAddressDetails: {
+        type: addressSchema,
+        default: () => ({}),
+      },
       emergencyContact: {
         name: { type: String, default: '' },
         relationship: { type: String, default: '' },

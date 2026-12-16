@@ -59,7 +59,7 @@ const skillsList = [
   'Copywriting', 'Content Creation', 'Social Media Management',
   'Performance Marketing', 'SEO', 'Client Servicing',
   'Sales & Business Development', 'Project Management',
-  'Operations', 'Finance', 'Technology', 'Other',
+  'Operations', 'Finance', 'Technology', 'Microsoft Office', 'Other',
 ]
 
 const toolsList = [
@@ -96,6 +96,28 @@ const emptyForm = {
     personalEmail: '',
     currentAddress: '',
     permanentAddress: '',
+    currentAddressDetails: {
+      flatRoomNo: '',
+      buildingName: '',
+      street: '',
+      area: '',
+      landmark: '',
+      city: '',
+      state: '',
+      pincode: '',
+      country: 'India',
+    },
+    permanentAddressDetails: {
+      flatRoomNo: '',
+      buildingName: '',
+      street: '',
+      area: '',
+      landmark: '',
+      city: '',
+      state: '',
+      pincode: '',
+      country: 'India',
+    },
     emergencyContact: {
       name: '',
       relationship: '',
@@ -112,7 +134,7 @@ const emptyForm = {
     probationEndDate: '',
     reportingManager: '',
     functionalManager: '',
-    workLocation: 'Mumbai Office',
+    workLocation: 'Andheri Mumbai',
   },
   responsibilities: {
     primaryRole: '',
@@ -214,11 +236,42 @@ function Textarea({ label, value, onChange, rows = 3, locked, trail }) {
   )
 }
 
+
 function MultiSelect({ label, options, value = [], onChange, locked, trail }) {
+  const [customValue, setCustomValue] = useState('')
+  const [customOptions, setCustomOptions] = useState([])
+
+  const allOptions = [
+    ...options.filter(option => option !== 'Other'),
+    ...customOptions,
+    'Other',
+  ]
+
+  const addCustomOption = () => {
+    const newOption = customValue.trim()
+
+    if (!newOption || newOption === 'Other') return
+
+    const existing = allOptions.find(
+      option => option.toLowerCase() === newOption.toLowerCase()
+    )
+
+    if (existing) {
+      if (!value.includes(existing)) {
+        onChange([...value, existing])
+      }
+    } else {
+      setCustomOptions(prev => [...prev, newOption])
+      onChange([...value, newOption])
+    }
+
+    setCustomValue('')
+  }
+
   return (
     <Field label={label} as="div" locked={locked} trail={trail}>
       <div className="hr-checkbox-list">
-        {options.map(option => (
+        {allOptions.map(option => (
           <label className="hr-checkbox" key={option}>
             <input
               type="checkbox"
@@ -235,6 +288,60 @@ function MultiSelect({ label, options, value = [], onChange, locked, trail }) {
             {option}
           </label>
         ))}
+      </div>
+
+      {value.includes('Other') && (
+        <input
+          type="text"
+          value={customValue}
+          disabled={locked}
+          placeholder={`Enter custom ${label.toLowerCase()} and press Enter`}
+          onChange={e => setCustomValue(e.target.value)}
+          onKeyDown={e => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              addCustomOption()
+            }
+          }}
+          style={{
+            width: '100%',
+            marginTop: 10,
+            padding: '10px 12px',
+            borderRadius: 8,
+          }}
+        />
+      )}
+    </Field>
+  )
+}
+
+function BrandMultiSelect({ label, options = [], value = [], onChange, locked, trail }) {
+  const allBrands = [...new Set([...options, ...value])]
+
+  return (
+    <Field label={label} as="div" locked={locked} trail={trail}>
+      <div className="hr-checkbox-list">
+        {allBrands.map(brand => (
+          <label className="hr-checkbox" key={brand}>
+            <input
+              type="checkbox"
+              checked={value.includes(brand)}
+              disabled={locked}
+              onChange={e => {
+                onChange(
+                  e.target.checked
+                    ? [...value, brand]
+                    : value.filter(item => item !== brand)
+                )
+              }}
+            />
+            {brand}
+          </label>
+        ))}
+
+        {!allBrands.length && (
+          <p>No brands available.</p>
+        )}
       </div>
     </Field>
   )
@@ -370,6 +477,14 @@ function buildForm(user) {
       previousExperienceYears: user.hrNotes?.previousExperienceYears ?? user.hrNotes?.previousExperience ?? '',
       interviewer: getId(user.hrNotes?.interviewer),
     },
+    currentAddressDetails: {
+      ...clone(emptyForm.personal.currentAddressDetails),
+      ...(user.personal?.currentAddressDetails || {}),
+    },
+    permanentAddressDetails: {
+      ...clone(emptyForm.personal.permanentAddressDetails),
+      ...(user.personal?.permanentAddressDetails || {}),
+    },
   }
 
   return merged
@@ -383,6 +498,27 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
   const [error, setError] = useState('')
   const [history, setHistory] = useState([])
   const [original] = useState(() => (user ? buildForm(user) : null))
+  const [availableBrands, setAvailableBrands] = useState([])
+
+  useEffect(() => {
+    let active = true
+
+    axios.get('/api/admin/companies', { withCredentials: true })
+      .then(res => {
+        if (active) {
+          setAvailableBrands(
+            Array.isArray(res.data) ? res.data : []
+          )
+        }
+      })
+      .catch(err => {
+        console.error('Could not load brands:', err)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
 
   const isAdminMode = mode === 'admin'
   const userId = getId(user)
@@ -456,6 +592,41 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
   }
 
   const updatePersonal = (field, value) => update('personal', field, value)
+  const updateAddress = (section, field, value) => {
+    setForm(prev => {
+      const updatedAddress = {
+        ...prev.personal[section],
+        [field]: value,
+      }
+
+      return {
+        ...prev,
+        personal: {
+          ...prev.personal,
+          [section]: updatedAddress,
+          ...(section === 'currentAddressDetails' && sameAddress
+            ? { permanentAddressDetails: { ...updatedAddress } }
+            : {}),
+        },
+      }
+    })
+  }
+
+  const copyCurrentAddress = (checked) => {
+    setSameAddress(checked)
+
+    if (checked) {
+      setForm(prev => ({
+        ...prev,
+        personal: {
+          ...prev.personal,
+          permanentAddressDetails: {
+            ...prev.personal.currentAddressDetails,
+          },
+        },
+      }))
+    }
+  }
   const updateEmployment = (field, value) => update('employment', field, value)
   const updateResponsibilities = (field, value) => update('responsibilities', field, value)
   const updatePayroll = (field, value) => update('payroll', field, value)
@@ -826,36 +997,109 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
 
             <Input label="Personal Mobile" value={form.personal.personalMobile} onChange={value => updatePersonal('personalMobile', value)} {...lk('personal.personalMobile')} />
             <Input label="Personal Email" type="email" value={form.personal.personalEmail} onChange={value => updatePersonal('personalEmail', value)} {...lk('personal.personalEmail')} />
-            <Input label="Current Address" value={form.personal.currentAddress} onChange={value => updatePersonal('currentAddress', value)} {...lk('personal.currentAddress')} />
-            <Textarea label="Permanent Address" value={form.personal.permanentAddress} onChange={value => updatePersonal('permanentAddress', value)} {...lk('personal.permanentAddress')} />
-            <label className="hr-checkbox" style={{ gridColumn: '1 / -1', cursor: 'pointer' }}>
+            <div className="hr-address-heading" style={{ gridColumn: '1 / -1' }}>
+              <strong>Current Address</strong>
+              <small>Enter your complete residential address.</small>
+            </div>
+
+            {[
+              ['flatRoomNo', 'Flat / Room / House No.'],
+              ['buildingName', 'Building / Apartment Name'],
+              ['street', 'Street / Road Name'],
+              ['area', 'Area / Locality'],
+              ['landmark', 'Landmark (Optional)'],
+              ['city', 'City'],
+              ['state', 'State'],
+              ['pincode', 'PIN Code'],
+              ['country', 'Country'],
+            ].map(([field, label]) => (
+              <Input
+                key={`current-${field}`}
+                label={label}
+                value={form.personal.currentAddressDetails[field]}
+                onChange={value => updateAddress('currentAddressDetails', field, value)}
+                {...lk(`personal.currentAddressDetails.${field}`)}
+              />
+            ))}
+
+            <label
+              className="hr-checkbox"
+              style={{ gridColumn: '1 / -1', cursor: 'pointer' }}
+            >
               <input
                 type="checkbox"
                 checked={sameAddress}
-                disabled={isLocked('personal.permanentAddress')}
-                onChange={e => {
-                  const checked = e.target.checked
-                  setSameAddress(checked)
-                  if (checked) {
-                    updatePersonal('permanentAddress', form.personal.currentAddress)
-                  }
-                }}
+                onChange={e => copyCurrentAddress(e.target.checked)}
               />
               Same as Current Address
             </label>
-            {/*<Input label="Emergency Contact Name" value={form.personal.emergencyContact.name} onChange={value => updateEmergency('name', value)} />*/}
-            <Input label="Emergency Relationship" value={form.personal.emergencyContact.relationship} onChange={value => updateEmergency('relationship', value)} {...lk('personal.emergencyContact.relationship')} />
-            <Input label="Emergency Mobile" value={form.personal.emergencyContact.mobile} onChange={value => updateEmergency('mobile', value)} {...lk('personal.emergencyContact.mobile')} />
+
+            <div className="hr-address-heading" style={{ gridColumn: '1 / -1' }}>
+              <strong>Permanent Address</strong>
+              <small>Enter your permanent residential address.</small>
+            </div>
+
+            {[
+              ['flatRoomNo', 'Flat / Room / House No.'],
+              ['buildingName', 'Building / Apartment Name'],
+              ['street', 'Street / Road Name'],
+              ['area', 'Area / Locality'],
+              ['landmark', 'Landmark (Optional)'],
+              ['city', 'City'],
+              ['state', 'State'],
+              ['pincode', 'PIN Code'],
+              ['country', 'Country'],
+            ].map(([field, label]) => (
+              <Input
+                key={`permanent-${field}`}
+                label={label}
+                value={form.personal.permanentAddressDetails[field]}
+                onChange={value => updateAddress('permanentAddressDetails', field, value)}
+                {...lk(`personal.permanentAddressDetails.${field}`)}
+                readOnly={sameAddress}
+              />
+            ))}
+            <div className="hr-form-row-3">
+              <Input label="Emergency Contact Name" value={form.personal.emergencyContact.name} onChange={value => updateEmergency('name', value)} {...lk('personal.emergencyContact.name')} />
+              <Input label="Emergency Relationship" value={form.personal.emergencyContact.relationship} onChange={value => updateEmergency('relationship', value)} {...lk('personal.emergencyContact.relationship')} />
+              <Input label="Emergency Mobile" value={form.personal.emergencyContact.mobile} onChange={value => updateEmergency('mobile', value)} {...lk('personal.emergencyContact.mobile')} />
+            </div>
           </Section>
 
           <Section title="02 · Employment Details" icon={BriefcaseBusiness}>
-            <Select label="Employment Type" required={!isAdminMode} value={form.employment.type} options={['Full-time', 'Internship']} onChange={value => updateEmployment('type', value)} {...lk('employment.type')} />
-            <Select label="Department" required={!isAdminMode} value={form.employment.department} options={departments} onChange={value => updateEmployment('department', value)} {...lk('employment.department')} />
-            <Input label="Designation" required={!isAdminMode} value={form.employment.designation} onChange={value => updateEmployment('designation', value)} {...lk('employment.designation')} />
+            <Select label="Employment Type" required={!isAdminMode} value={form.employment.type} options={['Full-time', 'Internship']} onChange={value => { updateEmployment('type', value)
+                if (value === 'Full-time') {
+                  updatePayroll('salaryType', 'Monthly Fixed Salary')
+                } else if (value === 'Internship') {
+                  updatePayroll('salaryType', 'Stipend')
+                }
+              }}
+              {...lk('employment.type')}
+            />
+
+            {form.employment.type === 'Internship' && (
+              <Select
+                label="Internship Payment Type"
+                value={form.payroll.salaryType}
+                options={['Monthly Fixed Salary', 'Stipend', 'Unpaid']}
+                onChange={value => {
+                  updatePayroll('salaryType', value)
+
+                  if (value === 'Unpaid') {
+                    updatePayroll('grossSalary', 0)
+                  }
+                }}
+                {...lk('payroll.salaryType')}
+              />
+            )}
+            <div className="hr-form-row-2">
+              <Select label="Department" required={!isAdminMode} value={form.employment.department} options={departments} onChange={value => updateEmployment('department', value)} {...lk('employment.department')} />
+              <Input label="Designation" required={!isAdminMode} value={form.employment.designation} onChange={value => updateEmployment('designation', value)} {...lk('employment.designation')} />
+            </div>
             <Input label="Joining Date" required={!isAdminMode} type="date" value={form.employment.joiningDate} onChange={handleJoiningDate} {...lk('employment.joiningDate')} />
             {/*<Select label="Employment Status" value={form.employment.status} options={['Probation', 'Confirmed', 'Notice Period', 'Resigned', 'Terminated', 'Absconded']} onChange={value => updateEmployment('status', value)} />*/}
             <Input label="Probation Duration (Months)" type="number" value={6} readOnly />
-            <Input label="Probation End Date" type="date" value={form.employment.probationEndDate} onChange={value => updateEmployment('probationEndDate', value)} {...lk('employment.probationEndDate')} />
+            <Input label="Probation End Date" type="date" value={form.employment.probationEndDate} onChange={value => updateEmployment('probationEndDate', value)} readOnly {...lk('employment.probationEndDate')} />
             <Field label="Reporting Manager" {...lk('employment.reportingManager')}>
               <select disabled={isLocked('employment.reportingManager')} value={form.employment.reportingManager} onChange={e => updateEmployment('reportingManager', e.target.value)}>
                 <option value="">Select manager</option>
@@ -868,14 +1112,8 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                 {managerOptions}
               </select>
             </Field>
-            <Input label="Work Location" value={form.employment.workLocation} onChange={value => updateEmployment('workLocation', value)} {...lk('employment.workLocation')} />
-            <Input
-              label="Previous Designation"
-              value={form.employment.previousDesignation || ''}
-              onChange={value => update('employment', 'previousDesignation', value)}
-              placeholder="Enter previous designation"
-              {...lk('employment.previousDesignation')}
-            />
+            <Input label="Work Location" value={form.employment.workLocation} onChange={value => updateEmployment('workLocation', value)} readOnly {...lk('employment.workLocation')} />
+
             {/*<Field label="Direct Manager (Legacy)">
               <select value={form.manager || ''} onChange={e => setForm(prev => ({ ...prev, manager: e.target.value }))}>
                 <option value="">No manager</option>
@@ -889,14 +1127,24 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
             <Textarea label="Department Responsibilities" rows={4} value={form.responsibilities.departmentResponsibilities} onChange={value => updateResponsibilities('departmentResponsibilities', value)} />*/}
             <ArrayEditor label="KRAs" value={form.responsibilities.keyResponsibilities} onChange={value => updateArraySection('responsibilities', 'keyResponsibilities', value)} {...lk('responsibilities.keyResponsibilities')} />
             <ArrayEditor label="KPIs" value={form.responsibilities.kpis} onChange={value => updateArraySection('responsibilities', 'kpis', value)} {...lk('responsibilities.kpis')} />
-            <MultiSelect label="Skills Required" options={skillsList} value={form.responsibilities.skills} onChange={value => updateResponsibilities('skills', value)} {...lk('responsibilities.skills')} />
+            <MultiSelect label="Skills" options={skillsList} value={form.responsibilities.skills} onChange={value => updateResponsibilities('skills', value)} {...lk('responsibilities.skills')} />
             <MultiSelect label="Software & Tools" options={toolsList} value={form.responsibilities.softwareTools} onChange={value => updateResponsibilities('softwareTools', value)} {...lk('responsibilities.softwareTools')} />
-            <ArrayEditor label="Assigned Brands / Accounts" value={form.responsibilities.assignedBrands} onChange={value => updateResponsibilities('assignedBrands', value)} placeholder="Enter brand or account name" {...lk('responsibilities.assignedBrands')} />
+            <BrandMultiSelect label="Assigned Brands / Accounts" options={availableBrands.map(brand => brand.name)} value={form.responsibilities.assignedBrands} onChange={value => updateResponsibilities('assignedBrands', value)} {...lk('responsibilities.assignedBrands')} />
           </Section>
 
           <Section title="04 · Payroll & Compensation" icon={Wallet}>
             <Select label="Salary Type" value={form.payroll.salaryType} options={['Monthly Fixed Salary', 'Stipend']} onChange={value => updatePayroll('salaryType', value)} {...lk('payroll.salaryType')} />
-            <Input label="Monthly Gross Salary (₹)" type="number" value={form.payroll.monthlyGrossSalary} onChange={value => updatePayroll('monthlyGrossSalary', value)} {...lk('payroll.monthlyGrossSalary')} />
+            <Input
+              label={
+                form.payroll.salaryType === 'Stipend'
+                  ? 'Monthly Stipend Amount'
+                  : 'Monthly Gross Salary'
+              }
+              type="number"
+              value={form.payroll.monthlyGrossSalary}
+              onChange={value => updatePayroll('monthlyGrossSalary', value)}
+              {...lk('payroll.monthlyGrossSalary')}
+            />
             <Input label="Basic Salary (₹)" type="number" value={form.payroll.basicSalary} onChange={value => updatePayroll('basicSalary', value)} {...lk('payroll.basicSalary')} />
             <Input label="HRA (₹)" type="number" value={form.payroll.hra} onChange={value => updatePayroll('hra', value)} {...lk('payroll.hra')} />
             <Input label="Other Allowances (₹)" type="number" value={form.payroll.otherAllowances} onChange={value => updatePayroll('otherAllowances', value)} {...lk('payroll.otherAllowances')} />
@@ -1035,6 +1283,7 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
             <Input label="Acceptance Date" type="date" value={form.hrNotes.acceptanceDate} onChange={value => updateHrNotes('acceptanceDate', value)} {...lk('hrNotes.acceptanceDate')} />
             <Input label="Previous Experience (Years)" type="number" value={form.hrNotes.previousExperienceYears} onChange={value => updateHrNotes('previousExperienceYears', value)} {...lk('hrNotes.previousExperienceYears')} />
             <Input label="Previous CTC (₹)" type="number" value={form.hrNotes.previousCTC} onChange={value => updateHrNotes('previousCTC', value)} {...lk('hrNotes.previousCTC')} />
+            <Input label="Previous Designation" value={form.employment.previousDesignation || ''} onChange={value => update('employment', 'previousDesignation', value)} placeholder="Enter previous designation" {...lk('employment.previousDesignation')} />
             <Textarea label="HR Notes" value={form.hrNotes.notes} onChange={value => updateHrNotes('notes', value)} {...lk('hrNotes.notes')} />
             <Textarea label="Internal Remarks" value={form.hrNotes.internalRemarks} onChange={value => updateHrNotes('internalRemarks', value)} {...lk('hrNotes.internalRemarks')} />
           </Section>
