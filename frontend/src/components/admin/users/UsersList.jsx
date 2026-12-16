@@ -93,7 +93,7 @@ export default function UsersList({
               <th>FULL NAME</th>
               <th>DESIGNATION</th>
               <th>DEPARTMENT</th>
-              <th>FILES DOC</th>
+              <th>EMP DOCS</th>
               <th>BGV STATUS</th>
               <th>ASSETS</th>
               <th>JOINED</th>

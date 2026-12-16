@@ -8,8 +8,9 @@ export const alignMeta = (meta = [], count) =>
   Array.from({ length: count }, (_, i) => ({ ...EMPTY_META, ...(meta[i] || {}) }))
 
 // Brief > deliverables as a table:
-//   Deliverable | Intern | Owner | Due date
-// The owner of a deliverable (or the task owner / an admin) can pick its intern.
+//   Deliverable | Intern (doer) | Owner | Due date
+// The doer dropdown lists every intern. Picking one fills in that intern's reporting manager as the owner
+// (the owner can still be changed afterwards).
 export default function DeliverablesTable({
   deliverables,
   setDeliverables,
@@ -29,7 +30,12 @@ export default function DeliverablesTable({
     setMeta(
       rows.map((m, idx) => {
         if (idx !== i) return m
-        return { ...m, [field]: value }
+        const next = { ...m, [field]: value }
+        if (field === 'intern') {
+          const manager = people.find((p) => p.id === value)?.manager
+          if (manager && people.some((p) => p.id === manager)) next.owner = manager
+        }
+        return next
       })
     )
 
@@ -44,10 +50,10 @@ export default function DeliverablesTable({
     onRemove?.(i)
   }
 
-  const personOptions = (selectedId) => (
+  const personOptions = (selectedId, only = null) => (
     <>
       <option value="">—</option>
-      {people.map((p) => (
+      {(only ? people.filter((p) => only(p) || p.id === selectedId) : people).map((p) => (
         <option key={p.id} value={p.id}>
           {p.name}
         </option>
@@ -65,7 +71,7 @@ export default function DeliverablesTable({
           <div className="dlv__head">
             <span>#</span>
             <span>Deliverable</span>
-            <span>DOER</span>
+            <span>Intern (doer)</span>
             <span>Owner</span>
             <span>Due date</span>
             <span />
@@ -91,7 +97,7 @@ export default function DeliverablesTable({
                   onChange={(e) => setField(i, 'intern', e.target.value)}
                   aria-label={`Intern for deliverable ${i + 1}`}
                 >
-                  {personOptions(m.intern)}
+                  {personOptions(m.intern, (p) => p.isIntern)}
                 </select>
                 <select
                   value={m.owner}
