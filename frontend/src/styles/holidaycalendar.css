@@ -131,8 +131,9 @@
 }
 
 .hol-day--holiday { color: #92400e; background: #fef3c7; font-weight: 600; }
-.hol-day--off { color: #9ca3af; background: #eef0f3; }
-.hol-day--today { border-color: var(--ink, #111827); }
+.hol-day--off { color: #4338ca; background: #e0e7ff; }
+.hol-day--today { border: 2px solid var(--ink, #111827); font-weight: 700; }
+.hol-day--today > span { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; color: #fff; background: var(--ink, #111827); border-radius: 999px; }
 
 .hol-legend {
   display: flex;
@@ -152,7 +153,7 @@
 }
 
 .hol-dot--holiday { background: #fcd34d; }
-.hol-dot--off { background: #d1d5db; }
+.hol-dot--off { background: #818cf8; }
 
 .hol-add {
   display: flex;
@@ -236,8 +237,9 @@ html[data-theme='dark'] .hol-list-title,
 html[data-theme='dark'] .hol-list__name { color: #f3f4f6; }
 html[data-theme='dark'] .hol-day { background: #2b3544; }
 html[data-theme='dark'] .hol-day--holiday { color: #fcd34d; background: #473d16; }
-html[data-theme='dark'] .hol-day--off { color: #6b7280; background: #252e3b; }
+html[data-theme='dark'] .hol-day--off { color: #c7d2fe; background: #2e3366; }
 html[data-theme='dark'] .hol-day--today { border-color: #f3f4f6; }
+html[data-theme='dark'] .hol-day--today > span { color: #111827; background: #f3f4f6; }
 html[data-theme='dark'] .hol-add input { color: #f3f4f6; background: #2b3544; }
 html[data-theme='dark'] .hol-add button { color: #111827; background: #f3f4f6; }
 html[data-theme='dark'] .hol-close:hover,

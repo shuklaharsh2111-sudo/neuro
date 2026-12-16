@@ -75,6 +75,12 @@ export default function HolidayCalendar({ canManage = false, className = '', but
   const daysInMonth = new Date(view.year, view.month + 1, 0).getDate()
   const cells = [...Array(offset).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)]
 
+  // Always start on the current month, not on whichever month was browsed last time.
+  const openCalendar = () => {
+    setView({ year: now.getFullYear(), month: now.getMonth() })
+    setOpen(true)
+  }
+
   const openSettings = (iso = '') => {
     setPickedDate(iso)
     setOpen(false)
@@ -86,7 +92,7 @@ export default function HolidayCalendar({ canManage = false, className = '', but
       <button
         type="button"
         className={`${buttonClass} ${className}`.trim()}
-        onClick={() => setOpen(true)}
+        onClick={openCalendar}
         aria-label="Open holiday calendar"
         title="Holiday calendar"
       >
