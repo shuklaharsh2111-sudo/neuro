@@ -31,6 +31,42 @@ function useIsDark() {
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
+// Counts a number up from its previous value (from 0 on first open) with an ease-out.
+function useAnimatedNumber(value, duration = 650) {
+  const [display, setDisplay] = useState(0)
+  const current = useRef(0)
+  useEffect(() => {
+    if (prefersReducedMotion()) {
+      const raf = requestAnimationFrame(() => {
+        current.current = value
+        setDisplay(value)
+      })
+      return () => cancelAnimationFrame(raf)
+    }
+    const from = current.current
+    if (from === value) return
+    let raf
+    const start = performance.now()
+    const tick = (t) => {
+      const p = Math.min(1, (t - start) / duration)
+      const v = from + (value - from) * (1 - Math.pow(1 - p, 3))
+      current.current = v
+      setDisplay(v)
+      if (p < 1) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [value, duration])
+  return display
+}
+
+const AnimatedNumber = ({ value, format = (v) => String(Math.round(v)) }) => {
+  const v = useAnimatedNumber(value)
+  return <>{format(v)}</>
+}
+
+const fmtPct = (v) => `${Math.round(v * 10) / 10}%`
+
 // One ECharts canvas. The first setOption plays the opening animation; later ones animate the change.
 function EChart({ option, height, label }) {
   const el = useRef(null)
@@ -117,7 +153,7 @@ export default function AttendanceCharts({
       animation: animate,
       animationDuration: 900,
       animationEasing: 'cubicOut',
-      animationDelay: (i) => i * 35,
+      animationDelay: (i) => Math.min(i * 35, 420),
       animationDurationUpdate: 500,
       textStyle: { fontFamily: 'inherit' },
       grid: { left: 36, right: 40, top: 36, bottom: 8, containLabel: true },
@@ -151,9 +187,10 @@ export default function AttendanceCharts({
         axisLine: { lineStyle: { color: line } },
         axisLabel: {
           color: ink,
-          fontSize: 11,
-          interval: 0,
-          hideOverlap: true,
+          // Up to a month of days: show every day's label. Longer ranges thin out automatically.
+          fontSize: dense ? 10 : 11,
+          interval: days.length <= 31 ? 0 : 'auto',
+          hideOverlap: days.length > 31,
           formatter: (v) => (dense ? String(Number(v.slice(8))) : shortDay(v).replace(',', '').split(' ').join('\n')),
         },
       },
@@ -171,21 +208,28 @@ export default function AttendanceCharts({
           min: 0,
           max: 100,
           interval: 25,
-          name: 'Rate',
-          nameTextStyle: { color: ink, fontSize: 11, align: 'right' },
           axisLabel: { color: ink, fontSize: 11, formatter: '{value}%' },
           splitLine: { show: false },
         },
       ],
+      // Only the top segment of each stack gets rounded corners.
       series: [
-        { name: 'Present', type: 'bar', stack: 'day', barMaxWidth: 34, itemStyle: { color: COLORS.present }, emphasis: { focus: 'series' }, data: days.map((d) => d.present) },
-        { name: 'Half day', type: 'bar', stack: 'day', barMaxWidth: 34, itemStyle: { color: COLORS.half }, emphasis: { focus: 'series' }, data: days.map((d) => d.half) },
+        {
+          name: 'Present', type: 'bar', stack: 'day', barMaxWidth: 34,
+          itemStyle: { color: COLORS.present }, emphasis: { focus: 'series' },
+          data: days.map((d) => ({ value: d.present, itemStyle: { borderRadius: d.half === 0 && d.absent === 0 ? [6, 6, 0, 0] : [0, 0, 0, 0] } })),
+        },
+        {
+          name: 'Half day', type: 'bar', stack: 'day', barMaxWidth: 34,
+          itemStyle: { color: COLORS.half }, emphasis: { focus: 'series' },
+          data: days.map((d) => ({ value: d.half, itemStyle: { borderRadius: d.absent === 0 ? [6, 6, 0, 0] : [0, 0, 0, 0] } })),
+        },
         {
           name: 'Absent',
           type: 'bar',
           stack: 'day',
           barMaxWidth: 34,
-          itemStyle: { color: COLORS.absent, borderRadius: [5, 5, 0, 0] },
+          itemStyle: { color: COLORS.absent, borderRadius: [6, 6, 0, 0] },
           emphasis: { focus: 'series' },
           data: days.map((d) => d.absent),
         },
@@ -199,7 +243,8 @@ export default function AttendanceCharts({
           showSymbol: !dense,
           lineStyle: { width: 2.5, color: COLORS.rate },
           itemStyle: { color: COLORS.rate, borderColor: surface, borderWidth: 2 },
-          animationDelay: (i) => 500 + i * 35,
+          animationDuration: 1000,
+          animationDelay: (i) => 300 + Math.min(i * 30, 430),
           data: days.map((d) => d.rate),
         },
       ],
@@ -221,13 +266,10 @@ export default function AttendanceCharts({
       extraCssText: 'box-shadow:0 8px 24px rgba(0,0,0,.18);border-radius:10px;padding:8px 12px;',
       formatter: (p) => `<b>${p.name}</b><br/>${p.value} person-days · ${p.percent}%`,
     },
-    graphic: [
-      { type: 'text', left: 'center', top: '40%', style: { text: `${pctOf(totals.present, grand)}%`, fill: strong, font: '700 24px sans-serif', textAlign: 'center' } },
-      { type: 'text', left: 'center', top: '56%', style: { text: 'present', fill: ink, font: '12px sans-serif', textAlign: 'center' } },
-    ],
     series: [
       {
         type: 'pie',
+        animationDelay: (i) => 120 + i * 90,
         radius: ['60%', '84%'],
         center: ['50%', '50%'],
         startAngle: 90,
@@ -241,10 +283,10 @@ export default function AttendanceCharts({
           : [{ name: 'No data', value: 1, itemStyle: { color: line } }],
       },
     ],
-  }), [totals, grand, animate, dark, ink, strong, line, surface])
+  }), [totals, grand, animate, dark, strong, line, surface])
 
   return (
-    <div className="att-charts">
+    <div className="att-charts att-charts--compact">
       <section className="att-chart att-chart--bars">
         <header>
           <strong>Daily attendance</strong>
@@ -253,7 +295,7 @@ export default function AttendanceCharts({
         {days.length === 0 ? (
           <p className="muted att-chart__empty">{emptyText}</p>
         ) : (
-          <EChart option={barOption} height={300} label="Daily attendance chart" />
+          <EChart option={barOption} height={210} label="Daily attendance chart" />
         )}
       </section>
 
@@ -262,24 +304,33 @@ export default function AttendanceCharts({
           <strong>{overviewTitle}</strong>
           <span>{overviewNote}</span>
         </header>
-        <EChart option={donutOption} height={190} label="Attendance split" />
-        <ul className="att-legend att-legend--center">
-          {['present', 'half', 'absent'].map((k) => (
-            <li key={k}>
-              <i style={{ background: COLORS[k] }} />
-              <span>{LABEL[k]}</span>
-              <b>{totals[k]}</b>
-              <em>{pctOf(totals[k], grand)}%</em>
-            </li>
-          ))}
-        </ul>
+        <div className="att-donut__row">
+          <div className="att-donut__wrap">
+            {/* Remounts when real data lands (or clears) so the slice expansion only plays then. */}
+            <EChart key={grand ? 'data' : 'empty'} option={donutOption} height={122} label="Attendance split" />
+            <div className="att-donut__center" aria-hidden="true">
+              <strong><AnimatedNumber value={pctOf(totals.present, grand)} format={fmtPct} /></strong>
+              <span>present</span>
+            </div>
+          </div>
+          <ul className="att-legend att-legend--rows">
+            {['present', 'half', 'absent'].map((k, i) => (
+              <li key={k} style={{ '--att-delay': `${i * 70}ms` }}>
+                <i style={{ background: COLORS[k] }} />
+                <span>{LABEL[k]}</span>
+                <b><AnimatedNumber value={totals[k]} /></b>
+                <em><AnimatedNumber value={pctOf(totals[k], grand)} format={fmtPct} /></em>
+              </li>
+            ))}
+          </ul>
+        </div>
         {facts && (
-          <dl className="att-facts">
-            <div><dt>Working days</dt><dd>{facts.workingDays}</dd></div>
-            <div><dt>Avg attendance</dt><dd>{facts.avg}%</dd></div>
-            <div><dt>Late remarks</dt><dd>{late}</dd></div>
-            <div><dt>Best day</dt><dd>{shortDay(facts.best.date)} · {facts.best.rate}%</dd></div>
-            <div><dt>Lowest day</dt><dd>{shortDay(facts.worst.date)} · {facts.worst.rate}%</dd></div>
+          <dl className="att-facts att-facts--compact">
+            <div className="att-fact-tile" style={{ '--att-delay': '0ms' }}><dt>Working days</dt><dd><AnimatedNumber value={facts.workingDays} /></dd></div>
+            <div className="att-fact-tile" style={{ '--att-delay': '60ms' }}><dt>Avg attendance</dt><dd><AnimatedNumber value={facts.avg} format={fmtPct} /></dd></div>
+            <div className="att-fact-tile" style={{ '--att-delay': '120ms' }}><dt>Late remarks</dt><dd><AnimatedNumber value={late} /></dd></div>
+            <div className="att-fact-line" style={{ '--att-delay': '180ms' }}><dt>Best day</dt><dd>{shortDay(facts.best.date)} · <AnimatedNumber value={facts.best.rate} format={fmtPct} /></dd></div>
+            <div className="att-fact-line" style={{ '--att-delay': '240ms' }}><dt>Lowest day</dt><dd>{shortDay(facts.worst.date)} · <AnimatedNumber value={facts.worst.rate} format={fmtPct} /></dd></div>
           </dl>
         )}
       </section>
