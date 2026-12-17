@@ -12,3 +12,11 @@ export const roleLabel = (role) =>
 export const canCreateTask = (user) =>
   ['admin', 'superadmin'].includes(user?.role) ||
   String(user?.department || '').trim().toLowerCase() === 'client servicing'
+
+// A Client Servicing user can be given at most this many brands (keep in sync with MAX_CS_BRANDS in backend/utils/clientServicing.js).
+export const MAX_CS_BRANDS = 5
+export const isClientServicingDept = (department) =>
+  String(department || '').trim().toLowerCase() === 'client servicing'
+// Client Servicing staff (not admins) only see the brands an admin assigned to them.
+export const isBrandRestricted = (user) =>
+  !['admin', 'superadmin'].includes(user?.role) && isClientServicingDept(user?.department)

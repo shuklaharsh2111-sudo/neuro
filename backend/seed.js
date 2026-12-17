@@ -68,6 +68,9 @@ for (const name of brandNames) {
   brands.push(brand)
 }
 
+// Assign the sample brands (max 5) to the Client Servicing user.
+await User.updateOne({ email: 'client@neuro.com' }, { $set: { 'responsibilities.assignedBrands': brands.map((b) => b.name).slice(0, 5) } })
+
 // [title, status, days from today, brand index]
 const rows = [
   ['Review patient intake form', 'new', 2, 0],

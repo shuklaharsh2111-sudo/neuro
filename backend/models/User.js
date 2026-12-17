@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import { MAX_CS_BRANDS, isClientServicingDept, brandKey } from '../utils/clientServicing.js'
 import bcrypt from 'bcryptjs'
 const documentSchema = new mongoose.Schema(
   {
@@ -174,6 +175,16 @@ const userSchema = new mongoose.Schema(
   },
   { timestamps: true }
 )
+// A Client Servicing user can have at most MAX_CS_BRANDS brands. Checked whenever the brands or the
+// department change, so admin, HR and Super Admin edits all obey it (older records are not blocked on unrelated edits).
+userSchema.pre('validate', function () {
+  if (!isClientServicingDept(this.employment?.department)) return
+  if (!this.isNew && !this.isModified('responsibilities.assignedBrands') && !this.isModified('employment.department')) return
+  const count = new Set((this.responsibilities?.assignedBrands || []).map(brandKey).filter(Boolean)).size
+  if (count > MAX_CS_BRANDS) {
+    throw Object.assign(new Error(`A Client Servicing user can have at most ${MAX_CS_BRANDS} brands (${count} selected).`), { status: 400 })
+  }
+})
 userSchema.pre('save', async function () {
   if (!this.isModified('password')) return
   this.password = await bcrypt.hash(this.password, 10)
