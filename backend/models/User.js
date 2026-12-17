@@ -40,12 +40,22 @@ const assetSchema = new mongoose.Schema(
     returnDate: { type: Date, default: null },
     condition: { type: String, default: '' },
     conditionImage: { type: String, default: '' },
-    ownershipType: { type: String, enum: ['Company Owned', 'Rented'], default: 'Company Owned', },
-    ctcAmount: { type: Number, default: 0, },
-    basicRent: { type: Number, default: 0, },
-    gstAmount: { type: Number, default: 0, },
-    totalRent: { type: Number, default: 0, },
+    assetImage: {
+      name: { type: String, default: '' },
+      url: { type: String, default: '' },
+      publicId: { type: String, default: '' },
+      resourceType: { type: String, default: '' },
+    },
+    simType: { type: String, default: '' },
+    telecomProvider: { type: String, default: '' },
+    simContactNumber: { type: String, default: '' },
+    ownershipType: { type: String, enum: ['Company Owned', 'Rented'], default: 'Company Owned' },
+    ctcAmount: { type: Number, default: 0 },
+    basicRent: { type: Number, default: 0 },
+    gstAmount: { type: Number, default: 0 },
+    totalRent: { type: Number, default: 0 },
   },
+
   { _id: true }
 )
 const userSchema = new mongoose.Schema(
@@ -58,6 +68,7 @@ const userSchema = new mongoose.Schema(
     personal: {
       dob: { type: Date, default: null },
       gender: { type: String, enum: ['Female', 'Male', 'Other', ''], default: '' },
+      bloodGroup: { type: String, enum: ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', ''], default: '' },
       mobile: { type: String, default: '' },
       personalEmail: { type: String, default: '' },
       currentAddress: { type: String, default: '' },
@@ -136,9 +147,10 @@ const userSchema = new mongoose.Schema(
     verification: {
       status: {
         type: String,
-        enum: ['Pending', 'In Progress', 'Verified', 'Rejected'],
+        enum: ['Pending', 'In Progress', 'Verified', 'Rejected', 'Verify +', 'Verified -'],
         default: 'Pending',
       },
+
       verifiedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
       verificationDate: { type: Date, default: null },
       signedHRManual: { type: Boolean, default: false },
