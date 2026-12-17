@@ -21,7 +21,7 @@ const upload = multer({
     if (allowedMimeTypes.includes(file.mimetype)) {
       cb(null, true)
     } else {
-      cb(new Error('Only JPG, PNG, WEBP, PDF and DOC files are allowed'))
+      cb(null, false)
     }
   },
 })

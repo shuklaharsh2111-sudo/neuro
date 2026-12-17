@@ -6,7 +6,6 @@ import { ROLES, getId, roleLabel } from './admin/users/userHelpers'
 import { X, Plus, Trash2, UserRound, BriefcaseBusiness, Wallet, FileText, Laptop, ClipboardList } from 'lucide-react'
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const onlyDigits = value => String(value ?? '').replace(/\D/g, '')
-
 const validateEmployeeForm = form => {
   const errors = {}
   const personal = form.personal || {}
@@ -14,7 +13,6 @@ const validateEmployeeForm = form => {
   const permanentAddress = personal.permanentAddressDetails || {}
   const statutory = form.statutory || {}
   const assets = form.assets || []
-
   const checks = [
     {
       key: 'email',
@@ -98,22 +96,18 @@ const validateEmployeeForm = form => {
       message: 'Previous CTC cannot be negative.',
     },
   ]
-
   checks.forEach(check => {
     if (!check.valid(check.value)) {
       errors[check.key] = check.message
     }
   })
-
   assets.forEach((asset, index) => {
     if (asset.simContactNumber && !/^\d{10}$/.test(String(asset.simContactNumber).trim())) {
       errors[`assets.${index}.simContactNumber`] =
         'SIM Contact Number must contain exactly 10 digits.'
     }
-
     for (const field of ['ctcAmount', 'basicRent', 'gstAmount']) {
       const value = asset[field]
-
       if (
         value !== '' &&
         value !== null &&
@@ -125,7 +119,6 @@ const validateEmployeeForm = form => {
       }
     }
   })
-
   return errors
 }
 const toDateInput = (value) => {
@@ -321,7 +314,6 @@ function Field({ label, children, required, as: Tag = 'label', locked = false, t
     </Tag>
   )
 }
-
 function Input({
   label,
   value,
@@ -363,7 +355,6 @@ function Input({
     </Field>
   )
 }
-
 function Select({ label, value, onChange, options, required, locked, trail }) {
   return (
     <Field label={label} required={required} locked={locked} trail={trail}>
@@ -852,24 +843,19 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
   const basicSalary = grossSalary * 0.5
   const hra = basicSalary * 0.5
   const specialAllowance = basicSalary * 0.5
-
   const professionalTax = (() => {
     const gender = form.personal.gender
-
     if (gender === 'Male') {
       if (grossSalary <= 7500) return 0
       if (grossSalary <= 10000) return 175
       return 200
     }
-
     if (gender === 'Female') {
       if (grossSalary <= 25000) return 0
       return 200
     }
-
     return 0
   })()
-
   const annualPT = professionalTax > 0 ? professionalTax * 11 + 300 : 0
   const annualGross = grossSalary * 12
   const monthlyNet = grossSalary - professionalTax
@@ -909,19 +895,15 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
       setError('Selected file is empty or invalid. Please select another file.')
       return null
     }
-
     const data = new FormData()
     data.append('file', file, file.name)
     data.append('folder', folder)
-
     setUploading(true)
     setError('')
-
     try {
       const response = await axios.post(`${apiBase}/upload`, data, {
         withCredentials: true,
       })
-
       return response.data
     } catch (err) {
       console.error('File upload error:', {
@@ -930,7 +912,6 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
         type: file.type,
         response: err.response?.data,
       })
-
       setError(err.response?.data?.message || 'File upload failed')
       return null
     } finally {
@@ -945,20 +926,16 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
       avatar: uploaded.secure_url || uploaded.url || '',
     }))
   }
-
   const multipleDocumentCategories = [
     'Educational Certificates',
     'Three Months Payslip',
   ]
-
   const handleDocumentUpload = async (category, file) => {
     if (!(file instanceof File) || file.size === 0) {
       setError('Please select a valid, non-empty PDF file.')
       return
     }
-
     setError('')
-
     const uploaded = await uploadFile(file, 'neuro/employees/documents')
     if (!uploaded) return
     const newDocument = {
@@ -972,7 +949,6 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
       uploadedBy: me?.name || me?.email || '',
       uploadedByRole: me?.role || '',
     }
-
     setForm(prev => ({
       ...prev,
       documents: multipleDocumentCategories.includes(category)
@@ -983,22 +959,18 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
         ],
     }))
   }
-
   const handleDocumentRemove = (category, index) => {
     setForm(prev => ({
       ...prev,
       documents: prev.documents.filter((doc, i) => {
         if (doc.category !== category) return true
-
         const categoryIndex = prev.documents
           .slice(0, i)
           .filter(item => item.category === category).length
-
         return categoryIndex !== index
       }),
     }))
   }
-
   const handleBankProofUpload = async (file) => {
     const uploaded = await uploadFile(file, 'neuro/employees/private')
     if (!uploaded) return
@@ -1081,7 +1053,6 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
   const clearValidationError = key => {
     setValidationErrors(prev => {
       if (!prev[key]) return prev
-
       const updated = { ...prev }
       delete updated[key]
       return updated
@@ -1103,29 +1074,22 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
       return
     }
     const errors = validateEmployeeForm(form)
-
     setValidationErrors(errors)
-
     if (Object.keys(errors).length > 0) {
       setError('')
-
       const firstErrorKey = Object.keys(errors)[0]
-
       requestAnimationFrame(() => {
         const invalidField = document.querySelector(
           `[data-validation-field="${firstErrorKey}"]`
         )
-
         if (invalidField) {
           invalidField.scrollIntoView({
             behavior: 'smooth',
             block: 'center',
           })
-
           invalidField.focus({ preventScroll: true })
         }
       })
-
       return
     }
     // Client Servicing users can have at most MAX_CS_BRANDS brands (the server enforces this too).
@@ -1135,9 +1099,10 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
         ? `A Client Servicing user can have at most ${MAX_CS_BRANDS} brands. Remove ${brandCount - MAX_CS_BRANDS} in Responsibilities → Assigned Brands.`
         : ''
     if (validationMessage) {
+    {/*if (validationMessage) {
       setError(validationMessage)
       return
-    }
+    */}
     const payload = {
       ...form,
       name: form.name.trim(),
@@ -1508,7 +1473,6 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                 />
               ))}
             </div>
-
           </Section>
           <Section title="02 · Employment Details" icon={BriefcaseBusiness}>
             <div className={form.employment.type === 'Internship' ? 'hr-form-row-2' : 'hr-form-row-1'}>
@@ -1555,7 +1519,6 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                   users,
                   form.employment.department
                 )
-
                 return (
                   <>
                     <Field
@@ -1569,7 +1532,6 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                         required={!isAdminMode && !customDepartmentMode}
                         onChange={e => {
                           const value = e.target.value
-
                           if (value === 'Other') {
                             setCustomDepartmentMode(true)
                             updateEmployment('department', '')
@@ -1585,7 +1547,6 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                         ))}
                       </select>
                     </Field>
-
                     {customDepartmentMode && (
                       <Input
                         label="Custom Department Name"
@@ -1683,7 +1644,6 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
               onChange={value => updateResponsibilities('assignedBrands', value)}
               {...lk('responsibilities.assignedBrands')}
             />
-
           </Section>
           <Section title="04 · Payroll & Compensation" icon={Wallet}>
             <Select
@@ -1815,10 +1775,7 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
               validationKey="statutory.accountNumber"
               onErrorClear={clearValidationError}
             />
-            <Input label="IFSC Code" value={form.statutory.ifsc} onChange={value => updateStatutory('ifsc', value.toUpperCase())} {...lk('statutory.ifsc')}
-              error={validationErrors['statutory.accountNumber']}
-              validationKey="statutory.accountNumber"
-              onErrorClear={clearValidationError} />
+            <Input label="IFSC Code" value={form.statutory.ifsc} onChange={value => updateStatutory('ifsc', value.toUpperCase())} {...lk('statutory.ifsc')} error={validationErrors['statutory.ifsc']} validationKey="statutory.ifsc" onErrorClear={clearValidationError} />
             <Input
               label="Branch Name"
               value={form.statutory.branchName}
@@ -1830,12 +1787,10 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
               {form.statutory.bankProof?.name && <small>{form.statutory.bankProof.name}</small>}
             </Field>
           </Section>
-
           <Section title="06 · Employee Documents" icon={FileText}>
             {documentTypes.map(category => {
               const multipleAllowed = multipleDocumentCategories.includes(category)
               const docs = form.documents.filter(item => item.category === category)
-
               const uploadButton = (label, key) => (
                 <div className="hr-document-add-wrap" key={key}>
                   <button
@@ -1858,12 +1813,10 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                   />
                 </div>
               )
-
               return (
                 <Field label={category} key={category}>
                   <div className="hr-document-upload">
                     {docs.length === 0 && uploadButton('Upload Document', 'initial')}
-
                     {docs.map((doc, index) => (
                       <div
                         className="hr-document-file-row"
@@ -1880,11 +1833,9 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                             </small>
                           </div>
                         </div>
-
                         <div className="hr-document-file-actions">
                           {multipleAllowed && index === docs.length - 1 &&
                             uploadButton('Add PDF', `add-${index}`)}
-
                           <button
                             type="button"
                             className="hr-document-remove"
@@ -1896,10 +1847,8 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                         </div>
                       </div>
                     ))}
-
                     {!multipleAllowed && docs.length > 0 &&
                       uploadButton('Replace Document', 'replace')}
-
                     <small>
                       {multipleAllowed
                         ? 'You can add multiple PDF files one by one.'
@@ -1909,19 +1858,15 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                 </Field>
               )
             })}
-
             <Select label="Background Verification" value={form.verification.status} options={['Pending', 'In Progress', 'Verify +', 'Verified -']} onChange={value => updateVerification('status', value)} {...lk('verification.status')} />
-
             <Field label="Verified By">
               <select value={form.verification.verifiedBy || ''} onChange={e => updateVerification('verifiedBy', e.target.value)}>
                 <option value="">Select verifier</option>
                 {managerOptions}
               </select>
             </Field>
-
             <Input label="Verification Date" type="date" value={form.verification.verificationDate} onChange={value => updateVerification('verificationDate', value)} {...lk('verification.verificationDate')} />
           </Section>
-
           <Section title="07 · Assets & Equipment" icon={Laptop}>
             <div className="hr-assets-area">
               <button type="button" className="hr-add-asset" onClick={addAsset}>
@@ -2042,10 +1987,8 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
               error={validationErrors['hrNotes.previousCTC']}
               validationKey="hrNotes.previousCTC"
               onErrorClear={clearValidationError} />
-
             <Textarea label="Reason to leave previous job" value={form.hrNotes.internalRemarks} onChange={value => updateHrNotes('internalRemarks', value)} {...lk('hrNotes.internalRemarks')} />
             <Textarea label="HR Notes" value={form.hrNotes.notes} onChange={value => updateHrNotes('notes', value)} {...lk('hrNotes.notes')} />
-
           </Section>
           {error && <div className="hr-form-error">{error}</div>}
           <div className="hr-modal-footer">

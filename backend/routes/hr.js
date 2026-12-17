@@ -375,7 +375,10 @@ router.get('/users/:id/edit-history', async (req, res, next) => {
 router.post('/upload', upload.single('file'), async (req, res, next) => {
   try {
     if (!req.file) {
-      return res.status(400).json({ message: 'Please select a file' })
+      return res.status(400).json({ message: 'Please select a valid file' })
+    }
+    if (!req.file.size) {
+      return res.status(400).json({ message: 'Uploaded file is empty' })
     }
     const folder = String(req.body.folder || 'neuro/employees')
     const uploaded = await uploadToCloudinary(req.file, folder)
@@ -384,4 +387,5 @@ router.post('/upload', upload.single('file'), async (req, res, next) => {
     next(error)
   }
 })
+
 export default router
