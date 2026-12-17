@@ -1,13 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as echarts from 'echarts/core'
-import { BarChart, LineChart, PieChart } from 'echarts/charts'
+import { BarChart, PieChart } from 'echarts/charts'
 import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 
-echarts.use([BarChart, LineChart, PieChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer])
+echarts.use([BarChart, PieChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer])
 
 const COLORS = { present: '#22a447', half: '#dfa51f', absent: '#e5484d', rate: '#6366f1' }
 const LABEL = { present: 'Present', half: 'Half day', absent: 'Absent' }
+const TOP = { present: '#4ade80', half: '#fbbf24', absent: '#fb7185' }
+const grad = (k) =>
+  new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+    { offset: 0, color: TOP[k] },
+    { offset: 1, color: COLORS[k] },
+  ])
 
 const longDay = (value) =>
   new Date(`${value}T12:00:00`).toLocaleDateString('en-IN', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })
@@ -94,6 +100,7 @@ function EChart({ option, height, label }) {
 // Daily stacked bars + attendance-rate line, and an overall donut with the key facts.
 export default function AttendanceCharts({
   rows,
+  month,
   overviewTitle = 'Month overview',
   overviewNote = 'All working days',
   emptyText = 'No attendance data for this month.',
@@ -116,6 +123,15 @@ export default function AttendanceCharts({
         }
       }
     }
+    // In the monthly view, days the data skips (weekly offs) still get an empty slot so 1..30/31 all show.
+    if (month && map.size > 0) {
+      const [y, m] = month.split('-').map(Number)
+      const last = new Date(y, m, 0).getDate()
+      for (let n = 1; n <= last; n += 1) {
+        const date = `${month}-${String(n).padStart(2, '0')}`
+        if (!map.has(date)) map.set(date, { date, present: 0, half: 0, absent: 0, late: 0, off: true })
+      }
+    }
     const list = [...map.values()]
       .sort((a, b) => a.date.localeCompare(b.date))
       .map((d) => {
@@ -123,7 +139,7 @@ export default function AttendanceCharts({
         return { ...d, total, rate: pctOf(d.present + d.half, total) }
       })
     return { days: list, totals: sum, late: lateCount }
-  }, [rows])
+  }, [rows, month])
 
   const grand = totals.present + totals.half + totals.absent
   const ink = dark ? '#9098a5' : '#6b7280'
@@ -135,11 +151,12 @@ export default function AttendanceCharts({
   const facts = useMemo(() => {
     if (days.length === 0) return null
     const withPeople = days.filter((d) => d.total > 0)
+    const workingDays = days.filter((d) => !d.off).length
     if (withPeople.length === 0) return null
     const best = withPeople.reduce((a, b) => (b.rate > a.rate ? b : a))
     const worst = withPeople.reduce((a, b) => (b.rate < a.rate ? b : a))
     const avg = pctOf(totals.present + totals.half, grand)
-    return { best, worst, avg, workingDays: days.length }
+    return { best, worst, avg, workingDays }
   }, [days, totals, grand])
 
   const barOption = useMemo(() => {
@@ -156,8 +173,8 @@ export default function AttendanceCharts({
       animationDelay: (i) => Math.min(i * 35, 420),
       animationDurationUpdate: 500,
       textStyle: { fontFamily: 'inherit' },
-      grid: { left: 36, right: 40, top: 36, bottom: 8, containLabel: true },
-      legend: { top: 0, right: 0, itemWidth: 10, itemHeight: 10, itemGap: 14, textStyle: { color: ink, fontSize: 12 } },
+      grid: { left: 4, right: 8, top: 34, bottom: 4, containLabel: true },
+      legend: { top: 0, right: 0, icon: 'circle', itemWidth: 8, itemHeight: 8, itemGap: 16, textStyle: { color: ink, fontSize: 12 } },
       tooltip: {
         trigger: 'axis',
         axisPointer: { type: 'shadow', shadowStyle: { color: dark ? 'rgba(255,255,255,0.05)' : 'rgba(15,23,42,0.05)' } },
@@ -169,10 +186,9 @@ export default function AttendanceCharts({
           const d = days[params[0].dataIndex]
           return `<div style="min-width:190px">
             <div style="font-weight:600;margin-bottom:4px">${longDay(d.date)}</div>
-            ${tipRow(COLORS.present, 'Present', d.present, d.total)}
-            ${tipRow(COLORS.half, 'Half day', d.half, d.total)}
-            ${tipRow(COLORS.absent, 'Absent', d.absent, d.total)}
-            <div style="margin-top:6px;padding-top:6px;border-top:1px solid ${line}">
+            ${d.off ? '<div style="opacity:.65">Day off · no attendance counted</div>' : ''}
+            ${d.off ? '' : tipRow(COLORS.present, 'Present', d.present, d.total) + tipRow(COLORS.half, 'Half day', d.half, d.total) + tipRow(COLORS.absent, 'Absent', d.absent, d.total)}
+            <div style="${d.off ? 'display:none;' : ''}margin-top:6px;padding-top:6px;border-top:1px solid ${line}">
               <div style="display:flex;justify-content:space-between;gap:18px"><span>Employees counted</span><b>${d.total}</b></div>
               <div style="display:flex;justify-content:space-between;gap:18px;margin-top:3px"><span>Late remarks</span><b>${d.late}</b></div>
               <div style="display:flex;justify-content:space-between;gap:18px;margin-top:3px"><span>Attendance rate</span><b style="color:${COLORS.rate}">${d.rate}%</b></div>
@@ -190,66 +206,40 @@ export default function AttendanceCharts({
           // Up to a month of days: show every day's label. Longer ranges thin out automatically.
           fontSize: dense ? 10 : 11,
           interval: days.length <= 31 ? 0 : 'auto',
-          hideOverlap: days.length > 31,
+          hideOverlap: false,
           formatter: (v) => (dense ? String(Number(v.slice(8))) : shortDay(v).replace(',', '').split(' ').join('\n')),
         },
       },
-      yAxis: [
-        {
-          type: 'value',
-          minInterval: 1,
-          name: 'Employees',
-          nameTextStyle: { color: ink, fontSize: 11, align: 'left' },
-          axisLabel: { color: ink, fontSize: 11 },
-          splitLine: { lineStyle: { color: line } },
-        },
-        {
-          type: 'value',
-          min: 0,
-          max: 100,
-          interval: 25,
-          axisLabel: { color: ink, fontSize: 11, formatter: '{value}%' },
-          splitLine: { show: false },
-        },
-      ],
+      yAxis: {
+        type: 'value',
+        minInterval: 1,
+        axisLabel: { color: ink, fontSize: 11 },
+        splitLine: { lineStyle: { color: line, type: 'dashed' } },
+      },
       // Only the top segment of each stack gets rounded corners.
       series: [
         {
-          name: 'Present', type: 'bar', stack: 'day', barMaxWidth: 34,
-          itemStyle: { color: COLORS.present }, emphasis: { focus: 'series' },
-          data: days.map((d) => ({ value: d.present, itemStyle: { borderRadius: d.half === 0 && d.absent === 0 ? [6, 6, 0, 0] : [0, 0, 0, 0] } })),
+          name: 'Present', type: 'bar', stack: 'day', barMaxWidth: 26, barCategoryGap: '26%',
+          itemStyle: { color: grad('present') }, emphasis: { focus: 'series' },
+          data: days.map((d) => ({ value: d.present, itemStyle: { borderRadius: d.half === 0 && d.absent === 0 ? [7, 7, 0, 0] : [0, 0, 0, 0] } })),
         },
         {
-          name: 'Half day', type: 'bar', stack: 'day', barMaxWidth: 34,
-          itemStyle: { color: COLORS.half }, emphasis: { focus: 'series' },
-          data: days.map((d) => ({ value: d.half, itemStyle: { borderRadius: d.absent === 0 ? [6, 6, 0, 0] : [0, 0, 0, 0] } })),
+          name: 'Half day', type: 'bar', stack: 'day', barMaxWidth: 26,
+          itemStyle: { color: grad('half') }, emphasis: { focus: 'series' },
+          data: days.map((d) => ({ value: d.half, itemStyle: { borderRadius: d.absent === 0 ? [7, 7, 0, 0] : [0, 0, 0, 0] } })),
         },
         {
           name: 'Absent',
           type: 'bar',
           stack: 'day',
-          barMaxWidth: 34,
-          itemStyle: { color: COLORS.absent, borderRadius: [6, 6, 0, 0] },
+          barMaxWidth: 26,
+          itemStyle: { color: grad('absent'), borderRadius: [7, 7, 0, 0] },
           emphasis: { focus: 'series' },
           data: days.map((d) => d.absent),
         },
-        {
-          name: 'Attendance rate',
-          type: 'line',
-          yAxisIndex: 1,
-          smooth: true,
-          symbol: 'circle',
-          symbolSize: 7,
-          showSymbol: !dense,
-          lineStyle: { width: 2.5, color: COLORS.rate },
-          itemStyle: { color: COLORS.rate, borderColor: surface, borderWidth: 2 },
-          animationDuration: 1000,
-          animationDelay: (i) => 300 + Math.min(i * 30, 430),
-          data: days.map((d) => d.rate),
-        },
       ],
     }
-  }, [days, animate, dark, ink, strong, line, surface])
+  }, [days, animate, dark, ink, strong, line])
 
   const donutOption = useMemo(() => ({
     animation: animate,
@@ -290,12 +280,12 @@ export default function AttendanceCharts({
       <section className="att-chart att-chart--bars">
         <header>
           <strong>Daily attendance</strong>
-          <span>Employees per day · line shows attendance rate</span>
+          <span>Employees per day</span>
         </header>
         {days.length === 0 ? (
           <p className="muted att-chart__empty">{emptyText}</p>
         ) : (
-          <EChart option={barOption} height={210} label="Daily attendance chart" />
+          <EChart option={barOption} height={240} label="Daily attendance chart" />
         )}
       </section>
 
@@ -307,7 +297,7 @@ export default function AttendanceCharts({
         <div className="att-donut__row">
           <div className="att-donut__wrap">
             {/* Remounts when real data lands (or clears) so the slice expansion only plays then. */}
-            <EChart key={grand ? 'data' : 'empty'} option={donutOption} height={122} label="Attendance split" />
+            <EChart key={grand ? 'data' : 'empty'} option={donutOption} height={140} label="Attendance split" />
             <div className="att-donut__center" aria-hidden="true">
               <strong><AnimatedNumber value={pctOf(totals.present, grand)} format={fmtPct} /></strong>
               <span>present</span>
@@ -329,8 +319,6 @@ export default function AttendanceCharts({
             <div className="att-fact-tile" style={{ '--att-delay': '0ms' }}><dt>Working days</dt><dd><AnimatedNumber value={facts.workingDays} /></dd></div>
             <div className="att-fact-tile" style={{ '--att-delay': '60ms' }}><dt>Avg attendance</dt><dd><AnimatedNumber value={facts.avg} format={fmtPct} /></dd></div>
             <div className="att-fact-tile" style={{ '--att-delay': '120ms' }}><dt>Late remarks</dt><dd><AnimatedNumber value={late} /></dd></div>
-            <div className="att-fact-line" style={{ '--att-delay': '180ms' }}><dt>Best day</dt><dd>{shortDay(facts.best.date)} · <AnimatedNumber value={facts.best.rate} format={fmtPct} /></dd></div>
-            <div className="att-fact-line" style={{ '--att-delay': '240ms' }}><dt>Lowest day</dt><dd>{shortDay(facts.worst.date)} · <AnimatedNumber value={facts.worst.rate} format={fmtPct} /></dd></div>
           </dl>
         )}
       </section>

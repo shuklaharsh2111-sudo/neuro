@@ -1159,3 +1159,10 @@ html[data-theme='dark'] .att-page .att-fact-tile { background: #202227; }
 @media (prefers-reduced-motion: reduce) {
   .att-page .att-charts--compact { animation: none; }
 }
+
+/* Attendance charts: softer, roomier look */
+.att-page .att-charts--compact { border-radius: 16px; box-shadow: 0 4px 18px rgba(15, 23, 42, 0.06); padding: 18px 20px; }
+.att-page .att-charts--compact .att-chart header strong { font-size: 15px; letter-spacing: -0.2px; }
+.att-page .att-charts--compact .att-facts--compact .att-fact-tile { background: linear-gradient(180deg, #f8f9fb, #f1f3f6); }
+html[data-theme='dark'] .att-page .att-charts--compact .att-facts--compact .att-fact-tile { background: #23262d; }
+.att-page .att-charts--compact .att-legend--rows li { font-weight: 500; }
