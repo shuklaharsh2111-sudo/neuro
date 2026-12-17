@@ -4,6 +4,7 @@ import connectDB from './config/db.js'
 import User from './models/User.js'
 import Task from './models/Task.js'
 import Company from './models/Company.js'
+import { generateEmployeeId } from './utils/employees.js'
 
 const daysFromNow = (d) => {
   const date = new Date()
@@ -14,11 +15,12 @@ const daysFromNow = (d) => {
 await connectDB()
 
 await Task.deleteMany({})
-await User.deleteMany({ email: { $in: ['demo@neuro.com', 'manager@neuro.com', 'admin@neuro.com', 'hr@neuro.com'] } })
+await User.deleteMany({ email: { $in: ['demo@neuro.com', 'manager@neuro.com', 'admin@neuro.com', 'hr@neuro.com', 'client@neuro.com'] } })
 
 await User.create({
   name: 'Neuro Admin',
   email: 'admin@neuro.com',
+  employeeId: await generateEmployeeId(),
   password: 'admin1234',
   role: 'admin',
 })
@@ -26,20 +28,32 @@ await User.create({
 await User.create({
   name: 'Neha Kapoor',
   email: 'hr@neuro.com',
+  employeeId: await generateEmployeeId(),
   password: 'hr123456',
   role: 'hr',
   employment: { department: 'HR', designation: 'HR Manager' },
 })
 
+// Client Servicing: a regular employee whose department lets them create tasks (see canCreateTask in routes/tasks.js).
+await User.create({
+  name: 'Riya Desai',
+  email: 'client@neuro.com',
+  employeeId: await generateEmployeeId(),
+  password: 'client123',
+  employment: { department: 'Client Servicing', designation: 'Client Servicing Executive' },
+})
+
 const manager = await User.create({
   name: 'Priya Mehta',
   email: 'manager@neuro.com',
+  employeeId: await generateEmployeeId(),
   password: 'manager123',
 })
 
 const demo = await User.create({
   name: 'Aarav Sharma',
   email: 'demo@neuro.com',
+  employeeId: await generateEmployeeId(),
   password: 'demo1234',
   manager: manager._id,
 })

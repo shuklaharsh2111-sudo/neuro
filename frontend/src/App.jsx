@@ -126,7 +126,15 @@ function App() {
           <main className="content">
             {activeSection === 'dashboard' && (
               <>
-                <AnnouncementFeed />
+                <section className="brands-top">
+                  <h2 className="section-title">Brands</h2>
+                  <CompanyLogos
+                    user={user}
+                    companies={companies}
+                    tasks={tasks}
+                    onTaskSaved={load}
+                  />
+                </section>
 
                 <div className="dashboard-divider" />
 
@@ -141,15 +149,7 @@ function App() {
 
                 <div className="dashboard-divider" />
 
-                <section>
-                  <h2 className="section-title">Active Brands</h2>
-                  <CompanyLogos
-                    user={user}
-                    companies={companies}
-                    tasks={tasks}
-                    onTaskSaved={load}
-                  />
-                </section>
+                <AnnouncementFeed />
               </>
             )}
 

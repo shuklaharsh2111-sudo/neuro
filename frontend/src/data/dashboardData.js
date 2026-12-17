@@ -75,3 +75,37 @@ export function getAutoPriority(dueDate, status = 'new') {
 
   return { key, days, overdue: days < 0, ...PRIORITY_META[key] }
 }
+
+// ---------- Brand health (drives the colour of each brand's ring) ----------
+export const HEALTH_META = {
+  healthy: { label: 'Healthy', color: '#22a447' },
+  watch: { label: 'Needs attention', color: '#e6a100' },
+  critical: { label: 'At risk', color: '#e5484d' },
+  idle: { label: 'No tasks yet', color: '#9ca3af' },
+}
+
+// Green:  nothing overdue (or every task is finished).
+// Amber:  1-2 overdue tasks, or 2+ tasks due within 2 days.
+// Red:    3+ overdue tasks, or 40%+ of the open tasks are overdue.
+// Grey:   the brand has no tasks yet.
+export function getBrandHealth(list, companyId) {
+  const mine = list.filter((t) => t.company === companyId)
+  const open = mine.filter(isOpen)
+  const overdue = open.filter((t) => t.dueDate && daysRemaining(t.dueDate) < 0).length
+  const dueSoon = open.filter((t) => {
+    if (!t.dueDate) return false
+    const d = daysRemaining(t.dueDate)
+    return d >= 0 && d <= 2
+  }).length
+
+  let key = 'healthy'
+  if (mine.length === 0) key = 'idle'
+  else if (overdue >= 3 || (open.length > 0 && overdue / open.length >= 0.4)) key = 'critical'
+  else if (overdue >= 1 || dueSoon >= 2) key = 'watch'
+
+  const detail =
+    key === 'idle'
+      ? 'No tasks yet'
+      : `${overdue} overdue · ${dueSoon} due soon · ${open.length} open of ${mine.length}`
+  return { key, ...HEALTH_META[key], overdue, dueSoon, open: open.length, total: mine.length, detail }
+}
