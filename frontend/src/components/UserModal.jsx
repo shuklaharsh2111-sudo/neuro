@@ -839,18 +839,24 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
   const basicSalary = grossSalary * 0.5
   const hra = basicSalary * 0.5
   const specialAllowance = basicSalary * 0.5
+
   const professionalTax = (() => {
     const gender = form.personal.gender
+
     if (gender === 'Male') {
       if (grossSalary <= 7500) return 0
       if (grossSalary <= 10000) return 175
       return 200
     }
+
     if (gender === 'Female') {
-      return grossSalary <= 25000 ? 175 : 200
+      if (grossSalary <= 25000) return 0
+      return 200
     }
+
     return 0
   })()
+
   const annualPT = professionalTax > 0 ? professionalTax * 11 + 300 : 0
   const annualGross = grossSalary * 12
   const monthlyNet = grossSalary - professionalTax
