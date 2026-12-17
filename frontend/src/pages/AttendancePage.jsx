@@ -503,7 +503,7 @@ function PeriodAttendance({ base, mode }) {
 
       {error && <p className="form-error" role="alert">{error}</p>}
 
-      {mode === 'monthly' && <AttendanceCharts rows={shown} />}
+      {mode === 'monthly' && <AttendanceCharts rows={shown} month={month} />}
       {mode === 'week' && !singleDay && (
         <AttendanceCharts
           rows={shown}

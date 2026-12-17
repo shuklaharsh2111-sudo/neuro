@@ -152,6 +152,7 @@ const OPEN_FIELDS = new Set([
   'documents',
   'employment.status',
   'statutory.bankProof',
+  'responsibilities.assignedBrands', // brands can be re-assigned any time (max 5 for Client Servicing)
 ])
 
 const isEmpty = (value) => {
@@ -165,7 +166,7 @@ const isEmpty = (value) => {
 }
 
 const keepFilled = (existing, incoming, path) => {
-  if (OPEN_FIELDS.has(path)) return incoming
+  if (OPEN_FIELDS.has(path)) return incoming === undefined ? existing : incoming
   if (incoming === undefined) return existing
 
   // Lists of records (assets): saved rows keep their filled values, new rows can be added.

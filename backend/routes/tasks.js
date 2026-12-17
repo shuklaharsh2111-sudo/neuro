@@ -10,6 +10,7 @@ import User from '../models/User.js'
 import Company from '../models/Company.js'
 import { protect } from '../middleware/auth.js'
 import { superAdminConfig } from '../utils/superAdmin.js'
+import { isBrandRestricted, assignedBrandKeys, brandKey } from '../utils/clientServicing.js'
 
 const router = Router()
 router.use(protect)
@@ -463,6 +464,12 @@ router.post('/', async (req, res) => {
   const body = req.body || {}
   if (!text(body.title)) throw bad('Title is required')
   if (!body.company) throw bad('Choose a brand for this task')
+  if (isBrandRestricted(req.user)) {
+    const brand = validId(body.company) ? await Company.findById(body.company).select('name') : null
+    if (!brand || !assignedBrandKeys(req.user).includes(brandKey(brand.name))) {
+      return res.status(403).json({ message: 'This brand is not assigned to you. Ask an admin to assign it.' })
+    }
+  }
 
   const fields = await readFields(body)
   requireBrief(fields)

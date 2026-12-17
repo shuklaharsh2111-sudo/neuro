@@ -93,4 +93,6 @@ activate/deactivate, delete) with a compact form. Payroll, documents and other e
 
 `npm run seed` also creates **hr@neuro.com / hr123456** (change it after first login).
 
+`npm run seed` also creates a Client Servicing user, **client@neuro.com / client123** (change it after first login). Client Servicing employees can create tasks, like admins.
+
 HR API (HR or admin): `GET /api/hr/dashboard`, `GET|POST /api/hr/users`, `PATCH /api/hr/users/:id`, `POST /api/hr/upload`.

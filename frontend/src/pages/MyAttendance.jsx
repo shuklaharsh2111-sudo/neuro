@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { Plus, RefreshCw, X } from 'lucide-react'
 import HolidayCalendar from '../components/HolidayCalendar'
 import LeaveDetailsModal from '../components/LeaveDetailsModal'
+import MyMonthlyChart from '../components/MyMonthlyChart'
 import { leaveTypeLabel } from '../utils/leaveTypes'
 import '../styles/myAttendance.css'
 
@@ -330,6 +331,7 @@ function MonthlyView({ data }) {
         <div><h2>Monthly Attendance</h2><p>Daily attendance records and working hours</p></div>
         <span>{data?.month || ''}</span>
       </div>
+      <MyMonthlyChart month={data?.month} days={data?.days || []} />
       <AttendanceTable days={data?.days || []} />
     </section>
   )

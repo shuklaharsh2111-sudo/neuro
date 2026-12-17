@@ -7,6 +7,7 @@ import UsersOverview from '../components/admin/users/UsersOverview'
 import UsersToolbar from '../components/admin/users/UsersToolbar'
 import UsersList from '../components/admin/users/UsersList'
 import ChangePasswordModal from '../components/admin/users/ChangePasswordModal'
+import AssignBrandsModal from '../components/admin/users/AssignBrandsModal'
 import ActionRequestModal from '../components/ActionRequestModal'
 import '../styles/admin.css'
 import '../styles/adminusers.css'
@@ -22,6 +23,7 @@ export default function AdminPanel() {
   const [adding, setAdding] = useState(false)
   const [editUser, setEditUser] = useState(null)
   const [pwTarget, setPwTarget] = useState(null)
+  const [assignUser, setAssignUser] = useState(null)
   const [actionTarget, setActionTarget] = useState(null) // { user, action }
   return (
     <div className="admin-window au-page">
@@ -52,6 +54,10 @@ export default function AdminPanel() {
             monthlyAttendance={monthlyAttendance}
             onClearFilters={clearFilters}
             onEdit={setEditUser}
+            onAssign={u => {
+              clearNotes()
+              setAssignUser(u)
+            }}
             onChangePassword={u => {
               setPwTarget(u)
               clearNotes()
@@ -88,6 +94,17 @@ export default function AdminPanel() {
           onSaved={async saved => {
             setAdding(false)
             await onSaved(saved, false)
+          }}
+        />
+      )}
+      {assignUser && (
+        <AssignBrandsModal
+          key={assignUser.id}
+          user={assignUser}
+          onClose={() => setAssignUser(null)}
+          onSaved={async saved => {
+            setAssignUser(null)
+            await onSaved(saved, true)
           }}
         />
       )}

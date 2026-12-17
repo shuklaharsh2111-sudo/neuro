@@ -5,8 +5,8 @@ import NewTaskModal from './NewTaskModal'
 import TaskCards from './TaskCards'
 import ConfirmMoveModal from './ConfirmMoveModal'
 import axios from 'axios'
-import { getTaskStats, getCompanyOverdueTasks } from '../data/dashboardData'
-import { canCreateTask } from '../utils/roles'
+import { getTaskStats, getCompanyOverdueTasks, getBrandHealth, HEALTH_META } from '../data/dashboardData'
+import { canCreateTask, isBrandRestricted } from '../utils/roles'
 
 const STATUS_COLUMNS = [
   { status: 'new', stat: 'new', label: 'New', icon: CirclePlus },
@@ -46,10 +46,10 @@ function CompanyLogo({ company }) {
 }
 
 export default function CompanyLogos({ user, companies = [], tasks = [], onTaskSaved }) {
-  // First company is open by default so the section never looks empty.
   // `pickedId` is undefined until the person clicks a logo; null means they closed the panel.
   const [pickedId, setPickedId] = useState(undefined)
-  const selectedId = pickedId === undefined ? (companies[0]?.id ?? null) : pickedId
+  // Brands now sit at the very top of the dashboard, so the detail panel starts closed and opens on click.
+  const selectedId = pickedId === undefined ? null : pickedId
   const [showOverdue, setShowOverdue] = useState(true)
   const [showBoxes, setShowBoxes] = useState(true)
   const [showNewTask, setShowNewTask] = useState(false)
@@ -143,13 +143,32 @@ export default function CompanyLogos({ user, companies = [], tasks = [], onTaskS
   ]
 
   if (companies.length === 0) {
-    return <p className="company-toast__none">No brands yet. An admin can add brands from the Admin panel.</p>
+    return (
+      <p className="company-toast__none">
+        {isBrandRestricted(user)
+          ? 'No brands are assigned to you yet. Ask an admin to assign up to 5 brands.'
+          : 'No brands yet. An admin can add brands from the Admin panel.'}
+      </p>
+    )
   }
+
+  const selectedHealth = selected ? getBrandHealth(tasks, selected.id) : null
 
   return (
     <div>
+      <ul className="health-legend" aria-label="Brand health colours">
+        {Object.entries(HEALTH_META).map(([key, meta]) => (
+          <li key={key}>
+            <i style={{ background: meta.color }} />
+            {meta.label}
+          </li>
+        ))}
+      </ul>
+
       <div className="company-logos" ref={rowRef}>
-        {companies.map((company) => (
+        {companies.map((company) => {
+          const health = getBrandHealth(tasks, company.id)
+          return (
           <button
             key={company.id}
             ref={(el) => {
@@ -159,13 +178,18 @@ export default function CompanyLogos({ user, companies = [], tasks = [], onTaskS
             className={`company-logo${selectedId === company.id ? ' company-logo--active' : ''}`}
             onClick={() => select(company.id)}
             aria-pressed={selectedId === company.id}
-            aria-label={company.name}
-            title={company.name}
+            aria-label={`${company.name}, ${health.label}`}
+            title={`${company.name} · ${health.label} · ${health.detail}`}
+            style={{ '--health': health.color }}
           >
-            <CompanyLogo company={company} />
+            <span className={`company-logo__ring company-logo__ring--${health.key}`}>
+              <CompanyLogo company={company} />
+              {health.overdue > 0 && <b className="company-logo__count">{health.overdue}</b>}
+            </span>
             <span className="company-logo__name">{company.name}</span>
           </button>
-        ))}
+          )
+        })}
       </div>
 
       {selected && (
@@ -180,8 +204,13 @@ export default function CompanyLogos({ user, companies = [], tasks = [], onTaskS
             <span className="company-toast__arrow" ref={arrowRef} />
 
             <div className="company-toast__head">
-              <h3>{selected.name}</h3>
-              <span>{stats.total} tasks in total</span>
+              <h3>
+                {selected.name}
+                <em className="health-chip" style={{ '--health': selectedHealth.color }}>
+                  {selectedHealth.label}
+                </em>
+              </h3>
+              <span>{stats.total} tasks in total · {selectedHealth.detail}</span>
             </div>
 
             <div className="company-toast__summary">

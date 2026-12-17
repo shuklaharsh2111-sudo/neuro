@@ -437,3 +437,10 @@
   border-color: #dc3545 !important;
   box-shadow: 0 0 0 3px rgba(220, 53, 69, 0.14);
 }
+/* Assigned brands: counter + limit state (Client Servicing max 5) */
+.brand-limit { margin: 0 0 8px; font-size: 12px; color: #8b93a1; }
+.brand-limit b { color: var(--text-h); font-variant-numeric: tabular-nums; }
+.brand-limit--full { color: #b7791f; }
+.brand-limit--over { color: #e5484d; font-weight: 600; }
+.hr-checkbox--blocked { opacity: 0.45; cursor: not-allowed; }
+.hr-checkbox--blocked input { cursor: not-allowed; }

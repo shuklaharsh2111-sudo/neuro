@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import axios from 'axios'
+import { MAX_CS_BRANDS, isClientServicingDept } from '../utils/roles'
 import '../styles/usermodal.css'
 import { ROLES, getId, roleLabel } from './admin/users/userHelpers'
 import { X, Plus, Trash2, UserRound, BriefcaseBusiness, Wallet, FileText, Laptop, ClipboardList } from 'lucide-react'
@@ -134,7 +135,7 @@ const formatStamp = value => {
 }
 // Filled details are locked when editing; only uploads (documents, photo, bank proof) and
 // still-empty fields can change. Workflow fields stay editable: role, status and BGV.
-const LOCK_EXEMPT = ['role', 'password', 'avatar', 'verification', 'employment.status', 'statutory.bankProof', 'documents']
+const LOCK_EXEMPT = ['role', 'password', 'avatar', 'verification', 'employment.status', 'statutory.bankProof', 'documents', 'responsibilities.assignedBrands']
 // Form field -> name it is saved under (the edit history records the saved name).
 const SAVED_AS = {
   'personal.personalMobile': 'personal.mobile',
@@ -442,17 +443,29 @@ function MultiSelect({ label, options, value = [], onChange, locked, trail }) {
     </Field>
   )
 }
-function BrandMultiSelect({ label, options = [], value = [], onChange, locked, trail }) {
+function BrandMultiSelect({ label, options = [], value = [], onChange, locked, trail, max = null }) {
   const allBrands = [...new Set([...options, ...value])]
+  const full = max !== null && value.length >= max
+  const over = max !== null && value.length > max
   return (
     <Field label={label} as="div" locked={locked} trail={trail}>
+      {max !== null && (
+        <p className={`brand-limit${over ? ' brand-limit--over' : full ? ' brand-limit--full' : ''}`}>
+          <b>{value.length} / {max}</b> brands assigned
+          {over
+            ? ` · remove ${value.length - max} to save`
+            : full
+              ? ' · limit reached'
+              : ' · a Client Servicing user can handle up to ' + max}
+        </p>
+      )}
       <div className="hr-checkbox-list">
         {allBrands.map(brand => (
-          <label className="hr-checkbox" key={brand}>
+          <label className={`hr-checkbox${full && !value.includes(brand) ? ' hr-checkbox--blocked' : ''}`} key={brand}>
             <input
               type="checkbox"
               checked={value.includes(brand)}
-              disabled={locked}
+              disabled={locked || (full && !value.includes(brand))}
               onChange={e => {
                 onChange(
                   e.target.checked
@@ -1079,6 +1092,13 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
       })
       return
     }
+    // Client Servicing users can have at most MAX_CS_BRANDS brands (the server enforces this too).
+    const brandCount = new Set((form.responsibilities.assignedBrands || []).map(b => String(b).trim().toLowerCase())).size
+    const validationMessage =
+      isClientServicingDept(form.employment.department) && brandCount > MAX_CS_BRANDS
+        ? `A Client Servicing user can have at most ${MAX_CS_BRANDS} brands. Remove ${brandCount - MAX_CS_BRANDS} in Responsibilities → Assigned Brands.`
+        : ''
+    if (validationMessage) {
     {/*if (validationMessage) {
       setError(validationMessage)
       return
@@ -1618,6 +1638,7 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
             />
             <BrandMultiSelect
               label="Assigned Brands / Accounts"
+              max={isClientServicingDept(form.employment.department) ? MAX_CS_BRANDS : null}
               options={availableBrands.map(brand => brand.name)}
               value={form.responsibilities.assignedBrands}
               onChange={value => updateResponsibilities('assignedBrands', value)}
