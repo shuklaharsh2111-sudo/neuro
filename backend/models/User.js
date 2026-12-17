@@ -93,7 +93,6 @@ const userSchema = new mongoose.Schema(
       functionalManager: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
       workLocation: { type: String, default: 'Mumbai Office' },
     },
-
     responsibilities: {
       primaryRole: { type: String, default: '' },
       keyResponsibilities: { type: [String], default: [] },
@@ -107,7 +106,6 @@ const userSchema = new mongoose.Schema(
         purpose: { type: String, default: '' },
       },
     },
-
     payroll: {
       salaryType: {
         type: String,

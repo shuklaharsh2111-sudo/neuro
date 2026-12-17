@@ -233,7 +233,7 @@ export default function Login() {
           )}
 
           <div className={`lg-field${emailError ? ' has-error' : ''}`}>
-            <label htmlFor="lg-email">Email</label>
+            <label htmlFor="lg-email">Official Email / Email</label>
             <div className="lg-input">
               <Mail size={16} />
               <input
@@ -244,7 +244,7 @@ export default function Login() {
                 value={email}
                 onChange={(e) => { setEmail(e.target.value); if (error) setError('') }}
                 onBlur={() => setTouched((t) => ({ ...t, email: true }))}
-                placeholder="you@company.com"
+                placeholder="Enter your official email or email"
                 autoComplete="username"
                 autoCapitalize="none"
                 spellCheck={false}
