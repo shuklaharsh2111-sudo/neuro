@@ -7,7 +7,6 @@ import App from './App.jsx'
 import Login from './pages/Login.jsx'
 import AdminLayout from './pages/AdminLayout.jsx'
 import AdminPanel from './pages/AdminPanel.jsx'
-import TaskManagement from './pages/TaskManagement.jsx'
 import AttendancePage from './pages/AttendancePage.jsx'
 import AdminCompanies from './pages/AdminCompanies.jsx'
 import AdminAnnouncements from './pages/AdminAnnouncements.jsx'
@@ -26,8 +25,6 @@ createRoot(document.getElementById('root')).render(
         <Route path="/login" element={<Login />} />
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<AdminPanel />} />
-          <Route path="tasks" element={<TaskManagement />} />
-          <Route path="my-tasks" element={<TaskManagement key="mine" view="mine" />} />
           <Route path="attendance" element={<AttendancePage />} />
           <Route path="online" element={<Navigate to="/admin/attendance" replace />} />
           <Route path="companies" element={<AdminCompanies />} />
