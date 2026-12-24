@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Plus, Search } from 'lucide-react'
 import CompanyLogos from './CompanyLogos'
 import NewTaskModal from './NewTaskModal'
+import PerformanceZone from './PerformanceZone'
 import { getCompanyOverdueTasks } from '../data/dashboardData'
 import { canCreateTask } from '../utils/roles'
 import '../styles/taskboard.css'
@@ -81,6 +82,8 @@ export default function TaskBoard({ user, companies = [], tasks = [], onTaskSave
           ? <CompanyLogos user={user} companies={brands} tasks={mine} onTaskSaved={onTaskSaved} />
           : <p className="muted">No brands match.</p>}
       </section>
+
+      <PerformanceZone user={user} companies={companies} tasks={mine} onTaskSaved={onTaskSaved} />
 
       {newFor && (
         <NewTaskModal user={user} company={newFor} onClose={() => setNewFor(null)} onSaved={onTaskSaved} />
