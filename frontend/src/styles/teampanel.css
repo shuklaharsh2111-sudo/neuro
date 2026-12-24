@@ -27,3 +27,14 @@ html[data-theme='dark'] .tp { --tp-bg: #1b1d22; }
 .tp-text small { font-size: 10.5px; color: #64748b; }
 .tp-task i { flex: 0 0 6px; height: 6px; border-radius: 50%; background: var(--stage); }
 @media (max-width: 700px) { .tp-people { flex-direction: column; } .tp-all { flex-basis: auto; padding: 8px; } }
+/* Compact sizing to match the My Team design */
+.tp-members { grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); align-content: center; }
+.tp-member { color: var(--text-h, #0f172a); font-size: 11px; }
+.tp-column { padding: 14px 13px; }
+.tp-photo { flex-basis: 34px; width: 34px; height: 36px; align-self: stretch; }
+.tp-task { min-height: 36px; gap: 8px; border-radius: 8px; }
+.tp-text { font-size: 11px; line-height: 1.35; color: var(--text-h, #0f172a); }
+.tp-text strong { font-weight: 500; }
+.tp-text small { font-size: 9.5px; }
+.tp-all { min-height: 52px; }
+.tp-member { padding: 10px 8px; gap: 6px; }

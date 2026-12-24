@@ -4,6 +4,7 @@ import '../styles/usermodal.css'
 import { ROLES, getId, roleLabel } from './admin/users/userHelpers'
 import { X, Plus, Trash2, UserRound, BriefcaseBusiness, Wallet, FileText, Laptop, ClipboardList } from 'lucide-react'
 import { designationsFor } from '../utils/designations'
+import { isManager } from '../utils/roles'
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const onlyDigits = value => String(value ?? '').replace(/\D/g, '')
 const validateEmployeeForm = form => {
@@ -1112,6 +1113,17 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
   const managerOptions = employeeNames.map(item => (
     <option key={item.id} value={item.id}>{item.label}</option>
   ))
+  // Reporting Manager lists only the manager of the selected department. A department manager may report to anyone.
+  const norm = value => String(value || '').trim().toLowerCase()
+  const department = form.employment.department
+  const reportingOptions = isManager(form.employment)
+    ? employeeOptions
+    : employeeOptions.filter(item => isManager(item.employment) && item.accountStatus !== 'deleted' &&
+        norm(item.employment?.department) === norm(department))
+  const savedManagerId = form.employment.reportingManager
+  // A saved manager from outside the list stays visible, so it is not mistaken for empty.
+  const savedOutsider = employeeOptions.find(item =>
+    getId(item) === savedManagerId && !reportingOptions.includes(item))
   const eyebrow = isAdminMode ? 'NEURO · ADMINISTRATION' : 'NEURO · HUMAN RESOURCES'
   const modalTitle = isAdminMode
     ? (isEdit ? 'Edit User Profile' : 'Add User')
@@ -1456,6 +1468,7 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                         required={!isAdminMode && !customDepartmentMode}
                         onChange={e => {
                           const value = e.target.value
+                          if (!isManager(form.employment) && !isLocked('employment.reportingManager')) updateEmployment('reportingManager', '')
                           // A designation from the old department's list does not carry over.
                           if (designationsFor(form.employment.department).includes(form.employment.designation)) {
                             updateEmployment('designation', '')
@@ -1560,8 +1573,15 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
             <div className="hr-form-row-3">
               <Field label="Reporting Manager" {...lk('employment.reportingManager')}>
                 <select disabled={isLocked('employment.reportingManager')} value={form.employment.reportingManager} onChange={e => updateEmployment('reportingManager', e.target.value)}>
-                  <option value="">Select manager</option>
-                  {managerOptions}
+                  <option value="">
+                    {reportingOptions.length ? 'Select manager' : department ? `No ${department} Manager found` : 'Select a department first'}
+                  </option>
+                  {reportingOptions.map(item => (
+                    <option key={getId(item)} value={getId(item)}>{item.name}{item.employeeId ? ` (${item.employeeId})` : ''}</option>
+                  ))}
+                  {savedOutsider && (
+                    <option value={savedManagerId}>{savedOutsider.name} (current, not this department’s manager)</option>
+                  )}
                 </select>
               </Field>
               <Field label="Functional Manager" {...lk('employment.functionalManager')}>

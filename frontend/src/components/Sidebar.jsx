@@ -43,7 +43,7 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = ''
       ? { id: 'dashboard', label: 'Task Management', icon: ListChecks }
       : { id: 'dashboard', label: 'Dashboard / Overview', icon: LayoutDashboard },
     { id: 'my-tasks', label: 'My Tasks', icon: ClipboardList },
-    ...(isManager(user) ? [{ id: 'team', label: 'Team Panel', icon: Users }] : []),
+    ...(isManager(user) ? [{ id: 'team', label: 'My Team', icon: Users }] : []),
     { id: 'attendance', label: 'Attendance', icon: CalendarDays }
   ]
 

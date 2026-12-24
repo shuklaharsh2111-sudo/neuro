@@ -9,6 +9,7 @@ import companyRoutes from './adminCompanies.js'
 import presenceRoutes from './adminPresence.js'
 import { protect, adminOnly } from '../middleware/auth.js'
 import { isSuperAdminEmail } from '../utils/superAdmin.js'
+import { isManager, canJoinTeam } from '../utils/managers.js'
 import { workforceStats } from '../utils/workforceStats.js'
 import { submitActionRequest, withPendingActions } from '../utils/actionRequests.js'
 import upload from '../middleware/upload.js'
@@ -339,18 +340,20 @@ router.put('/users/:id/team', async (req, res, next) => {
       return res.status(400).json({ message: 'Invalid manager or members' })
     }
     const manager = await User.findById(id)
-    const norm = (v) => String(v || '').trim().toLowerCase()
-    const department = norm(manager?.employment?.department)
-    if (!department || norm(manager.employment.designation) !== `${department} manager`) {
+    if (!isManager(manager)) {
       return res.status(400).json({ message: 'Members can only be assigned to a department manager' })
     }
 
     const wanted = new Set(userIds.map(String).filter((userId) => userId !== String(manager._id)))
-    const users = await User.find({
-      _id: { $ne: manager._id },
+    const found = await User.find({
       $or: [{ _id: { $in: [...wanted] } }, { 'employment.reportingManager': manager._id }, { manager: manager._id }],
     })
-    for (const user of users) {
+    const outsider = found.find((u) => wanted.has(String(u._id)) && !canJoinTeam(u, manager))
+    if (outsider) {
+      return res.status(400).json({ message: `${outsider.name} does not have a ${manager.employment.department} job title, so cannot be in this team` })
+    }
+    // People who cannot be in a team keep their Reporting Manager as it is.
+    for (const user of found.filter((u) => canJoinTeam(u, manager))) {
       const next = wanted.has(String(user._id)) ? manager._id : null
       const before = snapshotUser(user)
       user.set('employment.reportingManager', next)
