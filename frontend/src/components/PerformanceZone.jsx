@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { getBrandHealth, getCompanyOverdueTasks } from '../data/dashboardData'
 import NewTaskModal from './NewTaskModal'
+import TaskCards from './TaskCards'
 
 const ROW = 58
 const REFRESH_MS = 30000
@@ -111,13 +112,10 @@ export default function PerformanceZone({ user, companies, tasks, onTaskSaved })
           <h3>OVERDUE <b>{overdue.length}</b></h3>
           <div className="pz-scroll">
             {overdue.map(({ task, company }) => (
-              <button key={task.id} type="button" className="pz-item" onClick={() => setOpen({ task, company })}>
-                <Logo company={company} />
-                <span>
-                  <strong>{company.name} · {task.title}</strong>
-                  <small>{task.people?.[0]?.name || 'Unassigned'} · {task.daysLate} {task.daysLate === 1 ? 'day' : 'days'} late</small>
-                </span>
-              </button>
+              <div key={task.id} className="pz-task">
+                <span title={company.name}><Logo company={company} /></span>
+                <TaskCards tasks={[task]} onOpen={() => setOpen({ task, company })} />
+              </div>
             ))}
             {!overdue.length && <p className="muted">Nothing overdue.</p>}
           </div>

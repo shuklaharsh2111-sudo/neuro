@@ -55,7 +55,7 @@ html[data-theme='dark'] .tb { --tb-bg: #1b1d22; }
 .pz-trail { fill: none; stroke-width: 1.6; stroke-dasharray: 5 4; vector-effect: non-scaling-stroke; animation: pz-flow .8s linear infinite; }
 .pz-dot { position: absolute; width: 7px; height: 7px; border-radius: 50%; transform: translate(-50%, -50%); }
 .pz-badge { position: absolute; transform: translate(-50%, -50%); width: max-content; max-width: 31%; display: flex; align-items: center; gap: 8px; padding: 4px 14px 4px 4px; border-radius: 999px; background: var(--tb-bg, #fff); border: 1px solid var(--border, #eef0f4); box-shadow: 0 4px 12px rgba(15,23,42,.1); transition: left 1.2s cubic-bezier(.45,0,.2,1), top .6s; animation: pz-in .5s ease both; }
-.pz-badge span, .pz-item > span:last-child { display: grid; min-width: 0; font-size: 12px; text-align: left; }
+.pz-badge span { display: grid; min-width: 0; font-size: 12px; text-align: left; }
 .pz-badge strong, .pz-badge small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pz small { font-size: 10.5px; color: #64748b; }
 .pz-foot { display: flex; justify-content: space-between; gap: 10px; padding-top: 10px; font-size: 11px; color: #94a3b8; }
@@ -64,13 +64,14 @@ html[data-theme='dark'] .tb { --tb-bg: #1b1d22; }
 .pz-overdue h3 { display: flex; justify-content: space-between; align-items: center; margin: 0 0 12px; font-size: 12px; color: #dc2626; }
 .pz-overdue h3 b { padding: 2px 9px; border-radius: 6px; background: #dc2626; color: #fff; }
 .pz-scroll { display: grid; gap: 8px; max-height: 280px; overflow-y: auto; align-content: start; }
-.pz-item { display: flex; align-items: center; gap: 10px; padding: 0 10px 0 0; min-height: 50px; overflow: hidden; border: 1px solid rgba(239,68,68,.2); border-radius: 8px; background: rgba(239,68,68,.05); font-family: inherit; color: inherit; cursor: pointer; }
-.pz-item:hover { background: rgba(239,68,68,.12); }
-.pz-item .pz-logo { flex-basis: 46px; width: 46px; height: 100%; min-height: 50px; border-radius: 0; }
-.pz-item strong { color: #b91c1c; font-weight: 600; }
-.pz-item small { color: #b91c1c; }
+.pz-task { display: flex; align-items: center; gap: 10px; }
+.pz-task .task-cards { flex: 1; min-width: 0; margin: 0; }
 @keyframes pz-flow { to { stroke-dashoffset: -9; } }
 @keyframes pz-in { from { opacity: 0; } }
 @media (max-width: 900px) { .pz { grid-template-columns: 1fr; } }
 @media (max-width: 560px) { .pz-badge small, .pz-legend { display: none; } }
 @media (prefers-reduced-motion: reduce) { .pz-badge, .pz-trail { animation: none; transition: none; } }
+.pz .pz-task { gap: 0; align-items: stretch; overflow: hidden; border-radius: 12px; border: 1px solid rgba(239,68,68,.25); background: var(--tb-bg, #fff); }
+.pz .pz-task > span { display: flex; flex: 0 0 64px; }
+.pz .pz-task .pz-logo { flex: 1; width: 100%; height: 100%; min-height: 64px; border-radius: 0; object-fit: cover; font-size: 16px; }
+.pz .pz-task .task-card { margin: 0; border: 0; border-radius: 0; box-shadow: none; }
