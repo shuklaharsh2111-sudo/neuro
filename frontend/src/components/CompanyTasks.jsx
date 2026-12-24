@@ -61,9 +61,9 @@ export default function CompanyTasks({ company, user, onClose }) {
                     <button type="button" className="btn btn--primary" onClick={() => setCreating(true)}>
                         <Plus size={15} /> New Task
                     </button>
-                    <button type="button" className="btn" onClick={onClose}>
+                    {onClose && <button type="button" className="btn" onClick={onClose}>
                         <X size={15} /> Close
-                    </button>
+                    </button>}
                 </div>
             </header>
 
@@ -92,7 +92,7 @@ export default function CompanyTasks({ company, user, onClose }) {
             )}
 
             {(creating || activeTask) && (
-                <div className="company-tasks__modal-inline">
+                <div>
                     <NewTaskModal
                         key={activeTask?.id || `new-${company.id}`}
                         user={user}
