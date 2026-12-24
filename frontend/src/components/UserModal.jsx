@@ -1092,17 +1092,6 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
       })
       return
     }
-    // Client Servicing users can have at most MAX_CS_BRANDS brands (the server enforces this too).
-    const brandCount = new Set((form.responsibilities.assignedBrands || []).map(b => String(b).trim().toLowerCase())).size
-    const validationMessage =
-      isClientServicingDept(form.employment.department) && brandCount > MAX_CS_BRANDS
-        ? `A Client Servicing user can have at most ${MAX_CS_BRANDS} brands. Remove ${brandCount - MAX_CS_BRANDS} in Responsibilities → Assigned Brands.`
-        : ''
-    if (validationMessage) {
-    {/*if (validationMessage) {
-      setError(validationMessage)
-      return
-    */}
     const payload = {
       ...form,
       name: form.name.trim(),
@@ -1636,14 +1625,16 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
               onChange={value => updateResponsibilities('softwareTools', value)}
               {...lk('responsibilities.softwareTools')}
             />
-            <BrandMultiSelect
-              label="Assigned Brands / Accounts"
-              max={isClientServicingDept(form.employment.department) ? MAX_CS_BRANDS : null}
-              options={availableBrands.map(brand => brand.name)}
-              value={form.responsibilities.assignedBrands}
-              onChange={value => updateResponsibilities('assignedBrands', value)}
-              {...lk('responsibilities.assignedBrands')}
-            />
+            {(isEdit || !isAdminMode) && (
+              <BrandMultiSelect
+                label="Assigned Brands / Accounts"
+                max={isClientServicingDept(form.employment.department) ? MAX_CS_BRANDS : null}
+                options={availableBrands.map(brand => brand.name)}
+                value={form.responsibilities.assignedBrands}
+                onChange={value => updateResponsibilities('assignedBrands', value)}
+                {...lk('responsibilities.assignedBrands')}
+              />
+            )}
           </Section>
           <Section title="04 · Payroll & Compensation" icon={Wallet}>
             <Select
@@ -2004,5 +1995,4 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
       </div>
     </div>
   )
-}
 }
