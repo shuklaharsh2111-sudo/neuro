@@ -293,6 +293,7 @@ router.post('/users', async (req, res, next) => {
     for (const key of PROFILE_SECTIONS) {
       if (body[key] !== undefined) doc[key] = body[key]
     }
+    if (doc.responsibilities) doc.responsibilities = { ...doc.responsibilities, assignedBrands: [] }
     if (doc.documents) doc.documents = stampNewDocuments(doc.documents, req.user)
     const user = await User.create(doc)
     await populateUser(user)
@@ -346,7 +347,10 @@ router.patch('/users/:id', async (req, res, next) => {
     if (body.employeeId !== undefined) user.employeeId = String(body.employeeId).trim() || user.employeeId
     if (body.avatar !== undefined) user.avatar = body.avatar
     for (const key of PROFILE_SECTIONS) {
-      if (body[key] !== undefined) user.set(key, body[key])
+      if (body[key] === undefined) continue
+      user.set(key, key === 'responsibilities'
+        ? { ...body[key], assignedBrands: [...(user.responsibilities?.assignedBrands || [])] }
+        : body[key])
     }
     stampDocuments(user, beforeEdit.documents, req.user)
     await user.save()

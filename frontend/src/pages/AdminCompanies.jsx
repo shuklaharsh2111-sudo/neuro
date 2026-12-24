@@ -6,6 +6,7 @@ import '../styles/admin.css'
 import '../styles/adminusers.css'
 import '../styles/adminextra.css'
 import CompanyTasks from '../components/CompanyTasks'
+import AssignPeopleModal from '../components/AssignPeopleModal'
 import StatCard from '../components/StatCard'
 import { daysRemaining } from '../data/dashboardData'
 import '../styles/companytasks.css'
@@ -242,6 +243,7 @@ export default function AdminCompanies() {
   const [expandedAccounts, setExpandedAccounts] = useState([0])
   const fileRef = useRef(null)
   const [delTarget, setDelTarget] = useState(null)
+  const [assignTarget, setAssignTarget] = useState(null)
   const [delBusy, setDelBusy] = useState(false)
   const [agreementFiles, setAgreementFiles] = useState({})
   const [openToastId, setOpenToastId] = useState(null) // brand whose details are open
@@ -1282,10 +1284,18 @@ export default function AdminCompanies() {
             <div className="modal__footer brand-view__actions">
               <button type="button" className="btn btn--danger" onClick={() => { setOpenToastId(null); setDelTarget(viewed) }}><Trash2 size={15} /> Delete</button>
               <button type="button" className="btn" onClick={() => { setOpenToastId(null); openEdit(viewed) }}><Pencil size={15} /> Edit</button>
+              <button type="button" className="btn" onClick={() => { setOpenToastId(null); setAssignTarget(viewed) }}><Users size={15} /> Assign</button>
               <button type="button" className="btn btn--primary" onClick={() => { setOpenToastId(null); setSelectedCompany(viewed) }}><ListChecks size={15} /> Tasks</button>
             </div>
           </div>
         </div>
+      )}
+      {assignTarget && (
+        <AssignPeopleModal
+          brand={assignTarget}
+          onClose={() => setAssignTarget(null)}
+          onSaved={() => { setNotice(`People for ${assignTarget.name} were updated.`); setAssignTarget(null) }}
+        />
       )}
       {delTarget && (
         <div className="modal-overlay" onClick={() => setDelTarget(null)}>

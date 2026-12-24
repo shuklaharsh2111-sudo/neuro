@@ -6,9 +6,9 @@ const norm = (v) => String(v ?? '').trim().replace(/\s+/g, ' ').toLowerCase()
 
 export const isClientServicingDept = (department) => norm(department) === 'client servicing'
 
-// Client Servicing staff who are not admins: the only ones limited to their assigned brands.
-export const isBrandRestricted = (user) =>
-  !['admin', 'superadmin'].includes(user?.role) && isClientServicingDept(user?.employment?.department)
+// Everyone except admins sees only the brands assigned to them in the admin Brands section.
+// The limit of MAX_CS_BRANDS still applies to Client Servicing only.
+export const isBrandRestricted = (user) => !['admin', 'superadmin'].includes(user?.role)
 
 export const brandKey = norm
 

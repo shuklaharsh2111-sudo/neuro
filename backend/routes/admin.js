@@ -154,6 +154,7 @@ router.post('/users', async (req, res, next) => {
     for (const key of PROFILE_SECTIONS) {
       if (hrData[key] !== undefined) doc[key] = hrData[key]
     }
+    if (doc.responsibilities) doc.responsibilities = { ...doc.responsibilities, assignedBrands: [] }
     if (doc.documents) doc.documents = stampNewDocuments(doc.documents, req.user)
 
     const user = await User.create(doc)
@@ -309,7 +310,9 @@ router.patch('/users/:id', async (req, res, next) => {
 
     for (const key of PROFILE_SECTIONS) {
       if (sections[key] !== undefined) {
-        user.set(key, sections[key])
+        user.set(key, key === 'responsibilities'
+          ? { ...sections[key], assignedBrands: [...(user.responsibilities?.assignedBrands || [])] }
+          : sections[key])
       }
     }
 

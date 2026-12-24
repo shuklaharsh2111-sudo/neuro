@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import axios from 'axios'
-import { MAX_CS_BRANDS, isClientServicingDept } from '../utils/roles'
 import '../styles/usermodal.css'
 import { ROLES, getId, roleLabel } from './admin/users/userHelpers'
 import { X, Plus, Trash2, UserRound, BriefcaseBusiness, Wallet, FileText, Laptop, ClipboardList } from 'lucide-react'
@@ -444,47 +443,6 @@ function MultiSelect({ label, options, value = [], onChange, locked, trail }) {
     </Field>
   )
 }
-function BrandMultiSelect({ label, options = [], value = [], onChange, locked, trail, max = null }) {
-  const allBrands = [...new Set([...options, ...value])]
-  const full = max !== null && value.length >= max
-  const over = max !== null && value.length > max
-  return (
-    <Field label={label} as="div" locked={locked} trail={trail}>
-      {max !== null && (
-        <p className={`brand-limit${over ? ' brand-limit--over' : full ? ' brand-limit--full' : ''}`}>
-          <b>{value.length} / {max}</b> brands assigned
-          {over
-            ? ` · remove ${value.length - max} to save`
-            : full
-              ? ' · limit reached'
-              : ' · a Client Servicing user can handle up to ' + max}
-        </p>
-      )}
-      <div className="hr-checkbox-list">
-        {allBrands.map(brand => (
-          <label className={`hr-checkbox${full && !value.includes(brand) ? ' hr-checkbox--blocked' : ''}`} key={brand}>
-            <input
-              type="checkbox"
-              checked={value.includes(brand)}
-              disabled={locked || (full && !value.includes(brand))}
-              onChange={e => {
-                onChange(
-                  e.target.checked
-                    ? [...value, brand]
-                    : value.filter(item => item !== brand)
-                )
-              }}
-            />
-            {brand}
-          </label>
-        ))}
-        {!allBrands.length && (
-          <p>No brands available.</p>
-        )}
-      </div>
-    </Field>
-  )
-}
 function ArrayEditor({ label, value = [], onChange, placeholder, locked, trail }) {
   const [text, setText] = useState('')
   const add = () => {
@@ -635,27 +593,9 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
   const [error, setError] = useState('')
   const [history, setHistory] = useState([])
   const [original] = useState(() => (user ? buildForm(user) : null))
-  const [availableBrands, setAvailableBrands] = useState([])
   const [customDepartmentMode, setCustomDepartmentMode] = useState(false)
   const [customDesignationMode, setCustomDesignationMode] = useState(false)
   const [validationErrors, setValidationErrors] = useState({})
-  useEffect(() => {
-    let active = true
-    axios.get('/api/admin/companies', { withCredentials: true })
-      .then(res => {
-        if (active) {
-          setAvailableBrands(
-            Array.isArray(res.data) ? res.data : []
-          )
-        }
-      })
-      .catch(err => {
-        console.error('Could not load brands:', err)
-      })
-    return () => {
-      active = false
-    }
-  }, [])
   const isAdminMode = mode === 'admin'
   const userId = getId(user)
   const isEdit = Boolean(userId)
@@ -1668,16 +1608,7 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
               onChange={value => updateResponsibilities('softwareTools', value)}
               {...lk('responsibilities.softwareTools')}
             />
-            {(isEdit || !isAdminMode) && (
-              <BrandMultiSelect
-                label="Assigned Brands / Accounts"
-                max={isClientServicingDept(form.employment.department) ? MAX_CS_BRANDS : null}
-                options={availableBrands.map(brand => brand.name)}
-                value={form.responsibilities.assignedBrands}
-                onChange={value => updateResponsibilities('assignedBrands', value)}
-                {...lk('responsibilities.assignedBrands')}
-              />
-            )}
+            <p className="muted">Brands are assigned from the Brands section in the admin panel.</p>
           </Section>
           <Section title="04 · Payroll & Compensation" icon={Wallet}>
             <Select

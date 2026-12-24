@@ -3,6 +3,9 @@ import { Router } from 'express'
 import multer from 'multer'
 import mongoose from 'mongoose'
 import Company from '../models/Company.js'
+import User from '../models/User.js'
+import { snapshotUser, recordEdit } from '../utils/editHistory.js'
+import { MAX_CS_BRANDS, isClientServicingDept, brandKey } from '../utils/clientServicing.js'
 
 const router = Router()
 
@@ -208,6 +211,7 @@ router.patch('/:id', uploadFiles, async (req, res) => {
       })
     }
 
+    const oldName = company.name
     company.name = updatedPayload.name
     company.nameKey = nameKey
     company.email = updatedPayload.email
@@ -229,6 +233,13 @@ router.patch('/:id', uploadFiles, async (req, res) => {
     }
 
     await company.save()
+    // Assignments are stored by brand name, so a rename has to follow them.
+    if (oldName !== company.name) {
+      await User.updateMany(
+        { 'responsibilities.assignedBrands': oldName },
+        { $set: { 'responsibilities.assignedBrands.$': company.name } }
+      )
+    }
     res.json(serialize(company))
   } catch (err) {
     if (err.code === 11000) {
@@ -255,9 +266,48 @@ router.delete('/:id', async (req, res) => {
       return res.status(404).json({ message: 'Company not found' })
     }
 
+    await User.updateMany({}, { $pull: { 'responsibilities.assignedBrands': company.name } })
     res.json({ message: 'Company deleted' })
   } catch (err) {
     res.status(500).json({ message: err.message || 'Could not delete brand' })
+  }
+})
+
+// The only place brands are assigned: set exactly which people can see this brand.
+router.put('/:id/members', async (req, res) => {
+  try {
+    const { userIds } = req.body || {}
+    if (!validId(req.params.id) || !Array.isArray(userIds) || !userIds.every(validId)) {
+      return res.status(400).json({ message: 'Invalid brand or people' })
+    }
+    const company = await Company.findById(req.params.id)
+    if (!company) return res.status(404).json({ message: 'Company not found' })
+
+    const key = brandKey(company.name)
+    const wanted = new Set(userIds.map(String))
+    const changes = []
+    for (const user of await User.find({ role: { $ne: 'admin' } })) {
+      const current = [...(user.responsibilities?.assignedBrands || [])]
+      const has = current.some(n => brandKey(n) === key)
+      const want = wanted.has(String(user._id))
+      if (has === want) continue
+      const next = want ? [...current, company.name] : current.filter(n => brandKey(n) !== key)
+      if (want && isClientServicingDept(user.employment?.department) && new Set(next.map(brandKey)).size > MAX_CS_BRANDS) {
+        return res.status(400).json({ message: `${user.name} already has ${MAX_CS_BRANDS} brands, the limit for Client Servicing` })
+      }
+      changes.push({ user, next })
+    }
+
+    // Everything is checked above, so nothing is half-saved when a limit is hit.
+    for (const { user, next } of changes) {
+      const before = snapshotUser(user)
+      user.set('responsibilities.assignedBrands', next)
+      await User.updateOne({ _id: user._id }, { $set: { 'responsibilities.assignedBrands': next } })
+      await recordEdit({ before, user, actor: req.user })
+    }
+    res.json({ changed: changes.length })
+  } catch (err) {
+    res.status(500).json({ message: err.message || 'Could not assign the brand' })
   }
 })
 
