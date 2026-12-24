@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import StageChart from './StageChart'
 import NewTaskModal from './NewTaskModal'
+import TaskCards from './TaskCards'
 import { canCreateTask } from '../utils/roles'
 import '../styles/taskboard.css'
 
@@ -47,16 +48,12 @@ export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved 
                     {stage.tasks.map(task => {
                       const brand = brandOf(task)
                       return (
-                        <button key={task.id} type="button" className="mt-task" onClick={() => setOpen(task)}>
-                          <span className="mt-logo" style={{ background: brand?.color || '#94a3b8' }}>
-                            {brand?.logo ? <img src={brand.logo} alt="" /> : brand?.initials || '—'}
+                        <div key={task.id} className="mt-task">
+                          <span className="mt-logo" title={brand?.name} style={{ background: brand?.color || '#94a3b8' }}>
+                            {brand?.logo ? <img src={brand.logo} alt={brand.name} /> : brand?.initials || '—'}
                           </span>
-                          <span className="mt-text">
-                            <strong>{brand ? `${brand.name} · ` : ''}{task.title}</strong>
-                            <small>{[task.people?.[0]?.name || 'Unassigned', task.dueDate, task.dueTime].filter(Boolean).join(' · ')}</small>
-                          </span>
-                          <i />
-                        </button>
+                          <TaskCards tasks={[task]} onOpen={setOpen} />
+                        </div>
                       )
                     })}
                     {!stage.tasks.length && <p className="muted">No tasks</p>}
