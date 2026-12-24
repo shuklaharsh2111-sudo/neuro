@@ -439,6 +439,37 @@ router.get('/team', async (req, res) => {
   res.json(list)
 })
 
+// Manager panel: the people in the manager's own department and the tasks they are on.
+const isManager = (u) => {
+  const norm = (v) => String(v || '').trim().toLowerCase()
+  const department = norm(u.employment?.department)
+  return Boolean(department) && norm(u.employment?.designation) === `${department} manager`
+}
+
+router.get('/department', async (req, res) => {
+  if (!isManager(req.user)) return res.status(403).json({ message: 'Only department managers can open this' })
+  const department = req.user.employment.department.trim()
+  const escaped = department.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const users = await User.find({
+    'employment.department': new RegExp(`^\\s*${escaped}\\s*$`, 'i'),
+    isActive: { $ne: false },
+  }).select('name avatar employment.designation').sort({ name: 1 })
+  const ids = users.map((u) => u._id)
+  const tasks = await withPeople(
+    Task.find({ $or: [{ assignedTo: { $in: ids } }, { members: { $in: ids } }] }).sort({ dueDate: 1, createdAt: -1 })
+  ).lean()
+  res.json({
+    department,
+    members: users.map((u) => ({
+      id: String(u._id),
+      name: u.name,
+      avatar: u.avatar || '',
+      designation: u.employment?.designation || '',
+    })),
+    tasks: tasks.map(serializeTask),
+  })
+})
+
 router.get('/', async (req, res) => {
   const isAdmin = ['admin', 'superadmin'].includes(String(req.user.role || '').toLowerCase())
   const filter = isAdmin ? {} : visibleTo(req.user)

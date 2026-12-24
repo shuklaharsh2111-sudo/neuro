@@ -4,6 +4,7 @@ import { MAX_CS_BRANDS, isClientServicingDept } from '../utils/roles'
 import '../styles/usermodal.css'
 import { ROLES, getId, roleLabel } from './admin/users/userHelpers'
 import { X, Plus, Trash2, UserRound, BriefcaseBusiness, Wallet, FileText, Laptop, ClipboardList } from 'lucide-react'
+import { designationsFor } from '../utils/designations'
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const onlyDigits = value => String(value ?? '').replace(/\D/g, '')
 const validateEmployeeForm = form => {
@@ -636,6 +637,7 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
   const [original] = useState(() => (user ? buildForm(user) : null))
   const [availableBrands, setAvailableBrands] = useState([])
   const [customDepartmentMode, setCustomDepartmentMode] = useState(false)
+  const [customDesignationMode, setCustomDesignationMode] = useState(false)
   const [validationErrors, setValidationErrors] = useState({})
   useEffect(() => {
     let active = true
@@ -1496,13 +1498,6 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
               )}
             </div>
             <div className="hr-form-row-2">
-              <Input
-                label="Designation"
-                required={!isAdminMode}
-                value={form.employment.designation}
-                onChange={value => updateEmployment('designation', value)}
-                {...lk('employment.designation')}
-              />
               {(() => {
                 const departmentOptions = getDepartmentOptions(
                   users,
@@ -1521,6 +1516,10 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                         required={!isAdminMode && !customDepartmentMode}
                         onChange={e => {
                           const value = e.target.value
+                          // A designation from the old department's list does not carry over.
+                          if (designationsFor(form.employment.department).includes(form.employment.designation)) {
+                            updateEmployment('designation', '')
+                          }
                           if (value === 'Other') {
                             setCustomDepartmentMode(true)
                             updateEmployment('department', '')
@@ -1544,6 +1543,50 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                         onChange={value => updateEmployment('department', value)}
                         placeholder="Enter department name"
                         {...lk('employment.department')}
+                      />
+                    )}
+                  </>
+                )
+              })()}
+              {(() => {
+                const current = form.employment.designation
+                const presets = designationsFor(form.employment.department)
+                const custom = customDesignationMode || (current && !presets.includes(current))
+                return (
+                  <>
+                    <Field
+                      label="Designation"
+                      required={!isAdminMode}
+                      {...lk('employment.designation')}
+                    >
+                      <select
+                        value={custom ? 'Other' : current}
+                        disabled={isLocked('employment.designation')}
+                        required={!isAdminMode && !custom}
+                        onChange={e => {
+                          const value = e.target.value
+                          setCustomDesignationMode(value === 'Other')
+                          updateEmployment('designation', value === 'Other' ? '' : value)
+                        }}
+                      >
+                        <option value="">{form.employment.department ? 'Select Designation' : 'Select a department first'}</option>
+                        {presets.map(item => (
+                          <option key={item} value={item}>{item}</option>
+                        ))}
+                        <option value="Other">Other</option>
+                      </select>
+                    </Field>
+                    {custom && (
+                      <Input
+                        label="Custom Designation"
+                        required={!isAdminMode}
+                        value={current}
+                        onChange={value => {
+                          setCustomDesignationMode(true)
+                          updateEmployment('designation', value)
+                        }}
+                        placeholder="Enter designation"
+                        {...lk('employment.designation')}
                       />
                     )}
                   </>

@@ -5,7 +5,7 @@ import axios from 'axios'
 import ConfirmLogoutModal from './ConfirmLogoutModal'
 import SettingsModal from './SettingsModal'
 import '../styles/sidebar.css'
-import { isBrandRestricted } from '../utils/roles'
+import { isBrandRestricted, isManager } from '../utils/roles'
 
 function getInitials(name = 'Employee') {
   return name.trim().split(/\s+/).map(n => n[0]).slice(0, 2).join('').toUpperCase()
@@ -43,6 +43,7 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = ''
       ? { id: 'dashboard', label: 'Task Management', icon: ListChecks }
       : { id: 'dashboard', label: 'Dashboard / Overview', icon: LayoutDashboard },
     { id: 'my-tasks', label: 'My Tasks', icon: ClipboardList },
+    ...(isManager(user) ? [{ id: 'team', label: 'Team Panel', icon: Users }] : []),
     { id: 'attendance', label: 'Attendance', icon: CalendarDays }
   ]
 

@@ -113,3 +113,5 @@ html[data-theme='dark'] .tb { --tb-bg: #1b1d22; }
 .mt .mt-task .task-card { margin: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; transform: none; }
 .mt-add { display: grid; border-top: 1px solid var(--border, #eef0f4); padding-top: 6px; }
 .mt-add button { display: flex; justify-content: center; gap: 6px; padding: 6px; border: 0; background: none; color: inherit; font-size: 12px; font-family: inherit; cursor: pointer; }
+.team-people { display: flex; flex-wrap: wrap; gap: 8px; }
+.mt .team-task .task-card { cursor: default; }
