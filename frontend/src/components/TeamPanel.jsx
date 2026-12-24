@@ -47,6 +47,8 @@ export default function TeamPanel({ companies = [] }) {
   if (error) return <p className="muted">{error}</p>
   if (!data) return <p className="muted">Loading team…</p>
 
+  if (!data.members.length) return <p className="muted">No members are assigned to you yet. Ask an admin to assign them.</p>
+
   // A task counts for a person when they are listed on it.
   const isOn = (task, id) => (task.people || []).some((p) => String(p.id) === id)
   const shown = selected ? data.tasks.filter((t) => isOn(t, selected)) : data.tasks

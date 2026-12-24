@@ -11,6 +11,7 @@ import {
 import { DOCUMENT_TYPES, countAttachedDocs, fmtJoined, getId, initialsOf, roleLabel } from './userHelpers'
 import EmployeeDetailsModal from '../../hr/EmployeeDetailsModal'
 import { useState } from 'react'
+import { isManager } from '../../../utils/roles'
 
 function StatusBadge({ user, todayState }) {
   if (user.accountStatus === 'deleted') {
@@ -59,6 +60,7 @@ export default function UsersList({
   onEdit,
   onChangePassword,
   onRequestAction,
+  onAssignMembers,
   canEdit = true,
   canChangePassword = true,
   direct = false,
@@ -189,6 +191,18 @@ export default function UsersList({
                           onClick={() => onEdit(u)}
                         >
                           <Pencil size={15} />
+                        </button>
+                      )}
+
+                      {onAssignMembers && !isDeleted && u.role === 'user' && isManager(u.employment) && (
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          title="Assign members"
+                          aria-label={`Assign members to ${u.name}`}
+                          onClick={() => onAssignMembers(u)}
+                        >
+                          <Users size={15} />
                         </button>
                       )}
 

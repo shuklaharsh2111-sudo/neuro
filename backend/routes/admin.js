@@ -330,6 +330,41 @@ router.patch('/users/:id', async (req, res, next) => {
   }
 })
 
+// A manager's team is everyone whose Reporting Manager is that manager. This sets the whole team at once.
+router.put('/users/:id/team', async (req, res, next) => {
+  try {
+    const { id } = req.params
+    const { userIds } = req.body || {}
+    if (!validId(id) || !Array.isArray(userIds) || !userIds.every(validId)) {
+      return res.status(400).json({ message: 'Invalid manager or members' })
+    }
+    const manager = await User.findById(id)
+    const norm = (v) => String(v || '').trim().toLowerCase()
+    const department = norm(manager?.employment?.department)
+    if (!department || norm(manager.employment.designation) !== `${department} manager`) {
+      return res.status(400).json({ message: 'Members can only be assigned to a department manager' })
+    }
+
+    const wanted = new Set(userIds.map(String).filter((userId) => userId !== String(manager._id)))
+    const users = await User.find({
+      _id: { $ne: manager._id },
+      $or: [{ _id: { $in: [...wanted] } }, { 'employment.reportingManager': manager._id }, { manager: manager._id }],
+    })
+    for (const user of users) {
+      const next = wanted.has(String(user._id)) ? manager._id : null
+      const before = snapshotUser(user)
+      user.set('employment.reportingManager', next)
+      user.set('manager', next)
+      // updateOne so that an unrelated problem in an old record does not block the assignment.
+      await User.updateOne({ _id: user._id }, { $set: { 'employment.reportingManager': next, manager: next } })
+      await recordEdit({ before, user, actor: req.user })
+    }
+    res.json({ members: wanted.size })
+  } catch (error) {
+    next(error)
+  }
+})
+
 // Upload employee photo or HR documents.
 /*router.post('/upload', upload.single('file'), async (req, res, next) => {
   try {

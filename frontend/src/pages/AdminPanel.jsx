@@ -7,6 +7,7 @@ import UsersOverview from '../components/admin/users/UsersOverview'
 import UsersToolbar from '../components/admin/users/UsersToolbar'
 import UsersList from '../components/admin/users/UsersList'
 import ChangePasswordModal from '../components/admin/users/ChangePasswordModal'
+import AssignMembersModal from '../components/admin/users/AssignMembersModal'
 import ActionRequestModal from '../components/ActionRequestModal'
 import '../styles/admin.css'
 import '../styles/adminusers.css'
@@ -17,11 +18,12 @@ export default function AdminPanel() {
     users, stats, todayAttendance, monthlyAttendance,
     loading, error, notice, setError, setNotice, clearNotes,
     query, setQuery, filter, setFilter, filterOptions, searched, shown, counts, clearFilters,
-    onSaved, requestAction,
+    onSaved, requestAction, load,
   } = useAdminUsers()
   const [adding, setAdding] = useState(false)
   const [editUser, setEditUser] = useState(null)
   const [pwTarget, setPwTarget] = useState(null)
+  const [teamTarget, setTeamTarget] = useState(null)
   const [actionTarget, setActionTarget] = useState(null) // { user, action }
   return (
     <div className="admin-window au-page">
@@ -52,6 +54,10 @@ export default function AdminPanel() {
             monthlyAttendance={monthlyAttendance}
             onClearFilters={clearFilters}
             onEdit={setEditUser}
+            onAssignMembers={u => {
+              clearNotes()
+              setTeamTarget(u)
+            }}
             onChangePassword={u => {
               setPwTarget(u)
               clearNotes()
@@ -88,6 +94,18 @@ export default function AdminPanel() {
           onSaved={async saved => {
             setAdding(false)
             await onSaved(saved, false)
+          }}
+        />
+      )}
+      {teamTarget && (
+        <AssignMembersModal
+          manager={teamTarget}
+          users={users}
+          onClose={() => setTeamTarget(null)}
+          onSaved={async () => {
+            await load()
+            setNotice(`Members for ${teamTarget.name} were updated.`)
+            setTeamTarget(null)
           }}
         />
       )}

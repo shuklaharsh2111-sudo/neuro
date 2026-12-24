@@ -439,7 +439,7 @@ router.get('/team', async (req, res) => {
   res.json(list)
 })
 
-// Manager panel: the people in the manager's own department and the tasks they are on.
+// Manager panel: the people assigned to this manager and the tasks they are on.
 const isManager = (u) => {
   const norm = (v) => String(v || '').trim().toLowerCase()
   const department = norm(u.employment?.department)
@@ -449,9 +449,13 @@ const isManager = (u) => {
 router.get('/department', async (req, res) => {
   if (!isManager(req.user)) return res.status(403).json({ message: 'Only department managers can open this' })
   const department = req.user.employment.department.trim()
-  const escaped = department.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  // The team is the people assigned to this manager, never the manager.
   const users = await User.find({
-    'employment.department': new RegExp(`^\\s*${escaped}\\s*$`, 'i'),
+    _id: { $ne: req.user._id },
+    $or: [
+      { 'employment.reportingManager': req.user._id },
+      { 'employment.reportingManager': null, manager: req.user._id },
+    ],
     isActive: { $ne: false },
   }).select('name avatar employment.designation').sort({ name: 1 })
   const ids = users.map((u) => u._id)
