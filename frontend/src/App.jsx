@@ -5,6 +5,7 @@ import axios from 'axios'
 import Sidebar from './components/Sidebar'
 import { homeFor, isBrandRestricted } from './utils/roles'
 import TaskBoard from './components/TaskBoard'
+import MyTasks from './components/MyTasks'
 import StatCard from './components/StatCard'
 import CompanyLogos from './components/CompanyLogos'
 import AnnouncementFeed from './components/AnnouncementFeed'
@@ -156,6 +157,10 @@ function App() {
 
                 <AnnouncementFeed />
               </>
+            )}
+
+            {activeSection === 'my-tasks' && (
+              <MyTasks user={user} companies={companies} tasks={tasks} onTaskSaved={load} />
             )}
 
             {activeSection === 'attendance' && <MyAttendance />}

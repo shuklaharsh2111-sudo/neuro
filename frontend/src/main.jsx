@@ -27,6 +27,7 @@ createRoot(document.getElementById('root')).render(
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<AdminPanel />} />
           <Route path="tasks" element={<TaskManagement />} />
+          <Route path="my-tasks" element={<TaskManagement key="mine" view="mine" />} />
           <Route path="attendance" element={<AttendancePage />} />
           <Route path="online" element={<Navigate to="/admin/attendance" replace />} />
           <Route path="companies" element={<AdminCompanies />} />

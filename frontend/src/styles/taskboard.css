@@ -97,3 +97,20 @@ html[data-theme='dark'] .tb { --tb-bg: #1b1d22; }
 .bc-task > span { display: grid; flex: 1; min-width: 0; font-size: 12px; }
 .bc-task i { flex: 0 0 6px; height: 6px; border-radius: 50%; background: var(--brand); }
 .bc-add { display: flex; justify-content: center; align-items: center; gap: 6px; padding: 10px 0 0; border: 0; border-top: 1px solid var(--border, #eef0f4); background: none; color: inherit; font-size: 12px; font-family: inherit; cursor: pointer; }
+.mt-group { display: flex; flex-direction: column; gap: 10px; }
+.mt-group > h2 { margin: 6px 0 0; font-size: 15px; color: var(--text-h, #0f172a); }
+.mt-group > h2 span { margin-left: 8px; padding: 2px 8px; font-size: 11px; font-weight: 500; border-radius: 6px; background: rgba(100,116,139,.1); }
+.mt { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; }
+.mt-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.mt-col h3 { display: flex; justify-content: space-between; align-items: center; margin: 0; font-size: 11px; color: var(--stage); }
+.mt-col h3 b { padding: 2px 8px; border-radius: 6px; background: color-mix(in srgb, var(--stage) 12%, transparent); }
+.mt-list { display: grid; gap: 8px; align-content: start; max-height: 320px; overflow-y: auto; }
+.mt-task { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 10px 0 0; overflow: hidden; text-align: left; font-family: inherit; color: inherit; cursor: pointer; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--stage) 22%, transparent); background: color-mix(in srgb, var(--stage) 4%, transparent); }
+.mt-task:hover { border-color: var(--stage); }
+.mt-logo { flex: 0 0 46px; align-self: stretch; display: grid; place-items: center; position: relative; color: #fff; font-size: 13px; font-weight: 700; }
+.mt-logo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.mt-text { display: grid; flex: 1; min-width: 0; font-size: 12px; }
+.mt-text small { font-size: 10.5px; color: #64748b; }
+.mt-task i { flex: 0 0 6px; height: 6px; border-radius: 50%; background: var(--stage); }
+.mt-add { display: grid; border-top: 1px solid var(--border, #eef0f4); padding-top: 6px; }
+.mt-add button { display: flex; justify-content: center; gap: 6px; padding: 6px; border: 0; background: none; color: inherit; font-size: 12px; font-family: inherit; cursor: pointer; }

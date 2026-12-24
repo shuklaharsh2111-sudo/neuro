@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import axios from 'axios'
 import TaskBoard from '../components/TaskBoard'
+import MyTasks from '../components/MyTasks'
 import { decorateCompany } from '../data/dashboardData'
 
 // Task Management for the Admin and Super Admin panels.
-export default function TaskManagement({ me: meProp }) {
+export default function TaskManagement({ me: meProp, view = 'board' }) {
   const context = useOutletContext()
   const me = meProp || context?.me || JSON.parse(localStorage.getItem('user') || 'null')
   const [data, setData] = useState(null)
@@ -23,5 +24,6 @@ export default function TaskManagement({ me: meProp }) {
 
   if (error) return <p className="form-error">{error}</p>
   if (!data || !me) return <p className="muted">Loading…</p>
-  return <TaskBoard user={me} companies={companies} tasks={data.tasks} onTaskSaved={load} />
+  const Page = view === 'mine' ? MyTasks : TaskBoard
+  return <Page user={me} companies={companies} tasks={data.tasks} onTaskSaved={load} />
 }
