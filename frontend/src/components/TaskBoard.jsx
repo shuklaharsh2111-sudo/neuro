@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Plus, Search } from 'lucide-react'
 import CompanyLogos from './CompanyLogos'
+import BrandColumns from './BrandColumns'
 import NewTaskModal from './NewTaskModal'
 import PerformanceZone from './PerformanceZone'
 import { getCompanyOverdueTasks } from '../data/dashboardData'
@@ -19,6 +20,7 @@ export default function TaskBoard({ user, companies = [], tasks = [], onTaskSave
   const [query, setQuery] = useState('')
   const [picking, setPicking] = useState(false)
   const [newFor, setNewFor] = useState(null)
+  const [openTask, setOpenTask] = useState(null) // { task, company }
 
   const brandIds = new Set(companies.map(c => c.id))
   const mine = tasks.filter(t => brandIds.has(t.company))
@@ -28,10 +30,12 @@ export default function TaskBoard({ user, companies = [], tasks = [], onTaskSave
   const q = query.trim().toLowerCase()
   const matches = t => (t.title || '').toLowerCase().includes(q)
   const picked = [...STAGES, ...END].find(s => s[0] === stage)
-  const inPicked = picked ? new Set(inStage(picked).map(t => t.company)) : null
   const brands = companies.filter(c =>
-    (!inPicked || inPicked.has(c.id)) &&
-    (!q || c.name.toLowerCase().includes(q) || mine.some(t => t.company === c.id && matches(t))))
+    !q || c.name.toLowerCase().includes(q) || mine.some(t => t.company === c.id && matches(t)))
+  // With a filter on, searching a brand name keeps all of its tasks; otherwise it matches task titles.
+  const staged = picked
+    ? inStage(picked).filter(t => matches(t) || companies.find(c => c.id === t.company)?.name.toLowerCase().includes(q))
+    : []
 
   const chip = s => (
     <button key={s[0]} type="button" aria-pressed={stage === s[0]}
@@ -76,15 +80,27 @@ export default function TaskBoard({ user, companies = [], tasks = [], onTaskSave
         <input value={query} onChange={e => setQuery(e.target.value)} placeholder="Search companies or tasks..." />
       </label>
 
-      <section className="tb-card">
-        <h2>ACTIVE BRANDS</h2>
-        {brands.length || !companies.length
-          ? <CompanyLogos user={user} companies={brands} tasks={mine} onTaskSaved={onTaskSaved} />
-          : <p className="muted">No brands match.</p>}
-      </section>
+      {picked && brands.length ? (
+        <section className="tb-card">
+          <BrandColumns companies={brands} tasks={staged} label={picked[1]}
+            onOpen={(task, company) => setOpenTask({ task, company })}
+            onAdd={canCreateTask(user) ? setNewFor : undefined} />
+        </section>
+      ) : (
+        <section className="tb-card">
+          <h2>ACTIVE BRANDS</h2>
+          {brands.length || !companies.length
+            ? <CompanyLogos user={user} companies={brands} tasks={mine} onTaskSaved={onTaskSaved} />
+            : <p className="muted">No brands match.</p>}
+        </section>
+      )}
 
       <PerformanceZone user={user} companies={companies} tasks={mine} onTaskSaved={onTaskSaved} />
 
+      {openTask && (
+        <NewTaskModal key={openTask.task.id} user={user} task={openTask.task} company={openTask.company}
+          onClose={() => setOpenTask(null)} onSaved={onTaskSaved} />
+      )}
       {newFor && (
         <NewTaskModal user={user} company={newFor} onClose={() => setNewFor(null)} onSaved={onTaskSaved} />
       )}
