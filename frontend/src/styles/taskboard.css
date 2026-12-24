@@ -13,10 +13,25 @@
 .tb-stages { flex: 1 1 340px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .tb-end { display: flex; gap: 6px; align-items: center; padding-left: 10px; border-left: 1px solid var(--border, #e5e7eb); }
 .tb-chip { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-width: 80px; padding: 8px 10px; border: 1px solid var(--border, #eef0f4); border-radius: 8px; background: none; color: inherit; font-size: 12px; cursor: pointer; }
-.tb-chip[aria-pressed='true'] { border-color: #6366f1; background: rgba(99,102,241,.08); }
-.tb-chip--late { border-color: #fca5a5; color: #dc2626; background: rgba(239,68,68,.06); }
+.tb-chip--new { --chip: #64748b; }
+.tb-chip--wip { --chip: #2563eb; }
+.tb-chip--overdue { --chip: #dc2626; }
+.tb-chip--qc { --chip: #7c3aed; }
+.tb-chip--pending { --chip: #d97706; }
+.tb-chip--approved { --chip: #059669; }
+.tb-chip--rejected { --chip: #e11d48; }
+.tb-chip--revision { --chip: #ea580c; }
+.tb-chip--publish { --chip: #0891b2; }
+.tb-chip--finished { --chip: #16a34a; }
+.tb-chip { transition: background .15s, border-color .15s, color .15s; }
+.tb-chip:hover, .tb-chip[aria-pressed='true'] { color: var(--chip); border-color: var(--chip); background: color-mix(in srgb, var(--chip) 9%, transparent); }
 .tb-search { display: flex; gap: 10px; align-items: center; color: #94a3b8; }
 .tb-search input { flex: 1; border: 0; outline: 0; background: none; color: var(--text-h, #0f172a); }
 .tb .health-legend { display: none; }
 html[data-theme='dark'] .tb { --tb-bg: #1b1d22; }
 @media (max-width: 700px) { .tb-stages { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tb-end { border: 0; padding: 0; } }
+.tb .company-logos { display: flex; flex-wrap: wrap; gap: 14px 0; }
+.tb .company-logo { flex: 1 1 0; min-width: 110px; padding: 6px 8px; border-radius: 0; border-right: 1px solid var(--border, #eef0f4); }
+.tb .company-logo:last-child { border-right: 0; }
+.tb-total { background: none; font-family: inherit; cursor: pointer; transition: background .15s, border-color .15s; }
+.tb-total:hover { border-color: #6366f1; background: rgba(99,102,241,.08); }
