@@ -284,7 +284,6 @@ export default function CompanyLogos({ user, companies = [], tasks = [], onTaskS
                       />
                       <TaskCards
                         tasks={companyTasks.filter((t) => t.status === col.status)}
-                        brand={selected}
                         onOpen={setOpenTask}
                         onDragStart={(t) => {
                           setMoveError('')

@@ -1,4 +1,3 @@
-import { decorateCompany } from '../data/dashboardData'
 import { useCallback, useEffect, useState } from 'react'
 import axios from 'axios'
 import { X, Plus, RefreshCw, ListChecks } from 'lucide-react'
@@ -84,7 +83,6 @@ export default function CompanyTasks({ company, user, onClose }) {
                                 </header>
                                 <TaskCards
                                     tasks={list}
-                                    brand={decorateCompany(company)}
                                     onOpen={task => setActiveTask(task)}
                                 />
                             </section>
