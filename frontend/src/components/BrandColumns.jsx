@@ -1,11 +1,5 @@
 import { Plus } from 'lucide-react'
-
-const when = task => {
-  const date = task.dueDate
-    ? new Date(`${task.dueDate}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' })
-    : ''
-  return [date, task.dueTime].filter(Boolean).join(', ')
-}
+import TaskCards from './TaskCards'
 
 // One column per brand, listing that brand's tasks for the selected stage.
 export default function BrandColumns({ companies, tasks, label, onOpen, onAdd }) {
@@ -23,16 +17,7 @@ export default function BrandColumns({ companies, tasks, label, onOpen, onAdd })
               <b>{list.length}</b>
             </header>
             <div className="bc-list">
-              {list.map(task => (
-                <button key={task.id} type="button" className="bc-task" onClick={() => onOpen(task, company)}>
-                  <span>
-                    <strong>{task.title}</strong>
-                    <small>{[task.people?.[0]?.name || 'Unassigned', when(task)].filter(Boolean).join(' · ')}</small>
-                  </span>
-                  <i />
-                </button>
-              ))}
-              {!list.length && <small>No tasks</small>}
+              <TaskCards tasks={list} brand={company} onOpen={task => onOpen(task, company)} />
             </div>
             {onAdd && (
               <button type="button" className="bc-add" onClick={() => onAdd(company)}>

@@ -39,7 +39,7 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = ''
     { id: 'active-brands', label: 'Active Brands', icon: Activity },
   ]
   const employeeItems = [
-    isBrandRestricted(user)
+    isBrandRestricted(user) || isManager(user)
       ? { id: 'dashboard', label: 'Task Management', icon: ListChecks }
       : { id: 'dashboard', label: 'Dashboard / Overview', icon: LayoutDashboard },
     { id: 'my-tasks', label: 'My Tasks', icon: ClipboardList },

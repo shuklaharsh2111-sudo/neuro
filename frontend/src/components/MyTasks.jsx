@@ -48,12 +48,7 @@ export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved 
                     {stage.tasks.map(task => {
                       const brand = brandOf(task)
                       return (
-                        <div key={task.id} className="mt-task">
-                          <span className="mt-logo" title={brand?.name} style={{ background: brand?.color || '#94a3b8' }}>
-                            {brand?.logo ? <img src={brand.logo} alt={brand.name} /> : brand?.initials || '—'}
-                          </span>
-                          <TaskCards tasks={[task]} onOpen={setOpen} />
-                        </div>
+                        <TaskCards key={task.id} tasks={[task]} brand={brand || {}} onOpen={setOpen} />
                       )
                     })}
                     {!stage.tasks.length && <p className="muted">No tasks</p>}

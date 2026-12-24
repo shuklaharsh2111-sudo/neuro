@@ -127,11 +127,11 @@ function App() {
           <TopNavbar user={user} />
 
           <main className="content">
-            {activeSection === 'dashboard' && isBrandRestricted(user) && (
+            {activeSection === 'dashboard' && (isBrandRestricted(user) || isManager(user)) && (
               <TaskBoard user={user} companies={companies} tasks={tasks} onTaskSaved={load} />
             )}
 
-            {activeSection === 'dashboard' && !isBrandRestricted(user) && (
+            {activeSection === 'dashboard' && !isBrandRestricted(user) && !isManager(user) && (
               <>
                 <section className="brands-top">
                   <h2 className="section-title">Brands</h2>
