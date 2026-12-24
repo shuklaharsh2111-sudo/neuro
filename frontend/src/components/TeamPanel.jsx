@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import axios from 'axios'
+import TaskCards from './TaskCards'
+import NewTaskModal from './NewTaskModal'
 import '../styles/teampanel.css'
 
 const SECTIONS = [
   { title: 'Team Tasks', stages: [['new', 'New', '#64748b'], ['wip', 'WIP', '#0284c7'], ['completed', 'Completed', '#059669']] },
-  { title: 'Team Task Status', stages: [['approved', 'Approved', '#059669'], ['revision', 'Revision', '#d97706'], ['rejection', 'Rejection', '#dc2626']] },
+  { title: 'Team Task Status', stages: [['pending', 'Approval Pending', '#f97316'], ['approved', 'Approved', '#059669'], ['revision', 'Revision', '#d97706'], ['rejection', 'Rejection', '#dc2626']] },
 ]
 
 // Which column a task belongs to. A rejection or revision on any current attachment wins over its status.
@@ -20,29 +22,32 @@ const stageOf = (task) => {
 
 const initials = (name = '') => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
 
-const formatTime = (time) => {
-  if (!time) return ''
-  const [h, m] = time.split(':').map(Number)
-  return `${String(h % 12 || 12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`
-}
-
 function Face({ person, className }) {
   return person?.avatar
     ? <img className={className} src={person.avatar} alt="" />
     : <span className={className}>{initials(person?.name) || '—'}</span>
 }
 
-// Read-only view for a department manager: who is in the team and what they are working on.
-export default function TeamPanel({ companies = [] }) {
+// Only people on a task may change it (same rule as the backend).
+const isOnTask = (task, user) => {
+  const id = String(user?.id || user?._id)
+  return [task.assignedTo, task.createdBy, ...(task.members || [])].some((x) => String(x) === id)
+}
+
+// For a department manager: who is in the team and what they are working on.
+export default function TeamPanel({ user, companies = [], onTaskSaved }) {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [selected, setSelected] = useState('')
+  const [open, setOpen] = useState(null)
 
-  useEffect(() => {
+  const load = useCallback(() => {
     axios.get('/api/tasks/department', { withCredentials: true })
       .then((res) => setData(res.data))
       .catch((err) => setError(err.response?.data?.message || 'Could not load your team.'))
   }, [])
+
+  useEffect(() => { load() }, [load])
 
   if (error) return <p className="muted">{error}</p>
   if (!data) return <p className="muted">Loading team…</p>
@@ -52,8 +57,6 @@ export default function TeamPanel({ companies = [] }) {
   // A task counts for a person when they are listed on it.
   const isOn = (task, id) => (task.people || []).some((p) => String(p.id) === id)
   const shown = selected ? data.tasks.filter((t) => isOn(t, selected)) : data.tasks
-  // The face on a row: the picked person, otherwise the first team member on the task.
-  const personFor = (task) => data.members.find((m) => (selected ? m.id === selected : isOn(task, m.id)))
 
   return (
     <div className="tp">
@@ -75,7 +78,9 @@ export default function TeamPanel({ companies = [] }) {
 
       {SECTIONS.map((section) => {
         const columns = section.stages.map(([id, label, color]) => (
-          { id, label, color, tasks: shown.filter((t) => stageOf(t) === id) }))
+          // Approval Pending: work is completed but not yet approved, rejected or sent for revision.
+          { id, label, color, tasks:
+            shown.filter((t) => stageOf(t) === (id === 'pending' ? 'completed' : id)) }))
         return (
           <section key={section.title} className="tp-section">
             <header>
@@ -87,21 +92,9 @@ export default function TeamPanel({ companies = [] }) {
                 <div key={column.id} className="tp-column" style={{ '--stage': column.color }}>
                   <h3>{column.label.toUpperCase()}<b>{column.tasks.length}</b></h3>
                   <div className="tp-list">
-                    {column.tasks.map((task) => {
-                      const person = personFor(task)
-                      const brand = companies.find((c) => c.id === task.company)
-                      const title = [brand?.name, task.title].filter(Boolean).join(' · ')
-                      return (
-                        <article key={task.id} className="tp-task">
-                          <Face person={person} className="tp-photo" />
-                          <span className="tp-text">
-                            <strong title={title}>{title}</strong>
-                            <small>{[person?.name, formatTime(task.dueTime)].filter(Boolean).join(' · ')}</small>
-                          </span>
-                          <i />
-                        </article>
-                      )
-                    })}
+                    {column.tasks.map((task) => (
+                      <TaskCards key={task.id} tasks={[task]} brand={companies.find((c) => c.id === task.company) || {}} onOpen={setOpen} />
+                    ))}
                     {!column.tasks.length && <p className="muted">No tasks</p>}
                   </div>
                 </div>
@@ -110,6 +103,12 @@ export default function TeamPanel({ companies = [] }) {
           </section>
         )
       })}
+
+      {open && (
+        <NewTaskModal key={open.id} user={user} task={open} company={companies.find((c) => c.id === open.company)}
+          readOnly={!isOnTask(open, user)} onClose={() => setOpen(null)}
+          onSaved={() => { load(); onTaskSaved?.() }} />
+      )}
     </div>
   )
 }

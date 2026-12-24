@@ -164,7 +164,7 @@ function App() {
               <MyTasks user={user} companies={companies} tasks={tasks} onTaskSaved={load} />
             )}
 
-            {activeSection === 'team' && isManager(user) && <TeamPanel companies={companies} />}
+            {activeSection === 'team' && isManager(user) && <TeamPanel user={user} companies={companies} onTaskSaved={load} />}
 
             {activeSection === 'attendance' && <MyAttendance />}
           </main>

@@ -580,7 +580,7 @@ function initialFrom(task) {
   }
 }
 
-export default function NewTaskModal({ user, company, task, onClose, onSaved }) {
+export default function NewTaskModal({ user, company, task, onClose, onSaved, readOnly = false }) {
   const isEdit = Boolean(task)
   const [init] = useState(() => initialFrom(task))
   // Brief
@@ -1037,12 +1037,14 @@ const [myRole, setMyRole] = useState(() => {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal__header">
-          <h2>{isEdit ? 'Edit Task' : 'New Task'}{company ? ` · ${company.name}` : ''}</h2>
+          <h2>{readOnly ? 'Task' : isEdit ? 'Edit Task' : 'New Task'}{company ? ` · ${company.name}` : ''}</h2>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
             <X size={20} />
           </button>
         </div>
 
+        {/* A disabled fieldset switches off every control inside it; the close button stays outside. */}
+        <fieldset disabled={readOnly} style={{ display: 'contents' }}>
         <div className={`modal__boxes${taskId ? '' : ' modal__boxes--single'}`}>
           {/* ---------------- Brief ---------------- */}
           <section className="modal-box modal-box--wide">
@@ -1468,6 +1470,7 @@ const [myRole, setMyRole] = useState(() => {
             </>
           )}
         </div>
+        </fieldset>
       </div>
 
       {preview && (
