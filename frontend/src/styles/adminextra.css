@@ -924,3 +924,213 @@ button.brand-card { font: inherit; cursor: pointer; }
 .brand-view__account { display: grid; gap: 2px; margin-bottom: 8px; font-size: 13px; }
 .brand-view__account small { color: #9ca3af; }
 .brand-view .company-tasks { margin: 14px 0 0; }
+
+/* ---------- Brand Form Dark Theme Fix ---------- */
+html[data-theme='dark'] .brand-management-page .brand-questionnaire {
+  color: #e5e7eb;
+  background: #17191f;
+  border-color: #30343e;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-modal .au-form-head,
+html[data-theme='dark'] .brand-management-page .brand-modal .au-form-actions {
+  background: #17191f;
+  border-color: #30343e;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-section {
+  background: #1d2027;
+  border-color: #343945;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-section-title {
+  border-color: #343945;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-section-title h3,
+html[data-theme='dark'] .brand-management-page .brand-service-panel > h4,
+html[data-theme='dark'] .brand-management-page .brand-account-toolbar h4,
+html[data-theme='dark'] .brand-management-page .brand-account-head,
+html[data-theme='dark'] .brand-management-page .brand-questionnaire .x-field > span {
+  color: #e5e7eb;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-section-title p,
+html[data-theme='dark'] .brand-management-page .brand-hint {
+  color: #9ca3af;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-section-number {
+  color: #c4b5fd;
+  background: #30294a;
+  border-color: #514477;
+}
+
+html[data-theme='dark'] .brand-management-page .ac-logo-preview {
+  color: #c4b5fd;
+  background: #252936;
+  border-color: #3b4252;
+}
+
+html[data-theme='dark'] .brand-management-page .ac-logo-preview img {
+  background: #252936;
+}
+
+html[data-theme='dark'] .brand-management-page .ac-upload {
+  color: #e5e7eb;
+  background: #292d37;
+  border-color: #414755;
+}
+
+html[data-theme='dark'] .brand-management-page .ac-upload:hover {
+  background: #363b48;
+}
+
+html[data-theme='dark'] .brand-management-page .ac-link {
+  color: #a5aab5;
+}
+
+html[data-theme='dark'] .brand-management-page .ac-link:hover {
+  color: #f87171;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-service-panel,
+html[data-theme='dark'] .brand-management-page .brand-account-card {
+  background: #20232b;
+  border-color: #363b46;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-account-card > .brand-grid {
+  border-color: #363b46;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-questionnaire .x-field input,
+html[data-theme='dark'] .brand-management-page .brand-questionnaire .x-field select,
+html[data-theme='dark'] .brand-management-page .brand-questionnaire .x-field textarea,
+html[data-theme='dark'] .brand-management-page .brand-sow-table select,
+html[data-theme='dark'] .brand-management-page .brand-sow-table input {
+  color: #e5e7eb;
+  background: #252933;
+  border-color: #414755;
+  color-scheme: dark;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-questionnaire .x-field input::placeholder,
+html[data-theme='dark'] .brand-management-page .brand-questionnaire .x-field textarea::placeholder,
+html[data-theme='dark'] .brand-management-page .brand-sow-table input::placeholder {
+  color: #858c9a;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-questionnaire .x-field input:focus,
+html[data-theme='dark'] .brand-management-page .brand-questionnaire .x-field select:focus,
+html[data-theme='dark'] .brand-management-page .brand-questionnaire .x-field textarea:focus,
+html[data-theme='dark'] .brand-management-page .brand-sow-table select:focus,
+html[data-theme='dark'] .brand-management-page .brand-sow-table input:focus {
+  border-color: #818cf8;
+  box-shadow: 0 0 0 2px rgba(129, 140, 248, 0.15);
+  outline: none;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-questionnaire select option {
+  color: #e5e7eb;
+  background: #252933;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-questionnaire input[type="file"] {
+  color: #cbd5e1;
+  background: #252933;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-account-toolbar .btn--primary,
+html[data-theme='dark'] .brand-management-page .brand-questionnaire .btn--primary {
+  color: #fff;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-remove-account {
+  background: #3a2228;
+  border-color: #71343e;
+  color: #fca5a5;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-remove-account:hover {
+  background: #512a32;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-sow-table-wrap {
+  border-color: #363b46;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-sow-table th {
+  color: #cbd5e1;
+  background: #292d37;
+  border-color: #363b46;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-sow-table td {
+  border-color: #303540;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-multiselect {
+  color: #e5e7eb;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-chip {
+  color: #cbd5e1;
+  background: #292d37;
+  border-color: #414755;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-chip:hover {
+  background: #363b48;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-chip.selected {
+  color: #fff;
+  background: #4338a8;
+  border-color: #635bdb;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-security-note {
+  color: #9ca3af;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-modal__nav button {
+  color: #cbd5e1;
+  background: #252933;
+  border-color: #414755;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-modal__nav button:hover {
+  color: #fff;
+  background: #34394a;
+  border-color: #6366a1;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-questionnaire .btn:not(.btn--primary):not(.btn--danger) {
+  color: #e5e7eb;
+  background: #292d37;
+  border-color: #414755;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-questionnaire .btn:not(.btn--primary):not(.btn--danger):hover {
+  background: #363b48;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-questionnaire .icon-btn {
+  color: #cbd5e1;
+  background: #292d37;
+  border-color: #414755;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-questionnaire .icon-btn:hover {
+  color: #fff;
+  background: #3a4050;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-questionnaire small {
+  color: #9ca3af;
+}
+
+html[data-theme='dark'] .brand-management-page .brand-questionnaire .form-error {
+  color: #fca5a5;
+}
