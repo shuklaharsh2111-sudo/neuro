@@ -3,23 +3,19 @@ import axios from 'axios'
 import { X, Plus, RefreshCw, ListChecks } from 'lucide-react'
 import TaskCards from './TaskCards'
 import NewTaskModal from './NewTaskModal'
-
 const api = { withCredentials: true }
-
 const columns = [
     { id: 'new', title: 'New' },
     { id: 'in_progress', title: 'Work in Progress' },
     { id: 'completed', title: 'Completed' },
     { id: 'approved', title: 'Approved' },
 ]
-
 export default function CompanyTasks({ company, user, onClose }) {
     const [tasks, setTasks] = useState([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
     const [activeTask, setActiveTask] = useState(null)
     const [creating, setCreating] = useState(false)
-
     const loadTasks = useCallback(async () => {
         if (!company?.id) return
         setLoading(true)
@@ -36,17 +32,14 @@ export default function CompanyTasks({ company, user, onClose }) {
             setLoading(false)
         }
     }, [company?.id])
-
     useEffect(() => {
         loadTasks()
     }, [loadTasks])
-
     const handleSaved = async () => {
         setActiveTask(null)
         setCreating(false)
         await loadTasks()
     }
-
     return (
         <section className="company-tasks">
             <header className="company-tasks__header">
@@ -66,9 +59,7 @@ export default function CompanyTasks({ company, user, onClose }) {
                     </button>}
                 </div>
             </header>
-
             {error && <p className="form-error">{error}</p>}
-
             {loading ? (
                 <p className="muted">Loading tasks…</p>
             ) : (
@@ -90,7 +81,6 @@ export default function CompanyTasks({ company, user, onClose }) {
                     })}
                 </div>
             )}
-
             {(creating || activeTask) && (
                 <div>
                     <NewTaskModal

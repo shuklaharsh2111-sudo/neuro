@@ -1,31 +1,10 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import axios from 'axios'
-import {
-  X,
-  RotateCcw,
-  FileText,
-  Upload,
-  MessageSquare,
-  Plus,
-  Paperclip,
-  UserPlus,
-  Check,
-  Bell,
-  CalendarDays,
-  ChevronDown,
-  Link2,
-  Play,
-  Eye,
-  EyeOff,
-  Maximize2,
-  Download,
-  Crown,
-} from 'lucide-react'
+import { X, RotateCcw, FileText, Upload, MessageSquare, Plus, Paperclip, UserPlus, Check, Bell, CalendarDays, ChevronDown, Link2, Play, Eye, EyeOff, Maximize2, Download, Crown, } from 'lucide-react'
 import DueCalendar from './DueCalendar'
 import DeliverablesTable, { alignMeta } from './DeliverablesTable'
 import FilePreview, { InlinePreview, fileUrl, fmtSize, previewKind } from './FilePreview'
 import { getAutoPriority } from '../data/dashboardData'
-
 const REMINDER_PRESETS = [
   { value: 'none', label: 'No reminder' },
   { value: 'on_due', label: 'On the due date' },
@@ -37,7 +16,6 @@ const REMINDER_PRESETS = [
   { value: '1w', label: '1 week before' },
   { value: 'custom', label: 'Custom…' },
 ]
-
 const initials = (name) =>
   name
     .split(' ')
@@ -45,7 +23,6 @@ const initials = (name) =>
     .slice(0, 2)
     .join('')
     .toUpperCase()
-
 // A numbered list of text inputs (1., 2., 3. …) used for deliverables and competitors.
 function NumberedList({ items, setItems, placeholder, minRows, addLabel, allowAdd = true, onRemove }) {
   const update = (index, value) =>
@@ -54,7 +31,6 @@ function NumberedList({ items, setItems, placeholder, minRows, addLabel, allowAd
     setItems((prev) => prev.filter((_, i) => i !== index))
     if (onRemove) onRemove(index)
   }
-
   return (
     <div className="numbered">
       {items.map((item, index) => (
@@ -85,14 +61,12 @@ function NumberedList({ items, setItems, placeholder, minRows, addLabel, allowAd
     </div>
   )
 }
-
 // QC, Management and the Client each review every submitted attachment.
 const REVIEWERS = [
   { id: 'qc', label: 'QC' },
   { id: 'mgmt', label: 'Management' },
   { id: 'client', label: 'Client' },
 ]
-
 function reviewSummary(value = {}) {
   const approved = REVIEWERS.filter((r) => value[r.id] === 'approved')
   const rejected = REVIEWERS.filter((r) => value[r.id] === 'rejected')
@@ -110,10 +84,8 @@ function reviewSummary(value = {}) {
   }
   return { tone: 'none', text: 'Awaiting review' }
 }
-
 // Management and the Client can only act once QC has approved the attachment.
 const needsQc = (role) => role === 'mgmt' || role === 'client'
-
 function ReviewBar({ value = {}, onChange, myRole, canReview = true }) {
   const summary = reviewSummary(value)
   const waitingForQc = needsQc(myRole) && value.qc !== 'approved'
@@ -186,7 +158,6 @@ function ReviewBar({ value = {}, onChange, myRole, canReview = true }) {
     </div>
   )
 }
-
 // Attach files and/or paste links. Used for the reference and for every deliverable.
 function AttachBox({
   files,
@@ -216,7 +187,6 @@ function AttachBox({
     if (!canPreview(item)) return false
     return shown[item.key] ?? previewKind(fileMeta[item.label]) === 'image'
   }
-
   const addLink = () => {
     const raw = linkText.trim()
     if (!raw) return
@@ -224,7 +194,6 @@ function AttachBox({
     setLinks((prev) => (prev.includes(url) ? prev : [...prev, url]))
     setLinkText('')
   }
-
   return (
     <div className="attach">
       {canUpload && (
@@ -273,7 +242,6 @@ function AttachBox({
           {uploadError}
         </p>
       )}
-
       {(files.length > 0 || links.length > 0) &&
         (setReviews || onPreview ? (
           <ul className="attach-items">
@@ -284,108 +252,108 @@ function AttachBox({
               ...links.map((url) => ({ key: `l:${url}`, kind: 'link', label: url })),
             ].map((item, idx, all) => (
               <Fragment key={item.key}>
-              {item.kind === 'link' && all[idx - 1]?.kind !== 'link' && (
-                <li className="attach-sep" aria-hidden="true">Links</li>
-              )}
-              <li className="attach-item">
-                <div className="attach-item__row">
-                  {item.kind === 'file' ? <Paperclip size={13} /> : <Link2 size={13} />}
-                  {item.kind === 'file' ? (
-                    canPreview(item) && onPreview ? (
-                      <button
-                        type="button"
-                        className="attach-item__name"
-                        title="Preview"
-                        onClick={() => onPreview(item.label)}
-                      >
-                        {item.label}
-                      </button>
+                {item.kind === 'link' && all[idx - 1]?.kind !== 'link' && (
+                  <li className="attach-sep" aria-hidden="true">Links</li>
+                )}
+                <li className="attach-item">
+                  <div className="attach-item__row">
+                    {item.kind === 'file' ? <Paperclip size={13} /> : <Link2 size={13} />}
+                    {item.kind === 'file' ? (
+                      canPreview(item) && onPreview ? (
+                        <button
+                          type="button"
+                          className="attach-item__name"
+                          title="Preview"
+                          onClick={() => onPreview(item.label)}
+                        >
+                          {item.label}
+                        </button>
+                      ) : (
+                        <span className="attach-item__name">{item.label}</span>
+                      )
                     ) : (
-                      <span className="attach-item__name">{item.label}</span>
-                    )
-                  ) : (
-                    <a className="attach-item__name" href={item.label} target="_blank" rel="noreferrer">
-                      {item.label.replace(/^https?:\/\//i, '')}
-                    </a>
-                  )}
-                  {canPreview(item) && (
-                    <>
-                      <span className="attach-item__size">{fmtSize(fileMeta[item.label].size)}</span>
-                      <button
-                        type="button"
-                        className="attach-item__act"
-                        title={isOpen(item) ? 'Hide output preview' : 'Show output preview'}
-                        aria-label={`${isOpen(item) ? 'Hide' : 'Show'} preview of ${item.label}`}
-                        aria-pressed={isOpen(item)}
-                        onClick={() => setShown((prev) => ({ ...prev, [item.key]: !isOpen(item) }))}
-                      >
-                        {isOpen(item) ? <EyeOff size={15} /> : <Eye size={15} />}
-                      </button>
-                      {onPreview && (
+                      <a className="attach-item__name" href={item.label} target="_blank" rel="noreferrer">
+                        {item.label.replace(/^https?:\/\//i, '')}
+                      </a>
+                    )}
+                    {canPreview(item) && (
+                      <>
+                        <span className="attach-item__size">{fmtSize(fileMeta[item.label].size)}</span>
                         <button
                           type="button"
                           className="attach-item__act"
-                          title="Open full preview"
-                          aria-label={`Open full preview of ${item.label}`}
-                          onClick={() => onPreview(item.label)}
+                          title={isOpen(item) ? 'Hide output preview' : 'Show output preview'}
+                          aria-label={`${isOpen(item) ? 'Hide' : 'Show'} preview of ${item.label}`}
+                          aria-pressed={isOpen(item)}
+                          onClick={() => setShown((prev) => ({ ...prev, [item.key]: !isOpen(item) }))}
                         >
-                          <Maximize2 size={14} />
+                          {isOpen(item) ? <EyeOff size={15} /> : <Eye size={15} />}
                         </button>
-                      )}
-                      <a
-                        className="attach-item__act"
-                        href={fileUrl(taskId, fileMeta[item.label], true)}
-                        download={fileMeta[item.label].localUrl ? item.label : undefined}
-                        title="Download"
-                        aria-label={`Download ${item.label}`}
+                        {onPreview && (
+                          <button
+                            type="button"
+                            className="attach-item__act"
+                            title="Open full preview"
+                            aria-label={`Open full preview of ${item.label}`}
+                            onClick={() => onPreview(item.label)}
+                          >
+                            <Maximize2 size={14} />
+                          </button>
+                        )}
+                        <a
+                          className="attach-item__act"
+                          href={fileUrl(taskId, fileMeta[item.label], true)}
+                          download={fileMeta[item.label].localUrl ? item.label : undefined}
+                          title="Download"
+                          aria-label={`Download ${item.label}`}
+                        >
+                          <Download size={15} />
+                        </a>
+                      </>
+                    )}
+                    {canUpload && (
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        aria-label={`Remove ${item.label}`}
+                        onClick={() => {
+                          if (item.kind === 'file') setFiles((prev) => prev.filter((n) => n !== item.label))
+                          else setLinks((prev) => prev.filter((u) => u !== item.label))
+                          setReviews?.((prev) => {
+                            const next = { ...prev }
+                            delete next[item.key]
+                            return next
+                          })
+                        }}
                       >
-                        <Download size={15} />
-                      </a>
-                    </>
-                  )}
-                  {canUpload && (
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      aria-label={`Remove ${item.label}`}
-                      onClick={() => {
-                        if (item.kind === 'file') setFiles((prev) => prev.filter((n) => n !== item.label))
-                        else setLinks((prev) => prev.filter((u) => u !== item.label))
-                        setReviews?.((prev) => {
-                          const next = { ...prev }
-                          delete next[item.key]
-                          return next
+                        <X size={14} />
+                      </button>
+                    )}
+                  </div>
+                  {setReviews && (
+                    <ReviewBar
+                      myRole={myRole}
+                      canReview={canReview}
+                      value={(reviews || {})[item.key]}
+                      onChange={(who, status) =>
+                        setReviews((prev) => {
+                          const cur = { ...(prev[item.key] || {}) }
+                          if (cur[who] === status) delete cur[who]
+                          else cur[who] = status
+                          return { ...prev, [item.key]: cur }
                         })
-                      }}
-                    >
-                      <X size={14} />
-                    </button>
+                      }
+                    />
                   )}
-                </div>
-                {setReviews && (
-                  <ReviewBar
-                    myRole={myRole}
-                    canReview={canReview}
-                    value={(reviews || {})[item.key]}
-                    onChange={(who, status) =>
-                      setReviews((prev) => {
-                        const cur = { ...(prev[item.key] || {}) }
-                        if (cur[who] === status) delete cur[who]
-                        else cur[who] = status
-                        return { ...prev, [item.key]: cur }
-                      })
-                    }
-                  />
-                )}
-                {isOpen(item) && (
-                  <InlinePreview
-                    taskId={taskId}
-                    meta={fileMeta[item.label]}
-                    name={item.label}
-                    onExpand={() => onPreview?.(item.label)}
-                  />
-                )}
-              </li>
+                  {isOpen(item) && (
+                    <InlinePreview
+                      taskId={taskId}
+                      meta={fileMeta[item.label]}
+                      name={item.label}
+                      onExpand={() => onPreview?.(item.label)}
+                    />
+                  )}
+                </li>
               </Fragment>
             ))}
           </ul>
@@ -424,7 +392,6 @@ function AttachBox({
     </div>
   )
 }
-
 // Files attached to a Brief field (the description). Before the task is saved they only exist in the
 // browser (previewed from a local URL); they are uploaded as soon as the task is created.
 function useBriefFiles({ route, field, initFiles, initMeta, taskId, onSaved }) {
@@ -432,7 +399,6 @@ function useBriefFiles({ route, field, initFiles, initMeta, taskId, onSaved }) {
   const [meta, setMeta] = useState(initMeta) // name -> stored file details
   const [status, setStatus] = useState({ uploading: false, error: '' })
   const pending = useRef({}) // name -> { file, url }
-
   // Forget the details of files that were removed from the list.
   useEffect(() => {
     const keep = new Set(files)
@@ -449,9 +415,7 @@ function useBriefFiles({ route, field, initFiles, initMeta, taskId, onSaved }) {
       delete pending.current[n]
     }
   }, [files])
-
   useEffect(() => () => Object.values(pending.current).forEach((p) => URL.revokeObjectURL(p.url)), [])
-
   const upload = async (picked) => {
     if (!picked.length) return
     if (!taskId) {
@@ -491,7 +455,6 @@ function useBriefFiles({ route, field, initFiles, initMeta, taskId, onSaved }) {
     }
     setStatus({ uploading: false, error: '' })
   }
-
   // Send the files picked before the task existed. Returns the stored details by name.
   const uploadPending = async (newTaskId) => {
     const stored = {}
@@ -511,40 +474,34 @@ function useBriefFiles({ route, field, initFiles, initMeta, taskId, onSaved }) {
     if (Object.keys(stored).length) setMeta((prev) => ({ ...prev, ...stored }))
     return { failed }
   }
-
   const hasPending = () => Object.keys(pending.current).length > 0
-
   return { files, setFiles, meta, status, upload, uploadPending, hasPending }
 }
-
 const STATUS_LABEL = {
   new: 'New',
   in_progress: 'Work in Progress',
   completed: 'Completed',
   approved: 'Approved',
 }
-
 const EMPTY_SUB = { files: [], links: [], fileMeta: {}, reviews: {}, comments: {} }
-
 const padTo = (list, n) => {
   const out = [...list]
   while (out.length < n) out.push('')
   return out
 }
-
 // Starting values for the form: blank for a new task, the saved values for an existing one.
 function initialFrom(task) {
   const deliverables = padTo(task?.deliverables || [], 2)
   const submissions = {}
-  ;(task?.submissions || []).forEach((s, i) => {
-    submissions[i] = {
-      files: s.files || [],
-      links: s.links || [],
-      fileMeta: s.fileMeta || {},
-      reviews: s.reviews || {},
-      comments: s.comments || {},
-    }
-  })
+    ; (task?.submissions || []).forEach((s, i) => {
+      submissions[i] = {
+        files: s.files || [],
+        links: s.links || [],
+        fileMeta: s.fileMeta || {},
+        reviews: s.reviews || {},
+        comments: s.comments || {},
+      }
+    })
   const comments = task?.comments || []
   const memberIds = task?.members || []
   return {
@@ -579,7 +536,6 @@ function initialFrom(task) {
     }),
   }
 }
-
 export default function NewTaskModal({ user, company, task, onClose, onSaved, readOnly = false }) {
   const isEdit = Boolean(task)
   const [init] = useState(() => initialFrom(task))
@@ -621,21 +577,18 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
     onSaved,
   })
   const [descriptionLinks, setDescriptionLinks] = useState(init.descriptionLinks)
-
   // Work submission: attachments and links per deliverable (keyed by deliverable index)
   const [submissions, setSubmissions] = useState(init.submissions)
   // Which role the person using this window reviews as (QC, Management or Client)
   // Management is the super admin only.
   const reviewerOptions = REVIEWERS.filter((r) => r.id !== 'mgmt' || user?.role === 'admin')
-const [myRole, setMyRole] = useState(() => {
-  if (reviewerOptions.some((r) => r.id === user?.reviewerRole)) return user?.reviewerRole
-  return user?.role === 'admin' ? 'mgmt' : 'qc'
-})
-
+  const [myRole, setMyRole] = useState(() => {
+    if (reviewerOptions.some((r) => r.id === user?.reviewerRole)) return user?.reviewerRole
+    return user?.role === 'admin' ? 'mgmt' : 'qc'
+  })
   // Comments
   const [comments, setComments] = useState(init.comments)
   const [commentText, setCommentText] = useState('')
-
   // People who can be added to the task come from the backend.
   useEffect(() => {
     let cancelled = false
@@ -644,36 +597,31 @@ const [myRole, setMyRole] = useState(() => {
       .then(({ data }) => {
         if (!cancelled) setTeamMembers(data)
       })
-      .catch(() => {})
+      .catch(() => { })
     return () => {
       cancelled = true
     }
   }, [])
-
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [onClose])
-
   // Task owner / creator / admin may assign interns on any deliverable;
   // everyone else only on the deliverables they own. (A task not saved yet is yours.)
   const isLead =
-  !task || user?.role === 'admin' || task.assignedTo === user?.id || task.createdBy === user?.id
+    !task || user?.role === 'admin' || task.assignedTo === user?.id || task.createdBy === user?.id
   const nameOf = (id) => teamMembers.find((m) => m.id === id)?.name || ''
   const todayKey = new Date().toISOString().slice(0, 10)
-
   // ---- real uploads + preview (Work Submission) ----
   const [preview, setPreview] = useState(null) // { files: [{name, meta}], index }
   const [uploading, setUploading] = useState({ index: null, error: '' })
-
   const openPreview = (i, name) => {
     const sub = getSub(i)
     const files = sub.files.filter((n) => sub.fileMeta?.[n]).map((n) => ({ name: n, meta: sub.fileMeta[n] }))
     const index = Math.max(0, files.findIndex((f) => f.name === name))
     if (files.length) setPreview({ files, index })
   }
-
   const uploadFiles = async (i, picked) => {
     if (!picked.length || !taskId) return
     setUploading({ index: i, error: '' })
@@ -707,7 +655,6 @@ const [myRole, setMyRole] = useState(() => {
     }
     setUploading({ index: null, error: '' })
   }
-
   // ---- reference files (Brief) ----
   // Forget the details of reference files that were removed from the list.
   useEffect(() => {
@@ -725,12 +672,10 @@ const [myRole, setMyRole] = useState(() => {
       delete pendingRefs.current[n]
     }
   }, [references])
-
   useEffect(
     () => () => Object.values(pendingRefs.current).forEach((p) => URL.revokeObjectURL(p.url)),
     []
   )
-
   const uploadReferenceFiles = async (picked) => {
     if (!picked.length) return
     if (!taskId) {
@@ -771,7 +716,6 @@ const [myRole, setMyRole] = useState(() => {
     }
     setRefStatus({ uploading: false, error: '' })
   }
-
   // Send the reference files picked before the task existed. Returns the stored details by name.
   const uploadPendingReferences = async (newTaskId) => {
     const stored = {}
@@ -790,21 +734,17 @@ const [myRole, setMyRole] = useState(() => {
     }
     return { stored, failed }
   }
-
   const openReferencePreview = (name) => {
     const files = references.filter((n) => referenceMeta[n]).map((n) => ({ name: n, meta: referenceMeta[n] }))
     const index = Math.max(0, files.findIndex((f) => f.name === name))
     if (files.length) setPreview({ files, index })
   }
-
   const openDescriptionPreview = (name) => {
     const files = desc.files.filter((n) => desc.meta[n]).map((n) => ({ name: n, meta: desc.meta[n] }))
     const index = Math.max(0, files.findIndex((f) => f.name === name))
     if (files.length) setPreview({ files, index })
   }
-
   const togglePanel = (name) => setPanel((cur) => (cur === name ? null : name))
-
   const getSub = (i) => submissions[i] || { files: [], links: [], fileMeta: {}, reviews: {}, comments: {} }
   const setSubField = (i, field) => (updater) =>
     setSubmissions((prev) => {
@@ -823,12 +763,10 @@ const [myRole, setMyRole] = useState(() => {
       })
       return out
     })
-
   const toggleMember = (member) =>
     setMembers((prev) =>
       prev.some((x) => x.id === member.id) ? prev.filter((x) => x.id !== member.id) : [...prev, member]
     )
-
   const addComment = () => {
     const text = commentText.trim()
     if (!text) return
@@ -843,9 +781,7 @@ const [myRole, setMyRole] = useState(() => {
     ])
     setCommentText('')
   }
-
   const submissionList = () => deliverables.map((_, i) => getSub(i))
-
   const briefFields = () => ({
     title: title.trim(),
     description,
@@ -860,7 +796,6 @@ const [myRole, setMyRole] = useState(() => {
     deliverableMeta: alignMeta(deliverableMeta, deliverables.length),
     competitors,
   })
-
   // Required in the Brief: title, due date, members, description and at least one deliverable.
   // Reference (files + links) and competitors are optional.
   const validateBrief = () => {
@@ -885,7 +820,6 @@ const [myRole, setMyRole] = useState(() => {
     if (Object.keys(errors).length) setErrors(validateBrief())
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [title, dueDate, members, description, deliverables])
-
   // Existing task: save the Brief changes (status included).
   const saveChanges = async () => {
     if (!checkBrief()) return
@@ -903,7 +837,6 @@ const [myRole, setMyRole] = useState(() => {
       setSaving(false)
     }
   }
-
   // "Start task": New -> Work in Progress (the server may move it further if work is already done).
   const startTask = async () => {
     setSaveError('')
@@ -918,7 +851,6 @@ const [myRole, setMyRole] = useState(() => {
       setSaving(false)
     }
   }
-
   // Saves the task to the backend. The work-submission and comment boxes keep saving
   // automatically afterwards (see the effect below).
   const startWork = async () => {
@@ -956,7 +888,6 @@ const [myRole, setMyRole] = useState(() => {
       setSaving(false)
     }
   }
-
   // After the task exists, save changes to submissions, reviews and comments as they happen.
   const [lastSaved, setLastSaved] = useState(isEdit ? init.snapshot : null)
   const extrasSnapshot = JSON.stringify({ s: submissionList(), comments })
@@ -1009,24 +940,22 @@ const [myRole, setMyRole] = useState(() => {
     return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [taskId, extrasSnapshot, lastSaved])
-
   // Recalculated on every render, so it follows the due date as it changes.
   const autoPriority = getAutoPriority(dueDate)
   // Shown in the Brief header: gone once the work is completed, like on the task cards.
   const headerPriority = getAutoPriority(dueDate, status)
   const dueLabel = dueDate
     ? (() => {
-        const [y, m, d] = dueDate.split('-').map(Number)
-        const day = new Date(y, m - 1, d).toLocaleDateString('en-IN', {
-          weekday: 'short',
-          day: 'numeric',
-          month: 'short',
-          year: 'numeric',
-        })
-        return dueTime ? `${day}, ${dueTime}` : day
-      })()
+      const [y, m, d] = dueDate.split('-').map(Number)
+      const day = new Date(y, m - 1, d).toLocaleDateString('en-IN', {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      })
+      return dueTime ? `${day}, ${dueTime}` : day
+    })()
     : 'Set due date'
-
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div
@@ -1042,437 +971,415 @@ const [myRole, setMyRole] = useState(() => {
             <X size={20} />
           </button>
         </div>
-
         {/* A disabled fieldset switches off every control inside it; the close button stays outside. */}
         <fieldset disabled={readOnly} style={{ display: 'contents' }}>
-        <div className={`modal__boxes${taskId ? '' : ' modal__boxes--single'}`}>
-          {/* ---------------- Brief ---------------- */}
-          <section className="modal-box modal-box--wide">
-            <h3 className="modal-box__title">
-              <FileText size={16} /> Brief
-              <span className="brief-badges">
-                {headerPriority && (
-                  <span
-                    className="auto-priority__badge"
-                    style={{ '--p': headerPriority.color }}
-                    title="Priority (automatic)"
-                  >
-                    <i /> {headerPriority.label}
+          <div className={`modal__boxes${taskId ? '' : ' modal__boxes--single'}`}>
+            {/* ---------------- Brief ---------------- */}
+            <section className="modal-box modal-box--wide">
+              <h3 className="modal-box__title">
+                <FileText size={16} /> Brief
+                <span className="brief-badges">
+                  {headerPriority && (
+                    <span
+                      className="auto-priority__badge"
+                      style={{ '--p': headerPriority.color }}
+                      title="Priority (automatic)"
+                    >
+                      <i /> {headerPriority.label}
+                    </span>
+                  )}
+                  <span className={`status-pill status-pill--${status}`} title="Status">
+                    {STATUS_LABEL[status]}
                   </span>
-                )}
-                <span className={`status-pill status-pill--${status}`} title="Status">
-                  {STATUS_LABEL[status]}
                 </span>
-              </span>
-            </h3>
-
-            <div className="brief">
-              <div className="brief__col">
-                {/* 1. Task title */}
-                <label className="field">
-                  <input
-                    value={title}
-                    onChange={(e) => {
-                      setTitle(e.target.value)
-                    }}
-                    placeholder="Task title *"
-                    className={errors.title ? 'input--error' : ''}
-                  />
-                  {errors.title && <em className="field__error">{errors.title}</em>}
-                </label>
-
-                {taskId && status === 'new' && (
-                  <div className="status-row">
-                    <button type="button" className="btn-start-task" onClick={startTask} disabled={saving}>
-                      <Play size={13} /> Start task
+              </h3>
+              <div className="brief">
+                <div className="brief__col">
+                  {/* 1. Task title */}
+                  <label className="field">
+                    <input
+                      value={title}
+                      onChange={(e) => {
+                        setTitle(e.target.value)
+                      }}
+                      placeholder="Task title *"
+                      className={errors.title ? 'input--error' : ''}
+                    />
+                    {errors.title && <em className="field__error">{errors.title}</em>}
+                  </label>
+                  {taskId && status === 'new' && (
+                    <div className="status-row">
+                      <button type="button" className="btn-start-task" onClick={startTask} disabled={saving}>
+                        <Play size={13} /> Start task
+                      </button>
+                    </div>
+                  )}
+                  {/* 2 + 3. Due date and assigned members: two buttons on one line, one panel open at a time */}
+                  <div className="brief__line">
+                    <button
+                      type="button"
+                      className={`due-toggle${panel === 'due' ? ' due-toggle--open' : ''}${errors.dueDate ? ' due-toggle--error' : ''}`}
+                      onClick={() => togglePanel('due')}
+                      aria-expanded={panel === 'due'}
+                    >
+                      <CalendarDays size={16} />
+                      <span className="due-toggle__text">
+                        <small>Due date *</small>
+                        <strong>{dueLabel}</strong>
+                      </span>
+                      <ChevronDown size={16} className="due-toggle__chev" />
+                    </button>
+                    <button
+                      type="button"
+                      className={`due-toggle${panel === 'members' ? ' due-toggle--open' : ''}${errors.members ? ' due-toggle--error' : ''}`}
+                      onClick={() => togglePanel('members')}
+                      aria-expanded={panel === 'members'}
+                    >
+                      <UserPlus size={16} />
+                      <span className="due-toggle__text">
+                        <small>Members assigned *</small>
+                        <strong>
+                          {members.length ? members.map((m) => m.name).join(', ') : 'Assign members'}
+                        </strong>
+                      </span>
+                      <ChevronDown size={16} className="due-toggle__chev" />
                     </button>
                   </div>
-                )}
-
-                {/* 2 + 3. Due date and assigned members: two buttons on one line, one panel open at a time */}
-                <div className="brief__line">
-                  <button
-                    type="button"
-                    className={`due-toggle${panel === 'due' ? ' due-toggle--open' : ''}${errors.dueDate ? ' due-toggle--error' : ''}`}
-                    onClick={() => togglePanel('due')}
-                    aria-expanded={panel === 'due'}
-                  >
-                    <CalendarDays size={16} />
-                    <span className="due-toggle__text">
-                      <small>Due date *</small>
-                      <strong>{dueLabel}</strong>
-                    </span>
-                    <ChevronDown size={16} className="due-toggle__chev" />
-                  </button>
-
-                  <button
-                    type="button"
-                    className={`due-toggle${panel === 'members' ? ' due-toggle--open' : ''}${errors.members ? ' due-toggle--error' : ''}`}
-                    onClick={() => togglePanel('members')}
-                    aria-expanded={panel === 'members'}
-                  >
-                    <UserPlus size={16} />
-                    <span className="due-toggle__text">
-                      <small>Members assigned *</small>
-                      <strong>
-                        {members.length ? members.map((m) => m.name).join(', ') : 'Assign members'}
-                      </strong>
-                    </span>
-                    <ChevronDown size={16} className="due-toggle__chev" />
-                  </button>
-                </div>
-
-                {panel === 'due' && (
-                  <div className="due-section">
-                    {dueDate && (
-                      <div className="due-section__head">
-                        <span>Pick a date</span>
-                        <button type="button" className="link-btn" onClick={() => setDueDate('')}>
-                          Clear
-                        </button>
-                      </div>
-                    )}
-
-                    <DueCalendar value={dueDate} onChange={setDueDate} />
-
-                    {/* Priority is automatic: it follows the due date */}
-                    <div className="auto-priority">
-                      <span className="auto-priority__label">Priority (automatic)</span>
-                      {autoPriority ? (
-                        <>
-                          <span className="auto-priority__badge" style={{ '--p': autoPriority.color }}>
-                            <i /> {autoPriority.label}
-                          </span>
-                          <span className="auto-priority__note">
-                            {autoPriority.overdue
-                              ? `Overdue by ${Math.abs(autoPriority.days)} ${
-                                  Math.abs(autoPriority.days) === 1 ? 'day' : 'days'
-                                }`
-                              : autoPriority.days === 0
-                                ? 'Due today'
-                                : `${autoPriority.days} ${autoPriority.days === 1 ? 'day' : 'days'} remaining`}
-                          </span>
-                        </>
-                      ) : (
-                        <span className="auto-priority__note">Pick a date to calculate it</span>
+                  {panel === 'due' && (
+                    <div className="due-section">
+                      {dueDate && (
+                        <div className="due-section__head">
+                          <span>Pick a date</span>
+                          <button type="button" className="link-btn" onClick={() => setDueDate('')}>
+                            Clear
+                          </button>
+                        </div>
                       )}
-                    </div>
-
-                    <div className="due-section__row">
-                      <label className="field">
-                        <span>Due time</span>
-                        <input type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} />
-                      </label>
-                      <label className="field">
-                        <span>
-                          <Bell size={12} /> Reminder
-                        </span>
-                        <select
-                          value={reminder}
-                          onChange={(e) => setReminder(e.target.value)}
-                          disabled={!dueDate}
-                        >
-                          {REMINDER_PRESETS.map((r) => (
-                            <option key={r.value} value={r.value}>
-                              {r.label}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    </div>
-
-                    {!dueDate && <em className="field__hint">Pick a due date to set a reminder.</em>}
-                    {dueDate && reminder === 'custom' && (
-                      <div className="reminder-custom">
-                        <input
-                          type="number"
-                          min="1"
-                          value={customAmount}
-                          onChange={(e) => setCustomAmount(e.target.value)}
-                        />
-                        <select value={customUnit} onChange={(e) => setCustomUnit(e.target.value)}>
-                          <option value="minutes">Minutes</option>
-                          <option value="hours">Hours</option>
-                          <option value="days">Days</option>
-                          <option value="weeks">Weeks</option>
-                          <option value="months">Months</option>
-                        </select>
-                        <span>before due</span>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {(errors.dueDate || errors.members) && (
-                  <em className="field__error">{[errors.dueDate, errors.members].filter(Boolean).join(' ')}</em>
-                )}
-
-                {panel === 'members' && (
-                  <div className="due-section member-menu" role="group" aria-label="Members assigned">
-                    {teamMembers.map((m) => {
-                      const checked = members.some((x) => x.id === m.id)
-                      return (
-                        <label
-                          key={m.id}
-                          className={`member-option${checked ? ' member-option--on' : ''}${m.special ? ' member-option--special' : ''}`}
-                        >
-                          <input type="checkbox" checked={checked} onChange={() => toggleMember(m)} />
-                          <b>{m.special ? <Crown size={13} /> : initials(m.name)}</b>
-                          <span>{m.name}</span>
-                          {m.special && <em className="member-badge">Super Admin</em>}
-                          {checked && <Check size={14} />}
-                        </label>
-                      )
-                    })}
-                  </div>
-                )}
-
-                {/* 4. Description (client's exact words) */}
-                <label className="field">
-                  <span>Description (client&rsquo;s exact words) *</span>
-                  <textarea
-                    rows={5}
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                    placeholder="Paste the client’s brief exactly as they wrote it"
-                    className={errors.description ? 'input--error' : ''}
-                  />
-                  {errors.description && <em className="field__error">{errors.description}</em>}
-                </label>
-                {/* 4b. Description attachments */}
-                <div className="field">
-                  <span>
-                    <Paperclip size={12} /> Description attachment <small>(optional)</small>
-                  </span>
-                  <AttachBox
-                    files={desc.files}
-                    links={descriptionLinks}
-                    setFiles={desc.setFiles}
-                    setLinks={setDescriptionLinks}
-                    taskId={taskId}
-                    fileMeta={desc.meta}
-                    onUploadFiles={desc.upload}
-                    uploading={desc.status.uploading}
-                    uploadError={desc.status.error}
-                    onPreview={openDescriptionPreview}
-                    fileLabel="Attach description files"
-                  />
-                </div>
-                {/* 5. Reference (attachment) */}
-                <div className="field">
-                  <span>
-                    <Paperclip size={12} /> Reference (attachment) <small>(optional)</small>
-                  </span>
-                  <AttachBox
-                    files={references}
-                    links={referenceLinks}
-                    setFiles={setReferences}
-                    setLinks={setReferenceLinks}
-                    taskId={taskId}
-                    fileMeta={referenceMeta}
-                    onUploadFiles={uploadReferenceFiles}
-                    uploading={refStatus.uploading}
-                    uploadError={refStatus.error}
-                    onPreview={openReferencePreview}
-                    fileLabel="Attach reference files"
-                  />
-                </div>
-
-                {/* 6. List of deliverables */}
-                <div className="field">
-                  <span>List of deliverables *</span>
-                  <DeliverablesTable
-                    deliverables={deliverables}
-                    setDeliverables={setDeliverables}
-                    meta={deliverableMeta}
-                    setMeta={setDeliverableMeta}
-                    people={teamMembers.filter((m) => !m.special)}
-                    currentUserId={user.id}
-                    isLead={isLead}
-                    onRemove={shiftSubmissions}
-                  />
-                  {errors.deliverables && <em className="field__error">{errors.deliverables}</em>}
-                </div>
-
-                {/* 7. Competitors */}
-                <div className="field">
-                  <span>
-                    Competitors <small>(optional)</small>
-                  </span>
-                  <NumberedList
-                    items={competitors}
-                    setItems={setCompetitors}
-                    placeholder="Competitor"
-                    minRows={3}
-                    allowAdd={false}
-                  />
-                </div>
-
-              </div>
-            </div>
-
-            <button
-              type="button"
-              className={`btn-start${!isEdit && started ? ' btn-start--done' : ''}`}
-              onClick={isEdit ? saveChanges : startWork}
-              disabled={saving || (!isEdit && started)}
-            >
-              {saving ? (
-                isEdit ? 'Saving…' : 'Adding…'
-              ) : isEdit ? (
-                <>
-                  <Check size={16} /> Save changes
-                </>
-              ) : started ? (
-                <>
-                  <Check size={16} /> Task added
-                </>
-              ) : (
-                <>
-                  <Plus size={15} /> Add task
-                </>
-              )}
-            </button>
-            {savedNote && <p className="form-note">{savedNote}</p>}
-            {saveError && (
-              <p className="form-error" role="alert">
-                {saveError}
-              </p>
-            )}
-          </section>
-
-          {taskId && (
-            <>
-          {/* ---------------- Work Submission ---------------- */}
-          <section className="modal-box">
-            <h3 className="modal-box__title">
-              <Upload size={16} /> Work Submission
-            </h3>
-            {status === 'new' && (
-              <p className="work-lock__note">Start the task to begin submitting work.</p>
-            )}
-            <fieldset className="work-lock" disabled={status === 'new'}>
-            <label className="field role-picker">
-              <span>Reviewing as</span>
-              <select value={myRole} onChange={(e) => setMyRole(e.target.value)}>
-                {reviewerOptions.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="deliverable-subs">
-              {deliverables.map((d, i) => {
-                const sub = getSub(i)
-                const meta = deliverableMeta[i] || {}
-                // Only the owner uploads; the owner/intern never review their own work.
-                const canUpload = meta.owner ? meta.owner === user.id : isLead
-                const canReview = user.id !== meta.owner && user.id !== meta.intern
-                const total = sub.files.length + sub.links.length
-                const approvedAll = [
-                  ...sub.files.map((n) => `f:${n}`),
-                  ...sub.links.map((u) => `l:${u}`),
-                ].filter((k) => reviewSummary(sub.reviews[k]).tone === 'good').length
-                return (
-                  <div key={i} className="deliverable-sub">
-                    <h4 className="deliverable-sub__title">
-                      <span>
-                        {i + 1}. {d.trim() || `Deliverable ${i + 1}`}
-                      </span>
-                      {total > 0 && (
-                        <small
-                          className={`deliverable-sub__count${
-                            approvedAll === total ? ' deliverable-sub__count--done' : ''
-                          }`}
-                        >
-                          {approvedAll}/{total} approved
-                        </small>
-                      )}
-                    </h4>
-                    {(() => {
-                      const m = deliverableMeta[i] || {}
-                      if (!m.owner && !m.intern && !m.dueDate) return null
-                      return (
-                        <p className="dlv-meta">
-                          {m.intern && <span>Intern: <b>{nameOf(m.intern) || 'Former member'}</b></span>}
-                          {m.owner && <span>Owner: <b>{nameOf(m.owner) || 'Former member'}</b></span>}
-                          {m.dueDate && (
-                            <span className={m.dueDate < todayKey && (total === 0 || approvedAll !== total) ? 'dlv-meta__due--late' : ''}>
-                              Due: <b>{m.dueDate}</b>
+                      <DueCalendar value={dueDate} onChange={setDueDate} />
+                      {/* Priority is automatic: it follows the due date */}
+                      <div className="auto-priority">
+                        <span className="auto-priority__label">Priority (automatic)</span>
+                        {autoPriority ? (
+                          <>
+                            <span className="auto-priority__badge" style={{ '--p': autoPriority.color }}>
+                              <i /> {autoPriority.label}
                             </span>
-                          )}
-                        </p>
-                      )
-                    })()}
-                    {!canUpload && (
-                      <p className="dlv-note">
-                        {meta.owner
-                          ? `Only ${nameOf(meta.owner) || 'the owner'} (owner) can upload here.`
-                          : 'Assign an owner in the Brief to let them upload.'}
-                      </p>
-                    )}
-                    {canUpload && meta.owner && (
-                      <p className="dlv-note">You are the owner: you upload, QC → Management & Client approve.</p>
-                    )}
-                    {!canReview && <p className="dlv-note">You can’t review your own deliverable.</p>}
+                            <span className="auto-priority__note">
+                              {autoPriority.overdue
+                                ? `Overdue by ${Math.abs(autoPriority.days)} ${Math.abs(autoPriority.days) === 1 ? 'day' : 'days'
+                                }`
+                                : autoPriority.days === 0
+                                  ? 'Due today'
+                                  : `${autoPriority.days} ${autoPriority.days === 1 ? 'day' : 'days'} remaining`}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="auto-priority__note">Pick a date to calculate it</span>
+                        )}
+                      </div>
+                      <div className="due-section__row">
+                        <label className="field">
+                          <span>Due time</span>
+                          <input type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} />
+                        </label>
+                        <label className="field">
+                          <span>
+                            <Bell size={12} /> Reminder
+                          </span>
+                          <select
+                            value={reminder}
+                            onChange={(e) => setReminder(e.target.value)}
+                            disabled={!dueDate}
+                          >
+                            {REMINDER_PRESETS.map((r) => (
+                              <option key={r.value} value={r.value}>
+                                {r.label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      </div>
+                      {!dueDate && <em className="field__hint">Pick a due date to set a reminder.</em>}
+                      {dueDate && reminder === 'custom' && (
+                        <div className="reminder-custom">
+                          <input
+                            type="number"
+                            min="1"
+                            value={customAmount}
+                            onChange={(e) => setCustomAmount(e.target.value)}
+                          />
+                          <select value={customUnit} onChange={(e) => setCustomUnit(e.target.value)}>
+                            <option value="minutes">Minutes</option>
+                            <option value="hours">Hours</option>
+                            <option value="days">Days</option>
+                            <option value="weeks">Weeks</option>
+                            <option value="months">Months</option>
+                          </select>
+                          <span>before due</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  {(errors.dueDate || errors.members) && (
+                    <em className="field__error">{[errors.dueDate, errors.members].filter(Boolean).join(' ')}</em>
+                  )}
+                  {panel === 'members' && (
+                    <div className="due-section member-menu" role="group" aria-label="Members assigned">
+                      {teamMembers.map((m) => {
+                        const checked = members.some((x) => x.id === m.id)
+                        return (
+                          <label
+                            key={m.id}
+                            className={`member-option${checked ? ' member-option--on' : ''}${m.special ? ' member-option--special' : ''}`}
+                          >
+                            <input type="checkbox" checked={checked} onChange={() => toggleMember(m)} />
+                            <b>{m.special ? <Crown size={13} /> : initials(m.name)}</b>
+                            <span>{m.name}</span>
+                            {m.special && <em className="member-badge">Super Admin</em>}
+                            {checked && <Check size={14} />}
+                          </label>
+                        )
+                      })}
+                    </div>
+                  )}
+                  {/* 4. Description (client's exact words) */}
+                  <label className="field">
+                    <span>Description (client&rsquo;s exact words) *</span>
+                    <textarea
+                      rows={5}
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                      placeholder="Paste the client’s brief exactly as they wrote it"
+                      className={errors.description ? 'input--error' : ''}
+                    />
+                    {errors.description && <em className="field__error">{errors.description}</em>}
+                  </label>
+                  {/* 4b. Description attachments */}
+                  <div className="field">
+                    <span>
+                      <Paperclip size={12} /> Description attachment <small>(optional)</small>
+                    </span>
                     <AttachBox
-                      files={sub.files}
-                      links={sub.links}
-                      setFiles={setSubField(i, 'files')}
-                      setLinks={setSubField(i, 'links')}
-                      reviews={sub.reviews}
-                      setReviews={setSubField(i, 'reviews')}
-                      myRole={myRole}
-                      canUpload={canUpload}
-                      canReview={canReview}
+                      files={desc.files}
+                      links={descriptionLinks}
+                      setFiles={desc.setFiles}
+                      setLinks={setDescriptionLinks}
                       taskId={taskId}
-                      fileMeta={sub.fileMeta || {}}
-                      onUploadFiles={(picked) => uploadFiles(i, picked)}
-                      uploading={uploading.index === i && !uploading.error}
-                      uploadError={uploading.index === i ? uploading.error : ''}
-                      onPreview={(name) => openPreview(i, name)}
-                      fileLabel="Attach files"
+                      fileMeta={desc.meta}
+                      onUploadFiles={desc.upload}
+                      uploading={desc.status.uploading}
+                      uploadError={desc.status.error}
+                      onPreview={openDescriptionPreview}
+                      fileLabel="Attach description files"
                     />
                   </div>
-                )
-              })}
-            </div>
-            </fieldset>
-          </section>
-
-          {/* ---------------- Comments ---------------- */}
-          <section className="modal-box">
-            <h3 className="modal-box__title">
-              <MessageSquare size={16} /> Comments
-            </h3>
-            <div className="comment-list">
-              {comments.length === 0 && <p className="comment-empty">No comments yet.</p>}
-              {comments.map((c) => (
-                <div key={c.id} className="comment">
-                  <div className="comment__meta">
-                    <strong>{c.author}</strong> <span>{c.time}</span>
+                  {/* 5. Reference (attachment) */}
+                  <div className="field">
+                    <span>
+                      <Paperclip size={12} /> Reference (attachment) <small>(optional)</small>
+                    </span>
+                    <AttachBox
+                      files={references}
+                      links={referenceLinks}
+                      setFiles={setReferences}
+                      setLinks={setReferenceLinks}
+                      taskId={taskId}
+                      fileMeta={referenceMeta}
+                      onUploadFiles={uploadReferenceFiles}
+                      uploading={refStatus.uploading}
+                      uploadError={refStatus.error}
+                      onPreview={openReferencePreview}
+                      fileLabel="Attach reference files"
+                    />
                   </div>
-                  <p>{c.text}</p>
+                  {/* 6. List of deliverables */}
+                  <div className="field">
+                    <span>List of deliverables *</span>
+                    <DeliverablesTable
+                      deliverables={deliverables}
+                      setDeliverables={setDeliverables}
+                      meta={deliverableMeta}
+                      setMeta={setDeliverableMeta}
+                      people={teamMembers.filter((m) => !m.special)}
+                      currentUserId={user.id}
+                      isLead={isLead}
+                      onRemove={shiftSubmissions}
+                    />
+                    {errors.deliverables && <em className="field__error">{errors.deliverables}</em>}
+                  </div>
+                  {/* 7. Competitors */}
+                  <div className="field">
+                    <span>
+                      Competitors <small>(optional)</small>
+                    </span>
+                    <NumberedList
+                      items={competitors}
+                      setItems={setCompetitors}
+                      placeholder="Competitor"
+                      minRows={3}
+                      allowAdd={false}
+                    />
+                  </div>
                 </div>
-              ))}
-            </div>
-            <textarea
-              rows={3}
-              value={commentText}
-              onChange={(e) => setCommentText(e.target.value)}
-              placeholder="Write a comment…"
-            />
-            <button type="button" className="btn-dark" onClick={addComment}>
-              Post comment
-            </button>
-          </section>
-            </>
-          )}
-        </div>
+              </div>
+              <button
+                type="button"
+                className={`btn-start${!isEdit && started ? ' btn-start--done' : ''}`}
+                onClick={isEdit ? saveChanges : startWork}
+                disabled={saving || (!isEdit && started)}
+              >
+                {saving ? (
+                  isEdit ? 'Saving…' : 'Adding…'
+                ) : isEdit ? (
+                  <>
+                    <Check size={16} /> Save changes
+                  </>
+                ) : started ? (
+                  <>
+                    <Check size={16} /> Task added
+                  </>
+                ) : (
+                  <>
+                    <Plus size={15} /> Add task
+                  </>
+                )}
+              </button>
+              {savedNote && <p className="form-note">{savedNote}</p>}
+              {saveError && (
+                <p className="form-error" role="alert">
+                  {saveError}
+                </p>
+              )}
+            </section>
+            {taskId && (
+              <>
+                {/* ---------------- Work Submission ---------------- */}
+                <section className="modal-box">
+                  <h3 className="modal-box__title">
+                    <Upload size={16} /> Work Submission
+                  </h3>
+                  {status === 'new' && (
+                    <p className="work-lock__note">Start the task to begin submitting work.</p>
+                  )}
+                  <fieldset className="work-lock" disabled={status === 'new'}>
+                    <label className="field role-picker">
+                      <span>Reviewing as</span>
+                      <select value={myRole} onChange={(e) => setMyRole(e.target.value)}>
+                        {reviewerOptions.map((r) => (
+                          <option key={r.id} value={r.id}>
+                            {r.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <div className="deliverable-subs">
+                      {deliverables.map((d, i) => {
+                        const sub = getSub(i)
+                        const meta = deliverableMeta[i] || {}
+                        // Only the owner uploads; the owner/intern never review their own work.
+                        const canUpload = meta.owner ? meta.owner === user.id : isLead
+                        const canReview = user.id !== meta.owner && user.id !== meta.intern
+                        const total = sub.files.length + sub.links.length
+                        const approvedAll = [
+                          ...sub.files.map((n) => `f:${n}`),
+                          ...sub.links.map((u) => `l:${u}`),
+                        ].filter((k) => reviewSummary(sub.reviews[k]).tone === 'good').length
+                        return (
+                          <div key={i} className="deliverable-sub">
+                            <h4 className="deliverable-sub__title">
+                              <span>
+                                {i + 1}. {d.trim() || `Deliverable ${i + 1}`}
+                              </span>
+                              {total > 0 && (
+                                <small
+                                  className={`deliverable-sub__count${approvedAll === total ? ' deliverable-sub__count--done' : ''
+                                    }`}
+                                >
+                                  {approvedAll}/{total} approved
+                                </small>
+                              )}
+                            </h4>
+                            {(() => {
+                              const m = deliverableMeta[i] || {}
+                              if (!m.owner && !m.intern && !m.dueDate) return null
+                              return (
+                                <p className="dlv-meta">
+                                  {m.intern && <span>Intern: <b>{nameOf(m.intern) || 'Former member'}</b></span>}
+                                  {m.owner && <span>Owner: <b>{nameOf(m.owner) || 'Former member'}</b></span>}
+                                  {m.dueDate && (
+                                    <span className={m.dueDate < todayKey && (total === 0 || approvedAll !== total) ? 'dlv-meta__due--late' : ''}>
+                                      Due: <b>{m.dueDate}</b>
+                                    </span>
+                                  )}
+                                </p>
+                              )
+                            })()}
+                            {!canUpload && (
+                              <p className="dlv-note">
+                                {meta.owner
+                                  ? `Only ${nameOf(meta.owner) || 'the owner'} (owner) can upload here.`
+                                  : 'Assign an owner in the Brief to let them upload.'}
+                              </p>
+                            )}
+                            {canUpload && meta.owner && (
+                              <p className="dlv-note">You are the owner: you upload, QC → Management & Client approve.</p>
+                            )}
+                            {!canReview && <p className="dlv-note">You can’t review your own deliverable.</p>}
+                            <AttachBox
+                              files={sub.files}
+                              links={sub.links}
+                              setFiles={setSubField(i, 'files')}
+                              setLinks={setSubField(i, 'links')}
+                              reviews={sub.reviews}
+                              setReviews={setSubField(i, 'reviews')}
+                              myRole={myRole}
+                              canUpload={canUpload}
+                              canReview={canReview}
+                              taskId={taskId}
+                              fileMeta={sub.fileMeta || {}}
+                              onUploadFiles={(picked) => uploadFiles(i, picked)}
+                              uploading={uploading.index === i && !uploading.error}
+                              uploadError={uploading.index === i ? uploading.error : ''}
+                              onPreview={(name) => openPreview(i, name)}
+                              fileLabel="Attach files"
+                            />
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </fieldset>
+                </section>
+                {/* ---------------- Comments ---------------- */}
+                <section className="modal-box">
+                  <h3 className="modal-box__title">
+                    <MessageSquare size={16} /> Comments
+                  </h3>
+                  <div className="comment-list">
+                    {comments.length === 0 && <p className="comment-empty">No comments yet.</p>}
+                    {comments.map((c) => (
+                      <div key={c.id} className="comment">
+                        <div className="comment__meta">
+                          <strong>{c.author}</strong> <span>{c.time}</span>
+                        </div>
+                        <p>{c.text}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <textarea
+                    rows={3}
+                    value={commentText}
+                    onChange={(e) => setCommentText(e.target.value)}
+                    placeholder="Write a comment…"
+                  />
+                  <button type="button" className="btn-dark" onClick={addComment}>
+                    Post comment
+                  </button>
+                </section>
+              </>
+            )}
+          </div>
         </fieldset>
       </div>
-
       {preview && (
         <FilePreview
           taskId={taskId}
