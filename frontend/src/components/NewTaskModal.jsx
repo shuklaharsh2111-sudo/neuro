@@ -24,7 +24,7 @@ import {
 import DueCalendar from './DueCalendar'
 import DeliverablesTable, { alignMeta } from './DeliverablesTable'
 import FilePreview, { InlinePreview, fileUrl, fmtSize, previewKind } from './FilePreview'
-import { getAutoPriority } from '../data/dashboardData'
+import { getAutoPriority, daysRemaining } from '../data/dashboardData'
 
 const REMINDER_PRESETS = [
   { value: 'none', label: 'No reminder' },
@@ -604,6 +604,16 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
   // A saved type that has since left the scope stays visible.
   if (init.taskType && !typeOptions.includes(init.taskType)) typeOptions.push(init.taskType)
   const typeLabel = (value) => value.split('|').filter(Boolean).join(' · ')
+  // TAT: how many days this type of task usually takes (set in the brand's Scope of Work).
+  const tat = (scope || []).find((s) => `${s.service}|${s.platform}` === taskType)?.tat || 0
+  // Days allowed: counted from today for a new task, from its creation day for a saved one.
+  const startDay = task?.createdAt ? daysRemaining(new Date(task.createdAt).toLocaleDateString('en-CA')) : 0
+  const tooShort = Boolean(tat && dueDate) && daysRemaining(dueDate) - startDay < tat
+  const suggestedDate = () => {
+    const d = new Date()
+    d.setDate(d.getDate() + startDay + tat)
+    return d.toLocaleDateString('en-CA') // local YYYY-MM-DD
+  }
   const [dueDate, setDueDate] = useState(init.dueDate)
   const [dueTime, setDueTime] = useState(init.dueTime)
   const [panel, setPanel] = useState(null) // 'due' | 'members' | null: one open at a time
@@ -1119,6 +1129,36 @@ const [myRole, setMyRole] = useState(() => {
                   </select>
                   {(errors.taskType || scopeError) && <em className="field__error">{errors.taskType || scopeError}</em>}
                 </label>
+
+                {/* Finish date (same value as the due date), automatic priority and TAT */}
+                <div className="finish">
+                  <label className="field">
+                    <span>Finish date *</span>
+                    <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+                  </label>
+                  <div className="field">
+                    <span>Priority (automatic)</span>
+                    {headerPriority ? (
+                      <span className="auto-priority__badge" style={{ '--p': headerPriority.color }}>
+                        <i /> {headerPriority.label}
+                      </span>
+                    ) : (
+                      <em className="field__hint">{dueDate ? 'Task is finished' : 'Pick a finish date'}</em>
+                    )}
+                  </div>
+                  <div className="field">
+                    <span>TAT</span>
+                    <em className="field__hint">{tat ? `${tat} ${tat === 1 ? 'day' : 'days'}` : 'Not set'}</em>
+                  </div>
+                </div>
+                {tooShort && (
+                  <p className="tat-warning" role="alert">
+                    This task usually takes {tat} {tat === 1 ? 'day' : 'days'}. The finish date gives less time.{' '}
+                    <button type="button" className="link-btn" onClick={() => setDueDate(suggestedDate())}>
+                      Use {suggestedDate()}
+                    </button>
+                  </p>
+                )}
 
                 {taskType && (
                   <div className="field">

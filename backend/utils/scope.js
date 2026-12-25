@@ -5,7 +5,11 @@ export function scopeOf(brand) {
     for (const row of account?.scopeOfWork || []) {
       const service = String(row?.service || '').trim()
       const platform = String(row?.platform || '').trim()
-      if (service) found.set(`${service}|${platform}`, { service, platform })
+      if (!service) continue
+      const key = `${service}|${platform}`
+      // TAT in days; if the same pair is listed twice, the longer one wins.
+      const tat = Math.max(Math.ceil(Number(row?.tat) || 0), found.get(key)?.tat || 0)
+      found.set(key, { service, platform, tat })
     }
   }
   return [...found.values()]
