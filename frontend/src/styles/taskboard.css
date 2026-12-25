@@ -114,3 +114,6 @@ html[data-theme='dark'] .tb { --tb-bg: #1b1d22; }
 
 .finish { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
 .tat-warning { margin: 0; padding: 8px 12px; border: 1px solid #F97316; border-radius: 8px; color: #F97316; font-size: 13px; }
+
+.modal__header-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.modal__header-actions .btn-start-task:disabled { opacity: .45; cursor: not-allowed; }
