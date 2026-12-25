@@ -3,6 +3,11 @@ import mongoose from 'mongoose'
 const taskSchema = new mongoose.Schema(
   {
     title: { type: String, required: true, trim: true, maxlength: 200 },
+    // Picked from the brand's Scope of Work.
+    taskType: {
+      service: { type: String, default: '' },
+      platform: { type: String, default: '' },
+    },
     description: { type: String, default: '' },
     // Files and links attached to the description (the client's brief). Same shape as `references`.
     descriptionFiles: {

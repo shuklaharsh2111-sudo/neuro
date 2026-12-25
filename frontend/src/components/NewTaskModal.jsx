@@ -549,6 +549,7 @@ function initialFrom(task) {
   const memberIds = task?.members || []
   return {
     title: task?.title || '',
+    taskType: task?.taskType?.service ? `${task.taskType.service}|${task.taskType.platform || ''}` : '',
     status: task?.status || 'new',
     dueDate: task?.dueDate || '',
     dueTime: task?.dueTime || '',
@@ -586,6 +587,23 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
   // Brief
   const [title, setTitle] = useState(init.title)
   const [status, setStatus] = useState(init.status)
+  const [taskType, setTaskType] = useState(init.taskType) // 'service|platform'
+  const [scope, setScope] = useState(null) // the brand's Scope of Work; null while loading
+  const [scopeError, setScopeError] = useState('')
+  const brandId = company?.id || task?.company
+  useEffect(() => {
+    if (!brandId) return undefined
+    let cancelled = false
+    axios
+      .get(`/api/companies/${brandId}/scope`, { withCredentials: true })
+      .then(({ data }) => { if (!cancelled) setScope(data) })
+      .catch(() => { if (!cancelled) setScopeError('Could not load the scope of work. Close and try again.') })
+    return () => { cancelled = true }
+  }, [brandId])
+  const typeOptions = (scope || []).map((s) => `${s.service}|${s.platform}`)
+  // A saved type that has since left the scope stays visible.
+  if (init.taskType && !typeOptions.includes(init.taskType)) typeOptions.push(init.taskType)
+  const typeLabel = (value) => value.split('|').filter(Boolean).join(' · ')
   const [dueDate, setDueDate] = useState(init.dueDate)
   const [dueTime, setDueTime] = useState(init.dueTime)
   const [panel, setPanel] = useState(null) // 'due' | 'members' | null: one open at a time
@@ -848,6 +866,7 @@ const [myRole, setMyRole] = useState(() => {
 
   const briefFields = () => ({
     title: title.trim(),
+    taskType: { service: taskType.split('|')[0] || '', platform: taskType.split('|')[1] || '' },
     description,
     dueDate,
     dueTime,
@@ -866,6 +885,7 @@ const [myRole, setMyRole] = useState(() => {
   const validateBrief = () => {
     const found = {}
     if (!title.trim()) found.title = 'Please enter a task title.'
+    if (!taskType && typeOptions.length) found.taskType = 'Select a task type.'
     if (!dueDate) found.dueDate = 'Pick a due date.'
     if (!members.length) found.members = 'Assign at least one member.'
     if (!description.trim()) found.description = 'Paste the client’s brief.'
@@ -884,7 +904,7 @@ const [myRole, setMyRole] = useState(() => {
   useEffect(() => {
     if (Object.keys(errors).length) setErrors(validateBrief())
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [title, dueDate, members, description, deliverables])
+  }, [title, taskType, dueDate, members, description, deliverables])
 
   // Existing task: save the Brief changes (status included).
   const saveChanges = async () => {
@@ -1080,6 +1100,39 @@ const [myRole, setMyRole] = useState(() => {
                   />
                   {errors.title && <em className="field__error">{errors.title}</em>}
                 </label>
+
+                {/* Task type, from the brand's Scope of Work; the workflow appears once one is picked */}
+                <label className="field">
+                  <span>Task type{typeOptions.length ? ' *' : ''}</span>
+                  <select
+                    value={taskType}
+                    onChange={(e) => setTaskType(e.target.value)}
+                    className={errors.taskType ? 'input--error' : ''}
+                    disabled={!typeOptions.length}
+                  >
+                    <option value="">
+                      {typeOptions.length ? 'Select task type' : scope ? 'No scope of work added for this brand' : 'Loading…'}
+                    </option>
+                    {typeOptions.map((value) => (
+                      <option key={value} value={value}>{typeLabel(value)}</option>
+                    ))}
+                  </select>
+                  {(errors.taskType || scopeError) && <em className="field__error">{errors.taskType || scopeError}</em>}
+                </label>
+
+                {taskType && (
+                  <div className="field">
+                    <span>Workflow</span>
+                    <ol className="workflow">
+                      {Object.entries(STATUS_LABEL).map(([key, label]) => (
+                        <li key={key} className={key === status ? 'workflow__step workflow__step--now' : 'workflow__step'}>
+                          {label}
+                        </li>
+                      ))}
+                    </ol>
+                    <em className="field__hint">Review order: {REVIEWERS.map((r) => r.label).join(' → ')}</em>
+                  </div>
+                )}
 
                 {taskId && status === 'new' && (
                   <div className="status-row">
