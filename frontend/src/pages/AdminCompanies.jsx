@@ -725,7 +725,7 @@ export default function AdminCompanies() {
                             const rows = account.scopeOfWork || []
                             updateAccount(index, 'scopeOfWork', [
                               ...rows,
-                              { service: '', platform: '', quantity: '' }
+                              { service: '', platform: '', quantity: '', tat: '' }
                             ])
                           }}
                         >
@@ -739,6 +739,7 @@ export default function AdminCompanies() {
                               <th>Services</th>
                               <th>Platforms</th>
                               <th>Quantity</th>
+                              <th>TAT (days)</th>
                               <th>Action</th>
                             </tr>
                           </thead>
@@ -789,6 +790,20 @@ export default function AdminCompanies() {
                                       updateAccount(index, 'scopeOfWork', rows)
                                     }}
                                     placeholder="Qty"
+                                  />
+                                </td>
+                                <td>
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    step="1"
+                                    value={row.tat ?? ''}
+                                    onChange={e => {
+                                      const rows = [...(account.scopeOfWork || [])]
+                                      rows[rowIndex] = { ...rows[rowIndex], tat: e.target.value }
+                                      updateAccount(index, 'scopeOfWork', rows)
+                                    }}
+                                    placeholder="Days"
                                   />
                                 </td>
                                 <td>
