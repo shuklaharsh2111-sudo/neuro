@@ -1,6 +1,4 @@
-
 /* ---------- Global Layout ---------- */
-
 html,
 body,
 #root {
@@ -36,27 +34,22 @@ body {
 }
 
 /* ---------- Main Sidebar ---------- */
-
 .sidebar {
   position: relative;
   top: 0;
   align-self: stretch;
   z-index: 20;
-
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-
   width: 245px;
   min-width: 245px;
   max-width: 245px;
   height: 100%;
   min-height: 0;
-
   padding: 24px 16px 16px;
   overflow-x: hidden;
   overflow-y: auto;
-
   background: linear-gradient(180deg, #ffffff 0%, #f5f3ff 100%);
   border-right: 1px solid #d8d0f0;
   box-shadow: 5px 0 24px rgba(57, 73, 171, 0.07);
@@ -72,7 +65,6 @@ body {
 }
 
 /* ---------- Brand ---------- */
-
 .sidebar__brand {
   display: flex;
   align-items: center;
@@ -113,20 +105,21 @@ body {
 }
 
 /* ---------- Profile ---------- */
-
-.sidebar__profile {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  padding: 18px 0 15px;
-  flex-shrink: 0;
+.sidebar__name {
+  max-width: 100%;
+  margin: 7px 0 2px;
+  font-size: 15px;
+  font-weight: 750;
+  color: #292c50;
+  overflow-wrap: anywhere;
 }
 
 .sidebar__avatar-wrap {
   width: 72px;
   height: 72px;
   padding: 3px;
+  margin-left: auto;
+  margin-right: auto;
   flex-shrink: 0;
   border-radius: 50%;
   background: linear-gradient(135deg, #3949ab, #b8a9ed);
@@ -188,18 +181,17 @@ body {
 }
 
 /* ---------- Reporting Manager ---------- */
-
 .sidebar__manager {
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  padding: 14px 2px 12px;
+  padding: 10px 2px 9px;
   flex-shrink: 0;
 }
 
 .sidebar__manager-label {
-  margin: 0 0 8px;
+  margin: 0 0 5px;
   font-size: 10px;
   font-weight: 750;
   letter-spacing: 1px;
@@ -260,7 +252,6 @@ body {
 }
 
 /* ---------- Admin Navigation ---------- */
-
 .sidebar__admin-link {
   display: flex;
   align-items: center;
@@ -339,7 +330,6 @@ body {
 }
 
 /* ---------- Bottom ---------- */
-
 .sidebar__spacer {
   flex: 1;
   min-height: 12px;
@@ -387,7 +377,6 @@ body {
 }
 
 /* ---------- Main Content Layout ---------- */
-
 .main-content,
 .main-content.admin-main,
 .admin-main,
@@ -433,7 +422,6 @@ body {
 }
 
 /* ---------- Responsive ---------- */
-
 @media (max-width: 900px) {
   .sidebar {
     width: 215px;
@@ -478,11 +466,6 @@ body {
   }
 }
 
-/* ======================================================================
-   Admin / HR panel sidebar: fits the screen without scrolling and can
-   collapse to an icon rail. Scoped to .sidebar--panel so the employee
-   sidebar is unaffected.
-   ====================================================================== */
 .sidebar.sidebar--panel {
   padding: 18px 14px 12px;
   overflow-x: hidden;
@@ -490,27 +473,74 @@ body {
   scrollbar-width: none;
   transition: width 0.22s ease, min-width 0.22s ease, max-width 0.22s ease, padding 0.22s ease;
 }
-.sidebar--panel::-webkit-scrollbar { display: none; }
+
+.sidebar--panel::-webkit-scrollbar {
+  display: none;
+}
 
 /* tighter vertical rhythm so everything fits one screen */
-.sidebar--panel .sidebar__brand { padding-bottom: 12px; gap: 10px; }
-.sidebar--panel .sidebar__profile { padding: 12px 0 10px; }
-.sidebar--panel .sidebar__avatar-wrap { width: 58px; height: 58px; transition: width 0.22s, height 0.22s; }
-.sidebar--panel .sidebar__avatar--initials { font-size: 19px; }
-.sidebar--panel .sidebar__name { margin: 8px 0 2px; font-size: 14px; }
-.sidebar--panel .sidebar__nav { gap: 4px; padding: 12px 0; }
-.sidebar--panel .sidebar__nav-item { padding: 10px 12px; }
-.sidebar--panel .sidebar__spacer { min-height: 6px; }
-.sidebar--panel .sidebar__footer { margin: 8px 0 0; }
-.sidebar--panel .sidebar__brand > div:nth-child(2) { min-width: 0; flex: 1; }
+.sidebar--panel .sidebar__brand {
+  padding-bottom: 12px;
+  gap: 10px;
+}
+
+.sidebar--panel .sidebar__profile {
+  padding: 12px 0 10px;
+}
+
+.sidebar--panel .sidebar__avatar-wrap {
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.sidebar--panel .sidebar__avatar--initials {
+  font-size: 19px;
+}
+
+.sidebar--panel .sidebar__name {
+  margin: 8px 0 2px;
+  font-size: 14px;
+}
+
+.sidebar--panel .sidebar__nav {
+  gap: 4px;
+  padding: 12px 0;
+}
+
+.sidebar--panel .sidebar__nav-item {
+  padding: 10px 12px;
+}
+
+.sidebar--panel .sidebar__spacer {
+  min-height: 6px;
+}
+
+.sidebar--panel .sidebar__footer {
+  margin: 8px 0 0;
+}
+
+.sidebar--panel .sidebar__brand>div:nth-child(2) {
+  min-width: 0;
+  flex: 1;
+}
 
 @media (max-height: 760px) {
+
   .sidebar--panel .sidebar__department,
-  .sidebar--panel .sidebar__footer { display: none; }
-  .sidebar--panel .sidebar__avatar-wrap { width: 48px; height: 48px; }
+  .sidebar--panel .sidebar__footer {
+    display: none;
+  }
+
+  .sidebar--panel .sidebar__avatar-wrap {
+    width: 48px;
+    height: 48px;
+  }
 }
+
 @media (max-height: 620px) {
-  .sidebar--panel .sidebar__designation { display: none; }
+  .sidebar--panel .sidebar__designation {
+    display: none;
+  }
 }
 
 /* collapse button */
@@ -528,10 +558,27 @@ body {
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
-.sidebar__toggle:hover { color: #fff; background: #6554c0; }
-.sidebar__toggle:focus-visible { outline: 2px solid #6554c0; outline-offset: 2px; }
-html[data-theme='dark'] .sidebar__toggle { color: #b9b0f5; background: rgba(167, 155, 245, 0.14); border-color: rgba(167, 155, 245, 0.25); }
-html[data-theme='dark'] .sidebar__toggle:hover { color: #fff; background: #6554c0; }
+
+.sidebar__toggle:hover {
+  color: #fff;
+  background: #6554c0;
+}
+
+.sidebar__toggle:focus-visible {
+  outline: 2px solid #6554c0;
+  outline-offset: 2px;
+}
+
+html[data-theme='dark'] .sidebar__toggle {
+  color: #b9b0f5;
+  background: rgba(167, 155, 245, 0.14);
+  border-color: rgba(167, 155, 245, 0.25);
+}
+
+html[data-theme='dark'] .sidebar__toggle:hover {
+  color: #fff;
+  background: #6554c0;
+}
 
 /* ---------- collapsed: icon rail ---------- */
 .sidebar.sidebar--panel.sidebar--collapsed {
@@ -541,24 +588,44 @@ html[data-theme='dark'] .sidebar__toggle:hover { color: #fff; background: #6554c
   padding-left: 11px;
   padding-right: 11px;
 }
+
 .sidebar--collapsed .sidebar__brand {
   flex-direction: column;
   align-items: center;
   gap: 10px;
   padding: 0 0 12px;
 }
-.sidebar--collapsed .sidebar__brand > div:nth-child(2),
+
+.sidebar--collapsed .sidebar__brand>div:nth-child(2),
 .sidebar--collapsed .sidebar__name,
 .sidebar--collapsed .sidebar__designation,
 .sidebar--collapsed .sidebar__department,
 .sidebar--collapsed .sidebar__nav-label,
 .sidebar--collapsed .sidebar__nav-item span,
 .sidebar--collapsed .sidebar__logout span,
-.sidebar--collapsed .sidebar__footer { display: none; }
-.sidebar--collapsed .sidebar__avatar-wrap { width: 44px; height: 44px; padding: 2px; }
-.sidebar--collapsed .sidebar__avatar--initials { font-size: 15px; }
-.sidebar--collapsed .sidebar__avatar { border-width: 2px; }
-.sidebar--collapsed .sidebar__nav { align-items: center; padding-top: 14px; }
+.sidebar--collapsed .sidebar__footer {
+  display: none;
+}
+
+.sidebar--collapsed .sidebar__avatar-wrap {
+  width: 44px;
+  height: 44px;
+  padding: 2px;
+}
+
+.sidebar--collapsed .sidebar__avatar--initials {
+  font-size: 15px;
+}
+
+.sidebar--collapsed .sidebar__avatar {
+  border-width: 2px;
+}
+
+.sidebar--collapsed .sidebar__nav {
+  align-items: center;
+  padding-top: 14px;
+}
+
 .sidebar--collapsed .sidebar__nav-item {
   justify-content: center;
   width: 46px;
@@ -566,11 +633,25 @@ html[data-theme='dark'] .sidebar__toggle:hover { color: #fff; background: #6554c
   padding: 0;
   gap: 0;
 }
-.sidebar--collapsed .sidebar__nav-item svg { width: 19px; height: 19px; }
-.sidebar--collapsed .sidebar__logout { width: 46px; height: 46px; margin: 0 auto; padding: 0; }
+
+.sidebar--collapsed .sidebar__nav-item svg {
+  width: 19px;
+  height: 19px;
+}
+
+.sidebar--collapsed .sidebar__logout {
+  width: 46px;
+  height: 46px;
+  margin: 0 auto;
+  padding: 0;
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .sidebar.sidebar--panel, .sidebar--panel .sidebar__avatar-wrap { transition: none; }
+
+  .sidebar.sidebar--panel,
+  .sidebar--panel .sidebar__avatar-wrap {
+    transition: none;
+  }
 }
 
 /* ---------- Settings button (sits above Logout) ---------- */
@@ -592,12 +673,61 @@ html[data-theme='dark'] .sidebar__toggle:hover { color: #fff; background: #6554c
   cursor: pointer;
   transition: 0.2s ease;
 }
+
 .sidebar__settings:hover {
   background: #f2efff;
   border-color: #c9c1f0;
   color: #3949ab;
 }
-html[data-theme='dark'] .sidebar__settings { color: #aab2c5; border-color: #2d333d; }
-html[data-theme='dark'] .sidebar__settings:hover { color: #d4cffa; background: #262b35; border-color: #4a4470; }
-.sidebar--collapsed .sidebar__settings { width: 46px; height: 46px; margin: 0 auto 8px; padding: 0; }
-.sidebar--collapsed .sidebar__settings span { display: none; }
+
+html[data-theme='dark'] .sidebar__settings {
+  color: #aab2c5;
+  border-color: #2d333d;
+}
+
+html[data-theme='dark'] .sidebar__settings:hover {
+  color: #d4cffa;
+  background: #262b35;
+  border-color: #4a4470;
+}
+
+.sidebar--collapsed .sidebar__settings {
+  width: 46px;
+  height: 46px;
+  margin: 0 auto 8px;
+  padding: 0;
+}
+
+.sidebar--collapsed .sidebar__settings span {
+  display: none;
+}
+
+/* ---------- Sidebar Profile Center Alignment ---------- */
+.sidebar__profile {
+  width: 100%;
+  align-items: center !important;
+  text-align: center !important;
+}
+
+.sidebar__avatar-wrap {
+  align-self: center !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+}
+
+.sidebar__name,
+.sidebar__designation,
+.sidebar__department {
+  width: 100%;
+  align-self: center !important;
+  text-align: center !important;
+}
+
+.sidebar__department {
+  justify-content: center !important;
+}
+
+.sidebar--panel .sidebar__profile {
+  align-items: center !important;
+  text-align: center !important;
+}

@@ -6,11 +6,9 @@ import ConfirmLogoutModal from './ConfirmLogoutModal'
 import SettingsModal from './SettingsModal'
 import '../styles/sidebar.css'
 import { isBrandRestricted, isManager } from '../utils/roles'
-
 function getInitials(name = 'Employee') {
   return name.trim().split(/\s+/).map(n => n[0]).slice(0, 2).join('').toUpperCase()
 }
-
 export default function Sidebar({ user = {}, isAdmin = false, activeSection = '', onSectionChange }) {
   const manager = user.manager || {}
   const name = user.name || 'Employee'
@@ -22,7 +20,6 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = ''
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [avatarOverride, setAvatarOverride] = useState(null)
   const avatar = avatarOverride ?? user.avatar
-
   const handleLogout = async () => {
     try {
       await axios.post('/api/auth/logout', {}, { withCredentials: true })
@@ -32,7 +29,6 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = ''
     localStorage.removeItem('user')
     navigate('/login', { replace: true })
   }
-
   const adminItems = [
     { id: 'users', label: 'Workforce', icon: Users },
     { id: 'brands', label: 'Brands', icon: BriefcaseBusiness },
@@ -46,7 +42,6 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = ''
     ...(isManager(user) ? [{ id: 'team', label: 'My Team', icon: Users }] : []),
     { id: 'attendance', label: 'Attendance', icon: CalendarDays }
   ]
-
   return (
     <aside className="sidebar">
       <div className="sidebar__brand">
@@ -56,7 +51,6 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = ''
           <span>{isAdmin ? 'Admin Workspace' : 'Employee Portal'}</span>
         </div>
       </div>
-
       <div className="sidebar__profile">
         <div className="sidebar__avatar-wrap">
           {avatar ? (
@@ -67,18 +61,14 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = ''
             </div>
           )}
         </div>
-
         <h2 className="sidebar__name">{name}</h2>
         <p className="sidebar__designation">{designation}</p>
-
         <div className="sidebar__department">
           <Building2 size={13} />
           <span>{department}</span>
         </div>
       </div>
-
       <div className="sidebar__divider" />
-
       {isAdmin ? (
         <nav className="sidebar__nav">
           <p className="sidebar__nav-label">ADMINISTRATION</p>
@@ -102,9 +92,7 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = ''
           <div className="sidebar__manager">
             <p className="sidebar__manager-label">REPORTING TO</p>
             <h3 className="sidebar__manager-name">{managerName}</h3>
-            <p className="sidebar__manager-designation">Reporting Manager</p>
           </div>
-
           <nav className="sidebar__nav">
             <p className="sidebar__nav-label">WORKSPACE</p>
             {employeeItems.map(item => {
@@ -122,7 +110,6 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = ''
               )
             })}
           </nav>
-
           {user.role === 'admin' && (
             <button
               type="button"
@@ -135,15 +122,12 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = ''
           )}
         </>
       )}
-
       <div className="sidebar__spacer" />
-
       <div className="sidebar__bottom">
         <button type="button" className="sidebar__settings" onClick={() => setSettingsOpen(true)}>
           <Settings size={17} />
           <span>Settings</span>
         </button>
-
         <button
           type="button"
           className="sidebar__logout"
@@ -152,12 +136,10 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = ''
           <LogOut size={17} />
           <span>Logout</span>
         </button>
-
         <p className="sidebar__footer">
           NEURO <span>·</span> {isAdmin ? 'Admin Workspace' : 'Employee Workspace'}
         </p>
       </div>
-
       {settingsOpen && (
         <SettingsModal
           me={{ ...user, avatar }}
@@ -165,7 +147,6 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = ''
           onAvatarChange={setAvatarOverride}
         />
       )}
-
       {confirmingLogout && (
         <ConfirmLogoutModal
           onConfirm={handleLogout}
