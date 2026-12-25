@@ -1627,7 +1627,29 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                 </div>
               </>
             )}
-          </div>
+            <div className="hr-form-row-3">
+              <Input
+                label="Salary Revision Date"
+                type="date"
+                value={form.payroll.salaryRevisionDate}
+                onChange={value => updatePayroll('salaryRevisionDate', value)}
+                {...lk('payroll.salaryRevisionDate')}
+              />
+              <Input
+                label="Next Appraisal Date"
+                type="date"
+                value={form.payroll.nextAppraisalDate}
+                onChange={value => updatePayroll('nextAppraisalDate', value)}
+                {...lk('payroll.nextAppraisalDate')}
+              />
+              <Textarea
+                label="Incentive Structure"
+                value={form.payroll.incentiveStructure}
+                onChange={value => updatePayroll('incentiveStructure', value)}
+                {...lk('payroll.incentiveStructure')}
+              />
+            </div>
+          </Section>
           <div className="hr-form-row-2">
             {(() => {
               const departmentOptions = getDepartmentOptions(
@@ -1725,28 +1747,7 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
               )
             })()}
           </div>
-          <div className="hr-form-row-3">
-            <Input
-              label="Salary Revision Date"
-              type="date"
-              value={form.payroll.salaryRevisionDate}
-              onChange={value => updatePayroll('salaryRevisionDate', value)}
-              {...lk('payroll.salaryRevisionDate')}
-            />
-            <Input
-              label="Next Appraisal Date"
-              type="date"
-              value={form.payroll.nextAppraisalDate}
-              onChange={value => updatePayroll('nextAppraisalDate', value)}
-              {...lk('payroll.nextAppraisalDate')}
-            />
-            <Textarea
-              label="Incentive Structure"
-              value={form.payroll.incentiveStructure}
-              onChange={value => updatePayroll('incentiveStructure', value)}
-              {...lk('payroll.incentiveStructure')}
-            />
-          </Section>
+
           <Section title="05 · Statutory & Banking Details" icon={Wallet}>
             <Input label="PAN Number" value={form.statutory.pan} onChange={value => updateStatutory('pan', value.toUpperCase())} {...lk('statutory.pan')}
               error={validationErrors['statutory.pan']}
@@ -1780,283 +1781,231 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
               validationKey="statutory.accountNumber"
               onErrorClear={clearValidationError}
             />
-          </div>
-          <div className="hr-form-row-3">
-            <Field label="Reporting Manager" {...lk('employment.reportingManager')}>
-              <select disabled={isLocked('employment.reportingManager')} value={form.employment.reportingManager} onChange={e => updateEmployment('reportingManager', e.target.value)}>
-                <option value="">
-                  {reportingOptions.length ? 'Select manager' : department ? `No ${department} Manager found` : 'Select a department first'}
-                </option>
-                {reportingOptions.map(item => (
-                  <option key={getId(item)} value={getId(item)}>{item.name}{item.employeeId ? ` (${item.employeeId})` : ''}</option>
-                ))}
-                {savedOutsider && (
-                  <option value={savedManagerId}>{savedOutsider.name} (current, not this department’s manager)</option>
-                )}
-              </select>
-              <Input label="IFSC Code" value={form.statutory.ifsc} onChange={value => updateStatutory('ifsc', value.toUpperCase())} {...lk('statutory.ifsc')} error={validationErrors['statutory.ifsc']} validationKey="statutory.ifsc" onErrorClear={clearValidationError} />
-              <Input
-                label="Branch Name"
-                value={form.statutory.branchName}
-                onChange={value => updateStatutory('branchName', value)}
-                {...lk('statutory.branchName')}
-              />
-              <Field label="Cancelled Cheque / Bank Proof" trail={trailFor('statutory.bankProof')}>
-                <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={e => handleBankProofUpload(e.target.files?.[0])} />
-                {form.statutory.bankProof?.name && <small>{form.statutory.bankProof.name}</small>}
-              </Field>
-            </Section>
-            <Section title="03 · Roles & Responsibilities" icon={ClipboardList}>
-              <div className="hr-form-row-2">
-                <ArrayEditor
-                  label="KRAs"
-                  value={form.responsibilities.keyResponsibilities}
-                  onChange={value => updateArraySection('responsibilities', 'keyResponsibilities', value)}
-                  {...lk('responsibilities.keyResponsibilities')}
-                />
-                <ArrayEditor
-                  label="KPIs"
-                  value={form.responsibilities.kpis}
-                  onChange={value => updateArraySection('responsibilities', 'kpis', value)}
-                  {...lk('responsibilities.kpis')}
-                />
-              </div>
-              <MultiSelect
-                label="Skills"
-                options={skillsList}
-                value={form.responsibilities.skills}
-                onChange={value => updateResponsibilities('skills', value)}
-                {...lk('responsibilities.skills')}
-              />
-              <MultiSelect
-                label="Software & Tools"
-                options={toolsList}
-                value={form.responsibilities.softwareTools}
-                onChange={value => updateResponsibilities('softwareTools', value)}
-                {...lk('responsibilities.softwareTools')}
-              />
-              <p className="muted">Brands are assigned from the Brands section in the admin panel.</p>
-            </Section>
-            <Section title="04 · Payroll & Compensation" icon={Wallet}>
-              <Select
-                label="Salary Type"
-                value={form.payroll.salaryType}
-                options={['Monthly Fixed Salary', 'Stipend', 'Unpaid']}
-                onChange={value => {
-                  updatePayroll('salaryType', value)
-                  if (value === 'Unpaid') {
-                    updatePayroll('monthlyGrossSalary', 0)
-                  }
-                }}
-                {...lk('payroll.salaryType')}
-              />
-              {form.payroll.salaryType !== 'Unpaid' && (
-                <>
-                  <Input
-                    label="Total Gross Salary (₹)"
-                    type="number"
-                    value={form.payroll.monthlyGrossSalary}
-                    onChange={value => updatePayroll('monthlyGrossSalary', value)}
-                    placeholder="Enter total monthly gross salary"
-                    {...lk('payroll.monthlyGrossSalary')}
-                    error={validationErrors['payroll.monthlyGrossSalary']}
-                    validationKey="payroll.monthlyGrossSalary"
-                    onErrorClear={clearValidationError}
+            <Input label="IFSC Code" value={form.statutory.ifsc} onChange={value => updateStatutory('ifsc', value.toUpperCase())} {...lk('statutory.ifsc')} error={validationErrors['statutory.ifsc']} validationKey="statutory.ifsc" onErrorClear={clearValidationError} />
+            <Input
+              label="Branch Name"
+              value={form.statutory.branchName}
+              onChange={value => updateStatutory('branchName', value)}
+              {...lk('statutory.branchName')}
+            />
+            <Field label="Cancelled Cheque / Bank Proof" trail={trailFor('statutory.bankProof')}>
+              <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={e => handleBankProofUpload(e.target.files?.[0])} />
+              {form.statutory.bankProof?.name && <small>{form.statutory.bankProof.name}</small>}
+            </Field>
+          </Section>
+          <Section title="06 · Employee Documents" icon={FileText}>
+            {documentTypes.map(category => {
+              const multipleAllowed = multipleDocumentCategories.includes(category)
+              const docs = form.documents.filter(item => item.category === category)
+              const uploadButton = (label, key) => (
+                <div className="hr-document-add-wrap" key={key}>
+                  <button
+                    type="button"
+                    className="hr-document-add"
+                    onClick={e => e.currentTarget.parentElement.querySelector('input[type="file"]').click()}
+                  >
+                    <Plus size={16} />
+                    <span>{label}</span>
+                  </button>
+                  <input
+                    type="file"
+                    accept=".pdf,application/pdf"
+                    hidden
+                    onChange={async e => {
+                      const file = e.target.files?.[0]
+                      if (file) await handleDocumentUpload(category, file)
+                      e.target.value = ''
+                    }}
                   />
-                  <div className="hr-salary-table-wrap">
-                    <h4>Salary Structure</h4>
-                    <table className="hr-salary-table">
-                      <thead>
-                        <tr>
-                          <th>Details</th>
-                          <th>Monthly</th>
-                          <th>Annually</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr>
-                          <td>Basic Salary</td>
-                          <td>{formatSalary(basicSalary)}</td>
-                          <td>{formatSalary(basicSalary * 12)}</td>
-                        </tr>
-                        <tr>
-                          <td>HRA</td>
-                          <td>{formatSalary(hra)}</td>
-                          <td>{formatSalary(hra * 12)}</td>
-                        </tr>
-                        <tr>
-                          <td>Special Allowance</td>
-                          <td>{formatSalary(specialAllowance)}</td>
-                          <td>{formatSalary(specialAllowance * 12)}</td>
-                        </tr>
-                        <tr className="hr-salary-total">
-                          <td>Gross Salary</td>
-                          <td>{formatSalary(grossSalary)}</td>
-                          <td>{formatSalary(annualGross)}</td>
-                        </tr>
-                        <tr>
-                          <td>Less: Professional Tax (PT)</td>
-                          <td>{formatSalary(professionalTax)}</td>
-                          <td>{formatSalary(annualPT)}</td>
-                        </tr>
-                        <tr className="hr-salary-net">
-                          <td>Net Salary</td>
-                          <td>{formatSalary(monthlyNet)}</td>
-                          <td>{formatSalary(annualNet)}</td>
-                        </tr>
-                      </tbody>
-                    </table>
-                    <small>
-                      Annual PT includes 11 regular months and February PT of ₹300,
-                      wherever PT is applicable.
-                    </small>
-                  </div>
-                </>
-              )}
-              <Input
-                label="Salary Revision Date"
-                type="date"
-                value={form.payroll.salaryRevisionDate}
-                onChange={value => updatePayroll('salaryRevisionDate', value)}
-                {...lk('payroll.salaryRevisionDate')}
-              />
-              <Input
-                label="Next Appraisal Date"
-                type="date"
-                value={form.payroll.nextAppraisalDate}
-                onChange={value => updatePayroll('nextAppraisalDate', value)}
-                {...lk('payroll.nextAppraisalDate')}
-              />
-              <Textarea
-                label="Incentive Structure"
-                value={form.payroll.incentiveStructure}
-                onChange={value => updatePayroll('incentiveStructure', value)}
-                {...lk('payroll.incentiveStructure')}
-              />
-            </Section>
-            <Section title="05 · Statutory & Banking Details" icon={Wallet}>
-              <Input label="PAN Number" value={form.statutory.pan} onChange={value => updateStatutory('pan', value.toUpperCase())} {...lk('statutory.pan')}
-                error={validationErrors['statutory.pan']}
-                validationKey="statutory.pan"
-                onErrorClear={clearValidationError} />
-              <Input
-                label="Aadhaar No."
-                type="text"
-                maxLength={12}
-                value={form.statutory.aadhaar}
-                onChange={value =>
-                  updateStatutory('aadhaar', onlyDigits(value).slice(0, 12))
-                }
-                {...lk('statutory.aadhaar')}
-                error={validationErrors['statutory.aadhaar']}
-                validationKey="statutory.aadhaar"
-                onErrorClear={clearValidationError}
-              />
-              <Input label="Bank Account Holder" value={form.statutory.bankAccountHolder} onChange={value => updateStatutory('bankAccountHolder', value)} {...lk('statutory.bankAccountHolder')} />
-              <Input label="Bank Name" value={form.statutory.bankName} onChange={value => updateStatutory('bankName', value)} {...lk('statutory.bankName')} />
-              <Input
-                label="Bank Account Number"
-                type="text"
-                maxLength={18}
-                value={form.statutory.accountNumber}
-                onChange={value =>
-                  updateStatutory('accountNumber', onlyDigits(value).slice(0, 18))
-                }
-                {...lk('statutory.accountNumber')}
-                error={validationErrors['statutory.accountNumber']}
-                validationKey="statutory.accountNumber"
-                onErrorClear={clearValidationError}
-              />
-              <Input label="IFSC Code" value={form.statutory.ifsc} onChange={value => updateStatutory('ifsc', value.toUpperCase())} {...lk('statutory.ifsc')} error={validationErrors['statutory.ifsc']} validationKey="statutory.ifsc" onErrorClear={clearValidationError} />
-              <Input
-                label="Branch Name"
-                value={form.statutory.branchName}
-                onChange={value => updateStatutory('branchName', value)}
-                {...lk('statutory.branchName')}
-              />
-              <Field label="Cancelled Cheque / Bank Proof" trail={trailFor('statutory.bankProof')}>
-                <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={e => handleBankProofUpload(e.target.files?.[0])} />
-                {form.statutory.bankProof?.name && <small>{form.statutory.bankProof.name}</small>}
-              </Field>
-            </Section>
-
-            <Section title="06 · Employee Documents" icon={FileText}>
-              {documentTypes.map(category => {
-                const multipleAllowed = multipleDocumentCategories.includes(category)
-                const docs = form.documents.filter(item => item.category === category)
-                const uploadButton = (label, key) => (
-                  <div className="hr-document-add-wrap" key={key}>
-                    <button
-                      type="button"
-                      className="hr-document-add"
-                      onClick={e => e.currentTarget.parentElement.querySelector('input[type="file"]').click()}
-                    >
-                      <Plus size={16} />
-                      <span>{label}</span>
-                    </button>
-                    <input
-                      type="file"
-                      accept=".pdf,application/pdf"
-                      hidden
-                      onChange={async e => {
-                        const file = e.target.files?.[0]
-                        if (file) await handleDocumentUpload(category, file)
-                        e.target.value = ''
-                      }}
-                    />
-                  </div>
-                )
-                return (
-                  <Field label={category} key={category}>
-                    <div className="hr-document-upload">
-                      {docs.length === 0 && uploadButton('Upload Document', 'initial')}
-                      {docs.map((doc, index) => (
-                        <div className="hr-document-file-row" key={doc.publicId || doc.url || `${category}-${index}`}>
-                          <div className="hr-document-file-info">
-                            <FileText size={16} />
-                            <div>
-                              <small className="hr-document-file-name">{doc.name}</small>
-                              <small className="hr-uploaded-file">
-                                Uploaded: {doc.uploadedBy || 'Unknown'}
-                                {doc.uploadedByRole ? ` (${doc.uploadedByRole})` : ''}
-                                {' · '}{formatStamp(doc.uploadedAt)}
-                              </small>
-                            </div>
-                          </div>
-                          <div className="hr-document-file-actions">
-                            {multipleAllowed && index === docs.length - 1 && uploadButton('Add PDF', `add-${index}`)}
-                            <button type="button" className="hr-document-remove" onClick={() => handleDocumentRemove(category, index)} title="Remove document">
-                              <X size={15} />
-                            </button>
+                </div>
+              )
+              return (
+                <Field label={category} key={category}>
+                  <div className="hr-document-upload">
+                    {docs.length === 0 && uploadButton('Upload Document', 'initial')}
+                    {docs.map((doc, index) => (
+                      <div
+                        className="hr-document-file-row"
+                        key={doc.publicId || doc.url || `${category}-${index}`}
+                      >
+                        <div className="hr-document-file-info">
+                          <FileText size={16} />
+                          <div>
+                            <small className="hr-document-file-name">{doc.name}</small>
+                            <small className="hr-uploaded-file">
+                              Uploaded: {doc.uploadedBy || 'Unknown'}
+                              {doc.uploadedByRole ? ` (${doc.uploadedByRole})` : ''}
+                              {' · '}{formatStamp(doc.uploadedAt)}
+                            </small>
                           </div>
                         </div>
-                      ))}
-                      {!multipleAllowed && docs.length > 0 && uploadButton('Replace Document', 'replace')}
-                      <small>{multipleAllowed ? 'You can add multiple PDF files one by one.' : 'Only one PDF document is allowed.'}</small>
-                    </div>
-                  </Field>
-                )
-              })}
-              <Select label="Background Verification" value={form.verification.status} options={['Pending', 'In Progress', 'Verify +', 'Verified -']} onChange={value => updateVerification('status', value)} {...lk('verification.status')} />
-              <Field label="Verified By">
-                <select value={form.verification.verifiedBy || ''} onChange={e => updateVerification('verifiedBy', e.target.value)}>
-                  <option value="">Select verifier</option>
-                  {managerOptions}
-                </select>
-              </Field>
-              <Input label="Verification Date" type="date" value={form.verification.verificationDate} onChange={value => updateVerification('verificationDate', value)} {...lk('verification.verificationDate')} />
-            </Section>
-
-            {error && <div className="hr-form-error">{error}</div>}
-            <div className="hr-modal-footer">
-              <span>{uploading ? 'Uploading file...' : 'Fields marked * are required'}</span>
-              <div>
-                <button type="button" className="hr-cancel-btn" onClick={onClose}>Cancel</button>
-                <button type="submit" className="hr-save-btn" disabled={saving || uploading}>
-                  {saving ? 'Saving...' : submitLabel}
-                </button>
+                        <div className="hr-document-file-actions">
+                          {multipleAllowed && index === docs.length - 1 &&
+                            uploadButton('Add PDF', `add-${index}`)}
+                          <button
+                            type="button"
+                            className="hr-document-remove"
+                            onClick={() => handleDocumentRemove(category, index)}
+                            title="Remove document"
+                          >
+                            <X size={15} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                    {!multipleAllowed && docs.length > 0 &&
+                      uploadButton('Replace Document', 'replace')}
+                    <small>
+                      {multipleAllowed
+                        ? 'You can add multiple PDF files one by one.'
+                        : 'Only one PDF document is allowed.'}
+                    </small>
+                  </div>
+                </Field>
+              )
+            })}
+            <Select label="Background Verification" value={form.verification.status} options={['Pending', 'In Progress', 'Verify +', 'Verified -']} onChange={value => updateVerification('status', value)} {...lk('verification.status')} />
+            <Field label="Verified By">
+              <select value={form.verification.verifiedBy || ''} onChange={e => updateVerification('verifiedBy', e.target.value)}>
+                <option value="">Select verifier</option>
+                {managerOptions}
+              </select>
+            </Field>
+            <Input label="Verification Date" type="date" value={form.verification.verificationDate} onChange={value => updateVerification('verificationDate', value)} {...lk('verification.verificationDate')} />
+          </Section>
+          <Section title="07 · Assets & Equipment" icon={Laptop}>
+            <div className="hr-assets-area">
+              <button type="button" className="hr-add-asset" onClick={addAsset}>
+                <Plus size={16} /> Add Asset
+              </button>
+              {form.assets.map((asset, index) => (
+                <div className="hr-asset-card" key={index}>
+                  <div className="hr-asset-card-header">
+                    <strong>Asset #{index + 1}</strong>
+                    {!(isEdit && index < originalAssetCount) && (
+                      <button type="button" onClick={() => removeAsset(index)}><Trash2 size={16} /></button>
+                    )}
+                  </div>
+                  <div className="hr-form-grid">
+                    <Select label="Asset Type" value={asset.assetType} options={assetTypes} onChange={value => updateAsset(index, 'assetType', value)} {...lkAsset(index, 'assetType')} />
+                    <Input label="Asset Name" value={asset.asset} onChange={value => updateAsset(index, 'asset', value)} {...lkAsset(index, 'asset')} />
+                    <Input label="Brand" value={asset.brand} onChange={value => updateAsset(index, 'brand', value)} {...lkAsset(index, 'brand')} />
+                    <Input label="Model" value={asset.model} onChange={value => updateAsset(index, 'model', value)} {...lkAsset(index, 'model')} />
+                    <Input label="Serial Number" value={asset.serialNumber} onChange={value => updateAsset(index, 'serialNumber', value)} {...lkAsset(index, 'serialNumber')} />
+                    <Input label="Asset ID" value={asset.assetId} onChange={value => updateAsset(index, 'assetId', value)} {...lkAsset(index, 'assetId')} />
+                    <Input label="Issue Date" type="date" value={asset.issueDate} onChange={value => updateAsset(index, 'issueDate', value)} {...lkAsset(index, 'issueDate')} />
+                    <Input label="Return Date" type="date" value={asset.returnDate} onChange={value => updateAsset(index, 'returnDate', value)} {...lkAsset(index, 'returnDate')} />
+                    <Select label="Condition" value={asset.condition} options={['New', 'Good', 'Fair', 'Damaged']} onChange={value => updateAsset(index, 'condition', value)} {...lkAsset(index, 'condition')} />
+                    <Select label="Ownership Type" value={asset.ownershipType || 'Company Owned'} options={['Company Owned', 'Rented']} onChange={value => updateAsset(index, 'ownershipType', value)} {...lkAsset(index, 'ownershipType')} />
+                    <Input label="CTC / Asset Cost (₹)" type="number" value={asset.ctcAmount} onChange={value => updateAsset(index, 'ctcAmount', value)} {...lkAsset(index, 'ctcAmount')} placeholder="Enter asset cost" />
+                    {asset.ownershipType === 'Rented' && (
+                      <>
+                        <Input label="Basic Rent (₹)" type="number" value={asset.basicRent} onChange={value => updateAsset(index, 'basicRent', value)} {...lkAsset(index, 'basicRent')} placeholder="Rent excluding GST" />
+                        <Input label="GST Amount (₹)" type="number" value={asset.gstAmount} onChange={value => updateAsset(index, 'gstAmount', value)} {...lkAsset(index, 'gstAmount')} placeholder="Enter GST amount" />
+                        <Input label="Total Rent Amount (₹)" type="number" value={(Number(asset.basicRent) || 0) + (Number(asset.gstAmount) || 0)} readOnly />
+                      </>
+                    )}
+                    <Field label="Asset Image">
+                      <input type="file" accept="image/png,image/jpeg,image/webp" onChange={e => handleAssetImageUpload(index, e.target.files?.[0])} />
+                      {asset.assetImage?.url && (
+                        <div className="hr-upload-control">
+                          <img src={asset.assetImage.url} alt="Asset" className="hr-avatar-preview" />
+                          <small>{asset.assetImage.name}</small>
+                        </div>
+                      )}
+                    </Field>
+                    {asset.assetType === 'SIM Card' && (
+                      <>
+                        <Select label="SIM Type" value={asset.simType} options={['Prepaid', 'Postpaid']} onChange={value => updateAsset(index, 'simType', value)} />
+                        <Input label="Telecom Provider" value={asset.telecomProvider} onChange={value => updateAsset(index, 'telecomProvider', value)} placeholder="Jio, Airtel, Vi, BSNL" />
+                        <Input
+                          label="SIM Contact Number"
+                          type="tel"
+                          maxLength={10}
+                          value={asset.simContactNumber}
+                          onChange={value =>
+                            updateAsset(index, 'simContactNumber', onlyDigits(value).slice(0, 10))
+                          }
+                          placeholder="Enter 10-digit SIM mobile number"
+                        />
+                      </>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <Field label="Official Email Address" {...lk('systemAccess.officialEmail')}>
+              <div style={{ display: 'flex', alignItems: 'center' }}>
+                <input
+                  type="text"
+                  value={(form.systemAccess.officialEmail || '').replace(/@getunstoppable\.co\.in$/i, '')}
+                  onChange={e => {
+                    const username = e.target.value.replace(/@.*/, '').trim()
+                    updateSystemAccess('officialEmail', username ? `${username}@getunstoppable.co.in` : '')
+                  }}
+                  placeholder="Enter username"
+                  readOnly={isLocked('systemAccess.officialEmail')}
+                  style={{ flex: 1, minWidth: 0 }}
+                />
+                <span style={{ whiteSpace: 'nowrap', padding: '0 10px' }}>
+                  @getunstoppable.co.in
+                </span>
+              </div>
+            </Field>
+            <div className="hr-ai-access-block">
+              <div className="hr-ai-access-heading">
+                <strong>AI Access</strong>
+              </div>
+              <div className="hr-form-row-2">
+                <Input
+                  label="AI Name"
+                  value={form.responsibilities?.aiAccess?.aiName || ''}
+                  onChange={value => updateAiAccess('aiName', value)}
+                  placeholder="Enter AI name"
+                  {...lk('responsibilities.aiAccess.aiName')}
+                />
+                <Input
+                  label="Purpose"
+                  value={form.responsibilities?.aiAccess?.purpose || ''}
+                  onChange={value => updateAiAccess('purpose', value)}
+                  placeholder="Enter purpose"
+                  {...lk('responsibilities.aiAccess.purpose')}
+                />
               </div>
             </div>
+          </Section>
+          <Section title="09 · HR Notes & Recruitment" icon={ClipboardList}>
+            <Select label="Recruitment Source" value={form.hrNotes.recruitmentSource} options={['LinkedIn', 'Naukri', 'Referral', 'Instagram', 'Website', 'Consultant', 'Indeed', 'Other']} onChange={value => updateHrNotes('recruitmentSource', value)} {...lk('hrNotes.recruitmentSource')} />
+            <Field label="Interviewer" {...lk('hrNotes.interviewer')}>
+              <select disabled={isLocked('hrNotes.interviewer')} value={form.hrNotes.interviewer || ''} onChange={e => updateHrNotes('interviewer', e.target.value)}>
+                <option value="">Select interviewer</option>
+                {managerOptions}
+              </select>
+            </Field>
+            <Input label="Offer Date" type="date" value={form.hrNotes.offerDate} onChange={value => updateHrNotes('offerDate', value)} {...lk('hrNotes.offerDate')} />
+            <Input label="Acceptance Date" type="date" value={form.hrNotes.acceptanceDate} onChange={value => updateHrNotes('acceptanceDate', value)} {...lk('hrNotes.acceptanceDate')} />
+            <Input label="Previous Designation" value={form.employment.previousDesignation || ''} onChange={value => update('employment', 'previousDesignation', value)} placeholder="Enter previous designation" {...lk('employment.previousDesignation')} />
+            <Input label="Previous Experience (Years)" type="number" value={form.hrNotes.previousExperienceYears} onChange={value => updateHrNotes('previousExperienceYears', value)} {...lk('hrNotes.previousExperienceYears')}
+              error={validationErrors['hrNotes.previousExperienceYears']}
+              validationKey="hrNotes.previousExperienceYears"
+              onErrorClear={clearValidationError} />
+            <Input label="Previous CTC (₹)" type="number" value={form.hrNotes.previousCTC} onChange={value => updateHrNotes('previousCTC', value)} {...lk('hrNotes.previousCTC')}
+              error={validationErrors['hrNotes.previousCTC']}
+              validationKey="hrNotes.previousCTC"
+              onErrorClear={clearValidationError} />
+            <Textarea label="Reason to leave previous job" value={form.hrNotes.internalRemarks} onChange={value => updateHrNotes('internalRemarks', value)} {...lk('hrNotes.internalRemarks')} />
+            <Textarea label="HR Notes" value={form.hrNotes.notes} onChange={value => updateHrNotes('notes', value)} {...lk('hrNotes.notes')} />
+          </Section>
+          {error && <div className="hr-form-error">{error}</div>}
+          <div className="hr-modal-footer">
+            <span>{uploading ? 'Uploading file...' : 'Fields marked * are required'}</span>
+            <div>
+              <button type="button" className="hr-cancel-btn" onClick={onClose}>Cancel</button>
+              <button type="submit" className="hr-save-btn" disabled={saving || uploading}>
+                {saving ? 'Saving...' : submitLabel}
+              </button>
+            </div>
+          </div>
         </form>
       </div>
     </div>
