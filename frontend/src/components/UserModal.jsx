@@ -2003,6 +2003,6 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
           </form>
         </div>
       </div>
-    )
-  }
+  )
+}
 }
