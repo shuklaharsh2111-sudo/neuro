@@ -106,3 +106,8 @@ html[data-theme='dark'] .tb { --tb-bg: #1b1d22; }
 .team-people { display: flex; flex-wrap: wrap; gap: 8px; }
 .bc-list .task-cards { max-height: none; overflow: visible; }
 .team-task .task-card { cursor: default; }
+
+.workflow { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 0; counter-reset: step; }
+.workflow__step { counter-increment: step; border: 1px solid rgba(128, 128, 128, .35); border-radius: 999px; padding: 4px 10px; font-size: 12px; }
+.workflow__step::before { content: counter(step) '. '; }
+.workflow__step--now { border-color: currentColor; font-weight: 700; }
