@@ -10,7 +10,6 @@ import {
   Paperclip,
   UserPlus,
   Check,
-  Bell,
   ChevronDown,
   Link2,
   Play,
@@ -20,21 +19,9 @@ import {
   Download,
   Crown,
 } from 'lucide-react'
-import DeliverablesTable, { alignMeta } from './DeliverablesTable'
+import { alignMeta } from './DeliverablesTable'
 import FilePreview, { InlinePreview, fileUrl, fmtSize, previewKind } from './FilePreview'
 import { getAutoPriority, daysRemaining } from '../data/dashboardData'
-
-const REMINDER_PRESETS = [
-  { value: 'none', label: 'No reminder' },
-  { value: 'on_due', label: 'On the finish date' },
-  { value: '15m', label: '15 minutes before' },
-  { value: '30m', label: '30 minutes before' },
-  { value: '60m', label: '60 minutes before' },
-  { value: '1d', label: '1 day before' },
-  { value: '2d', label: '2 days before' },
-  { value: '1w', label: '1 week before' },
-  { value: 'custom', label: 'Custom…' },
-]
 
 const initials = (name) =>
   name
@@ -532,7 +519,7 @@ const padTo = (list, n) => {
 
 // Starting values for the form: blank for a new task, the saved values for an existing one.
 function initialFrom(task) {
-  const deliverables = padTo(task?.deliverables || [], 2)
+  const deliverables = padTo(task?.deliverables || [], 1)
   const submissions = {}
   ;(task?.submissions || []).forEach((s, i) => {
     submissions[i] = {
@@ -551,10 +538,6 @@ function initialFrom(task) {
     taskType: task?.taskType?.service ? `${task.taskType.service}|${task.taskType.platform || ''}` : '',
     status: task?.status || 'new',
     dueDate: task?.dueDate || '',
-    dueTime: task?.dueTime || '',
-    reminder: task?.reminder?.preset || 'none',
-    customAmount: task?.reminder?.amount || 3,
-    customUnit: task?.reminder?.unit || 'days',
     members: [
       ...(task?.superAdmin ? [{ id: 'superadmin', name: 'Super Admin' }] : []),
       ...(task?.people || [])
@@ -570,7 +553,6 @@ function initialFrom(task) {
     referenceMeta: task?.references?.fileMeta || {},
     deliverables,
     deliverableMeta: alignMeta(task?.deliverableMeta, deliverables.length),
-    competitors: padTo(task?.competitors || [], 3),
     submissions,
     comments,
     snapshot: JSON.stringify({
@@ -615,11 +597,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
     return d.toLocaleDateString('en-CA') // local YYYY-MM-DD
   }
   const [dueDate, setDueDate] = useState(init.dueDate)
-  const [dueTime, setDueTime] = useState(init.dueTime)
   const [panel, setPanel] = useState(null) // 'due' | 'members' | null: one open at a time
-  const [reminder, setReminder] = useState(init.reminder)
-  const [customAmount, setCustomAmount] = useState(init.customAmount)
-  const [customUnit, setCustomUnit] = useState(init.customUnit)
   const [members, setMembers] = useState(init.members)
   const [description, setDescription] = useState(init.description)
   const [references, setReferences] = useState(init.references)
@@ -631,7 +609,6 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
   const pendingRefs = useRef({})
   const [deliverables, setDeliverables] = useState(init.deliverables)
   const [deliverableMeta, setDeliverableMeta] = useState(init.deliverableMeta)
-  const [competitors, setCompetitors] = useState(init.competitors)
   const [errors, setErrors] = useState({}) // Brief fields that are required but empty
   const [started, setStarted] = useState(false)
   const [taskId, setTaskId] = useState(task?.id ?? null)
@@ -872,6 +849,12 @@ const [myRole, setMyRole] = useState(() => {
     setCommentText('')
   }
 
+  // Removing a deliverable also removes its uploads and its saved owner, so the rest stay lined up.
+  const removeDeliverableData = (index) => {
+    shiftSubmissions(index)
+    setDeliverableMeta((prev) => prev.filter((_, i) => i !== index))
+  }
+
   const submissionList = () => deliverables.map((_, i) => getSub(i))
 
   const briefFields = () => ({
@@ -880,15 +863,12 @@ const [myRole, setMyRole] = useState(() => {
     taskType: { service: taskType.split('|')[0] || '', platform: taskType.split('|')[1] || '' },
     description,
     dueDate,
-    dueTime,
-    reminder: { preset: reminder, amount: Number(customAmount), unit: customUnit },
     members: members.filter((m) => m.id !== 'superadmin').map((m) => m.id),
     superAdmin: members.some((m) => m.id === 'superadmin'),
     references: { files: references, links: referenceLinks },
     descriptionFiles: { files: desc.files, links: descriptionLinks },
     deliverables,
     deliverableMeta: alignMeta(deliverableMeta, deliverables.length),
-    competitors,
   })
 
   // Required in the Brief: title, finish date, members, objective, description and at least one deliverable.
@@ -935,11 +915,15 @@ const [myRole, setMyRole] = useState(() => {
     }
   }
 
-  // "Start task": New -> Work in Progress (the server may move it further if work is already done).
+  // "Start task" (top right): saves the Brief, then moves the task from New to Work in Progress.
+  // A task that is not saved yet is added first.
   const startTask = async () => {
+    if (!taskId) return startWork(true)
+    if (!checkBrief()) return
     setSaveError('')
     setSaving(true)
     try {
+      await axios.patch(`/api/tasks/${taskId}`, briefFields(), { withCredentials: true })
       const { data } = await axios.post(`/api/tasks/${taskId}/start`, {}, { withCredentials: true })
       setStatus(data.status)
       onSaved?.()
@@ -952,7 +936,7 @@ const [myRole, setMyRole] = useState(() => {
 
   // Saves the task to the backend. The work-submission and comment boxes keep saving
   // automatically afterwards (see the effect below).
-  const startWork = async () => {
+  const startWork = async (andStart = false) => {
     if (!checkBrief()) return
     setSaveError('')
     setSaving(true)
@@ -980,6 +964,10 @@ const [myRole, setMyRole] = useState(() => {
       }
       setTaskId(data.id)
       setStarted(true)
+      if (andStart) {
+        const res = await axios.post(`/api/tasks/${data.id}/start`, {}, { withCredentials: true })
+        setStatus(res.data.status)
+      }
       onSaved?.()
     } catch (err) {
       setSaveError(err.response?.data?.message || 'Could not save the task. Please try again.')
@@ -1043,6 +1031,9 @@ const [myRole, setMyRole] = useState(() => {
 
   // Shown in the Brief header: gone once the work is completed, like on the task cards.
   const headerPriority = getAutoPriority(dueDate, status)
+  // Every required field filled (and the scope loaded, so we know whether a task type is needed).
+  const readyToStart =
+    Boolean(objective.trim()) && (!brandId || scope !== null) && !Object.keys(validateBrief()).length
 
   return (
     <div className="modal-overlay" onClick={onClose}>
@@ -1055,9 +1046,22 @@ const [myRole, setMyRole] = useState(() => {
       >
         <div className="modal__header">
           <h2>{readOnly ? 'Task' : isEdit ? 'Edit Task' : 'New Task'}{company ? ` · ${company.name}` : ''}</h2>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
-            <X size={20} />
-          </button>
+          <div className="modal__header-actions">
+            {!readOnly && status === 'new' && (
+              <button
+                type="button"
+                className="btn-start-task"
+                onClick={startTask}
+                disabled={saving || !readyToStart}
+                title={readyToStart ? 'Start task' : 'Fill in all required fields first'}
+              >
+                <Play size={13} /> Start task
+              </button>
+            )}
+            <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
+              <X size={20} />
+            </button>
+          </div>
         </div>
 
         {/* A disabled fieldset switches off every control inside it; the close button stays outside. */}
@@ -1144,49 +1148,6 @@ const [myRole, setMyRole] = useState(() => {
                     <em className="field__hint">{tat ? `${tat} ${tat === 1 ? 'day' : 'days'}` : 'Not set'}</em>
                   </div>
                 </div>
-                <div className="due-section__row">
-                  <label className="field">
-                    <span>Finish time</span>
-                    <input type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} />
-                  </label>
-                  <label className="field">
-                    <span>
-                      <Bell size={12} /> Reminder
-                    </span>
-                    <select
-                      value={reminder}
-                      onChange={(e) => setReminder(e.target.value)}
-                      disabled={!dueDate}
-                    >
-                      {REMINDER_PRESETS.map((r) => (
-                        <option key={r.value} value={r.value}>
-                          {r.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-
-                {!dueDate && <em className="field__hint">Pick a finish date to set a reminder.</em>}
-                {dueDate && reminder === 'custom' && (
-                  <div className="reminder-custom">
-                    <input
-                      type="number"
-                      min="1"
-                      value={customAmount}
-                      onChange={(e) => setCustomAmount(e.target.value)}
-                    />
-                    <select value={customUnit} onChange={(e) => setCustomUnit(e.target.value)}>
-                      <option value="minutes">Minutes</option>
-                      <option value="hours">Hours</option>
-                      <option value="days">Days</option>
-                      <option value="weeks">Weeks</option>
-                      <option value="months">Months</option>
-                    </select>
-                    <span>before finish</span>
-                  </div>
-                )}
-
                 {tooShort && (
                   <p className="tat-warning" role="alert">
                     This task usually takes {tat} {tat === 1 ? 'day' : 'days'}. The finish date gives less time.{' '}
@@ -1210,13 +1171,6 @@ const [myRole, setMyRole] = useState(() => {
                   </div>
                 )}
 
-                {taskId && status === 'new' && (
-                  <div className="status-row">
-                    <button type="button" className="btn-start-task" onClick={startTask} disabled={saving}>
-                      <Play size={13} /> Start task
-                    </button>
-                  </div>
-                )}
 
                 {/* Assigned members */}
                 <div className="brief__line">
@@ -1326,31 +1280,15 @@ const [myRole, setMyRole] = useState(() => {
                 {/* 6. List of deliverables */}
                 <div className="field">
                   <span>List of deliverables *</span>
-                  <DeliverablesTable
-                    deliverables={deliverables}
-                    setDeliverables={setDeliverables}
-                    meta={deliverableMeta}
-                    setMeta={setDeliverableMeta}
-                    people={teamMembers.filter((m) => !m.special)}
-                    currentUserId={user.id}
-                    isLead={isLead}
-                    onRemove={shiftSubmissions}
+                  <NumberedList
+                    items={deliverables}
+                    setItems={setDeliverables}
+                    placeholder="Deliverable"
+                    minRows={1}
+                    addLabel="Add deliverable"
+                    onRemove={removeDeliverableData}
                   />
                   {errors.deliverables && <em className="field__error">{errors.deliverables}</em>}
-                </div>
-
-                {/* 7. Competitors */}
-                <div className="field">
-                  <span>
-                    Competitors <small>(optional)</small>
-                  </span>
-                  <NumberedList
-                    items={competitors}
-                    setItems={setCompetitors}
-                    placeholder="Competitor"
-                    minRows={3}
-                    allowAdd={false}
-                  />
                 </div>
 
               </div>
@@ -1359,7 +1297,7 @@ const [myRole, setMyRole] = useState(() => {
             <button
               type="button"
               className={`btn-start${!isEdit && started ? ' btn-start--done' : ''}`}
-              onClick={isEdit ? saveChanges : startWork}
+              onClick={() => (isEdit ? saveChanges() : startWork())}
               disabled={saving || (!isEdit && started)}
             >
               {saving ? (
