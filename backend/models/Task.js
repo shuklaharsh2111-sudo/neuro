@@ -8,6 +8,7 @@ const taskSchema = new mongoose.Schema(
       service: { type: String, default: '' },
       platform: { type: String, default: '' },
     },
+    objective: { type: String, default: '' },
     description: { type: String, default: '' },
     // Files and links attached to the description (the client's brief). Same shape as `references`.
     descriptionFiles: {
