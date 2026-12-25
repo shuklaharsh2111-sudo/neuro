@@ -91,7 +91,7 @@ function TaskCard({ task, brand, overdue, onOpen, onDragStart, onDragEnd, draggi
       </div>
       <div className="task-card__meta">
         {task.dueDate && (
-          <span className="task-card__due" title={overdue ? 'Overdue' : 'Due date'}>
+          <span className="task-card__due" title={overdue ? 'Overdue' : 'Finish date'}>
             <CalendarDays size={12} />
             {formatDue(task.dueDate)}
           </span>

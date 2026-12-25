@@ -1,13 +1,32 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import axios from 'axios'
-import { X, RotateCcw, FileText, Upload, MessageSquare, Plus, Paperclip, UserPlus, Check, Bell, CalendarDays, ChevronDown, Link2, Play, Eye, EyeOff, Maximize2, Download, Crown, } from 'lucide-react'
-import DueCalendar from './DueCalendar'
+import {
+  X,
+  RotateCcw,
+  FileText,
+  Upload,
+  MessageSquare,
+  Plus,
+  Paperclip,
+  UserPlus,
+  Check,
+  Bell,
+  ChevronDown,
+  Link2,
+  Play,
+  Eye,
+  EyeOff,
+  Maximize2,
+  Download,
+  Crown,
+} from 'lucide-react'
 import DeliverablesTable, { alignMeta } from './DeliverablesTable'
 import FilePreview, { InlinePreview, fileUrl, fmtSize, previewKind } from './FilePreview'
-import { getAutoPriority } from '../data/dashboardData'
+import { getAutoPriority, daysRemaining } from '../data/dashboardData'
+
 const REMINDER_PRESETS = [
   { value: 'none', label: 'No reminder' },
-  { value: 'on_due', label: 'On the due date' },
+  { value: 'on_due', label: 'On the finish date' },
   { value: '15m', label: '15 minutes before' },
   { value: '30m', label: '30 minutes before' },
   { value: '60m', label: '60 minutes before' },
@@ -506,6 +525,8 @@ function initialFrom(task) {
   const memberIds = task?.members || []
   return {
     title: task?.title || '',
+    objective: task?.objective || '',
+    taskType: task?.taskType?.service ? `${task.taskType.service}|${task.taskType.platform || ''}` : '',
     status: task?.status || 'new',
     dueDate: task?.dueDate || '',
     dueTime: task?.dueTime || '',
@@ -541,7 +562,35 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
   const [init] = useState(() => initialFrom(task))
   // Brief
   const [title, setTitle] = useState(init.title)
+  const [objective, setObjective] = useState(init.objective)
   const [status, setStatus] = useState(init.status)
+  const [taskType, setTaskType] = useState(init.taskType) // 'service|platform'
+  const [scope, setScope] = useState(null) // the brand's Scope of Work; null while loading
+  const [scopeError, setScopeError] = useState('')
+  const brandId = company?.id || task?.company
+  useEffect(() => {
+    if (!brandId) return undefined
+    let cancelled = false
+    axios
+      .get(`/api/companies/${brandId}/scope`, { withCredentials: true })
+      .then(({ data }) => { if (!cancelled) setScope(data) })
+      .catch(() => { if (!cancelled) setScopeError('Could not load the scope of work. Close and try again.') })
+    return () => { cancelled = true }
+  }, [brandId])
+  const typeOptions = (scope || []).map((s) => `${s.service}|${s.platform}`)
+  // A saved type that has since left the scope stays visible.
+  if (init.taskType && !typeOptions.includes(init.taskType)) typeOptions.push(init.taskType)
+  const typeLabel = (value) => value.split('|').filter(Boolean).join(' · ')
+  // TAT: how many days this type of task usually takes (set in the brand's Scope of Work).
+  const tat = (scope || []).find((s) => `${s.service}|${s.platform}` === taskType)?.tat || 0
+  // Days allowed: counted from today for a new task, from its creation day for a saved one.
+  const startDay = task?.createdAt ? daysRemaining(new Date(task.createdAt).toLocaleDateString('en-CA')) : 0
+  const tooShort = Boolean(tat && dueDate) && daysRemaining(dueDate) - startDay < tat
+  const suggestedDate = () => {
+    const d = new Date()
+    d.setDate(d.getDate() + startDay + tat)
+    return d.toLocaleDateString('en-CA') // local YYYY-MM-DD
+  }
   const [dueDate, setDueDate] = useState(init.dueDate)
   const [dueTime, setDueTime] = useState(init.dueTime)
   const [panel, setPanel] = useState(null) // 'due' | 'members' | null: one open at a time
@@ -784,6 +833,8 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
   const submissionList = () => deliverables.map((_, i) => getSub(i))
   const briefFields = () => ({
     title: title.trim(),
+    objective,
+    taskType: { service: taskType.split('|')[0] || '', platform: taskType.split('|')[1] || '' },
     description,
     dueDate,
     dueTime,
@@ -796,14 +847,17 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
     deliverableMeta: alignMeta(deliverableMeta, deliverables.length),
     competitors,
   })
-  // Required in the Brief: title, due date, members, description and at least one deliverable.
+
+  // Required in the Brief: title, finish date, members, objective, description and at least one deliverable.
   // Reference (files + links) and competitors are optional.
   const validateBrief = () => {
     const found = {}
     if (!title.trim()) found.title = 'Please enter a task title.'
-    if (!dueDate) found.dueDate = 'Pick a due date.'
+    if (!taskType && typeOptions.length) found.taskType = 'Select a task type.'
+    if (!dueDate) found.dueDate = 'Pick a finish date.'
     if (!members.length) found.members = 'Assign at least one member.'
-    if (!description.trim()) found.description = 'Paste the client’s brief.'
+    if (!isEdit && !objective.trim()) found.objective = 'Add the objective.'
+    if (!description.trim()) found.description = 'Add a description.'
     if (!deliverables.some((d) => d.trim())) found.deliverables = 'Add at least one deliverable.'
     return found
   }
@@ -811,15 +865,15 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
     const found = validateBrief()
     setErrors(found)
     if (!Object.keys(found).length) return true
-    if (found.dueDate) setPanel('due')
-    else if (found.members) setPanel('members')
+    if (found.members) setPanel('members')
     return false
   }
   // Once the person starts fixing the fields, clear each message as soon as its field is filled in.
   useEffect(() => {
     if (Object.keys(errors).length) setErrors(validateBrief())
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [title, dueDate, members, description, deliverables])
+  }, [title, objective, taskType, dueDate, members, description, deliverables])
+
   // Existing task: save the Brief changes (status included).
   const saveChanges = async () => {
     if (!checkBrief()) return
@@ -940,22 +994,10 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
     return () => clearTimeout(timer)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [taskId, extrasSnapshot, lastSaved])
-  // Recalculated on every render, so it follows the due date as it changes.
-  const autoPriority = getAutoPriority(dueDate)
+
   // Shown in the Brief header: gone once the work is completed, like on the task cards.
   const headerPriority = getAutoPriority(dueDate, status)
-  const dueLabel = dueDate
-    ? (() => {
-      const [y, m, d] = dueDate.split('-').map(Number)
-      const day = new Date(y, m - 1, d).toLocaleDateString('en-IN', {
-        weekday: 'short',
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-      })
-      return dueTime ? `${day}, ${dueTime}` : day
-    })()
-    : 'Set due date'
+
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div
@@ -992,265 +1034,312 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                     {STATUS_LABEL[status]}
                   </span>
                 </span>
-              </h3>
-              <div className="brief">
-                <div className="brief__col">
-                  {/* 1. Task title */}
+            </h3>
+
+            <div className="brief">
+              <div className="brief__col">
+                {/* 1. Task title */}
+                <label className="field">
+                  <input
+                    value={title}
+                    onChange={(e) => {
+                      setTitle(e.target.value)
+                    }}
+                    placeholder="Task title *"
+                    className={errors.title ? 'input--error' : ''}
+                  />
+                  {errors.title && <em className="field__error">{errors.title}</em>}
+                </label>
+
+                {/* Task type, from the brand's Scope of Work; the workflow appears once one is picked */}
+                <label className="field">
+                  <span>Task type{typeOptions.length ? ' *' : ''}</span>
+                  <select
+                    value={taskType}
+                    onChange={(e) => setTaskType(e.target.value)}
+                    className={errors.taskType ? 'input--error' : ''}
+                    disabled={!typeOptions.length}
+                  >
+                    <option value="">
+                      {typeOptions.length ? 'Select task type' : scope ? 'No scope of work added for this brand' : 'Loading…'}
+                    </option>
+                    {typeOptions.map((value) => (
+                      <option key={value} value={value}>{typeLabel(value)}</option>
+                    ))}
+                  </select>
+                  {(errors.taskType || scopeError) && <em className="field__error">{errors.taskType || scopeError}</em>}
+                </label>
+
+                {/* Finish date (stored as dueDate), automatic priority and TAT */}
+                <div className="finish">
                   <label className="field">
+                    <span>Finish date *</span>
                     <input
-                      value={title}
-                      onChange={(e) => {
-                        setTitle(e.target.value)
-                      }}
-                      placeholder="Task title *"
-                      className={errors.title ? 'input--error' : ''}
+                      type="date"
+                      value={dueDate}
+                      onChange={(e) => setDueDate(e.target.value)}
+                      className={errors.dueDate ? 'input--error' : ''}
                     />
-                    {errors.title && <em className="field__error">{errors.title}</em>}
+                    {errors.dueDate && <em className="field__error">{errors.dueDate}</em>}
                   </label>
-                  {taskId && status === 'new' && (
-                    <div className="status-row">
-                      <button type="button" className="btn-start-task" onClick={startTask} disabled={saving}>
-                        <Play size={13} /> Start task
-                      </button>
-                    </div>
-                  )}
-                  {/* 2 + 3. Due date and assigned members: two buttons on one line, one panel open at a time */}
-                  <div className="brief__line">
-                    <button
-                      type="button"
-                      className={`due-toggle${panel === 'due' ? ' due-toggle--open' : ''}${errors.dueDate ? ' due-toggle--error' : ''}`}
-                      onClick={() => togglePanel('due')}
-                      aria-expanded={panel === 'due'}
-                    >
-                      <CalendarDays size={16} />
-                      <span className="due-toggle__text">
-                        <small>Due date *</small>
-                        <strong>{dueLabel}</strong>
+                  <div className="field">
+                    <span>Priority (automatic)</span>
+                    {headerPriority ? (
+                      <span className="auto-priority__badge" style={{ '--p': headerPriority.color }}>
+                        <i /> {headerPriority.label}
                       </span>
-                      <ChevronDown size={16} className="due-toggle__chev" />
-                    </button>
-                    <button
-                      type="button"
-                      className={`due-toggle${panel === 'members' ? ' due-toggle--open' : ''}${errors.members ? ' due-toggle--error' : ''}`}
-                      onClick={() => togglePanel('members')}
-                      aria-expanded={panel === 'members'}
-                    >
-                      <UserPlus size={16} />
-                      <span className="due-toggle__text">
-                        <small>Members assigned *</small>
-                        <strong>
-                          {members.length ? members.map((m) => m.name).join(', ') : 'Assign members'}
-                        </strong>
-                      </span>
-                      <ChevronDown size={16} className="due-toggle__chev" />
-                    </button>
+                    ) : (
+                      <em className="field__hint">{dueDate ? 'Task is finished' : 'Pick a finish date'}</em>
+                    )}
                   </div>
-                  {panel === 'due' && (
-                    <div className="due-section">
-                      {dueDate && (
-                        <div className="due-section__head">
-                          <span>Pick a date</span>
-                          <button type="button" className="link-btn" onClick={() => setDueDate('')}>
-                            Clear
-                          </button>
-                        </div>
-                      )}
-                      <DueCalendar value={dueDate} onChange={setDueDate} />
-                      {/* Priority is automatic: it follows the due date */}
-                      <div className="auto-priority">
-                        <span className="auto-priority__label">Priority (automatic)</span>
-                        {autoPriority ? (
-                          <>
-                            <span className="auto-priority__badge" style={{ '--p': autoPriority.color }}>
-                              <i /> {autoPriority.label}
-                            </span>
-                            <span className="auto-priority__note">
-                              {autoPriority.overdue
-                                ? `Overdue by ${Math.abs(autoPriority.days)} ${Math.abs(autoPriority.days) === 1 ? 'day' : 'days'
-                                }`
-                                : autoPriority.days === 0
-                                  ? 'Due today'
-                                  : `${autoPriority.days} ${autoPriority.days === 1 ? 'day' : 'days'} remaining`}
-                            </span>
-                          </>
-                        ) : (
-                          <span className="auto-priority__note">Pick a date to calculate it</span>
-                        )}
-                      </div>
-                      <div className="due-section__row">
-                        <label className="field">
-                          <span>Due time</span>
-                          <input type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} />
-                        </label>
-                        <label className="field">
-                          <span>
-                            <Bell size={12} /> Reminder
-                          </span>
-                          <select
-                            value={reminder}
-                            onChange={(e) => setReminder(e.target.value)}
-                            disabled={!dueDate}
-                          >
-                            {REMINDER_PRESETS.map((r) => (
-                              <option key={r.value} value={r.value}>
-                                {r.label}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                      </div>
-                      {!dueDate && <em className="field__hint">Pick a due date to set a reminder.</em>}
-                      {dueDate && reminder === 'custom' && (
-                        <div className="reminder-custom">
-                          <input
-                            type="number"
-                            min="1"
-                            value={customAmount}
-                            onChange={(e) => setCustomAmount(e.target.value)}
-                          />
-                          <select value={customUnit} onChange={(e) => setCustomUnit(e.target.value)}>
-                            <option value="minutes">Minutes</option>
-                            <option value="hours">Hours</option>
-                            <option value="days">Days</option>
-                            <option value="weeks">Weeks</option>
-                            <option value="months">Months</option>
-                          </select>
-                          <span>before due</span>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  {(errors.dueDate || errors.members) && (
-                    <em className="field__error">{[errors.dueDate, errors.members].filter(Boolean).join(' ')}</em>
-                  )}
-                  {panel === 'members' && (
-                    <div className="due-section member-menu" role="group" aria-label="Members assigned">
-                      {teamMembers.map((m) => {
-                        const checked = members.some((x) => x.id === m.id)
-                        return (
-                          <label
-                            key={m.id}
-                            className={`member-option${checked ? ' member-option--on' : ''}${m.special ? ' member-option--special' : ''}`}
-                          >
-                            <input type="checkbox" checked={checked} onChange={() => toggleMember(m)} />
-                            <b>{m.special ? <Crown size={13} /> : initials(m.name)}</b>
-                            <span>{m.name}</span>
-                            {m.special && <em className="member-badge">Super Admin</em>}
-                            {checked && <Check size={14} />}
-                          </label>
-                        )
-                      })}
-                    </div>
-                  )}
-                  {/* 4. Description (client's exact words) */}
-                  <label className="field">
-                    <span>Description (client&rsquo;s exact words) *</span>
-                    <textarea
-                      rows={5}
-                      value={description}
-                      onChange={(e) => setDescription(e.target.value)}
-                      placeholder="Paste the client’s brief exactly as they wrote it"
-                      className={errors.description ? 'input--error' : ''}
-                    />
-                    {errors.description && <em className="field__error">{errors.description}</em>}
-                  </label>
-                  {/* 4b. Description attachments */}
                   <div className="field">
-                    <span>
-                      <Paperclip size={12} /> Description attachment <small>(optional)</small>
-                    </span>
-                    <AttachBox
-                      files={desc.files}
-                      links={descriptionLinks}
-                      setFiles={desc.setFiles}
-                      setLinks={setDescriptionLinks}
-                      taskId={taskId}
-                      fileMeta={desc.meta}
-                      onUploadFiles={desc.upload}
-                      uploading={desc.status.uploading}
-                      uploadError={desc.status.error}
-                      onPreview={openDescriptionPreview}
-                      fileLabel="Attach description files"
-                    />
-                  </div>
-                  {/* 5. Reference (attachment) */}
-                  <div className="field">
-                    <span>
-                      <Paperclip size={12} /> Reference (attachment) <small>(optional)</small>
-                    </span>
-                    <AttachBox
-                      files={references}
-                      links={referenceLinks}
-                      setFiles={setReferences}
-                      setLinks={setReferenceLinks}
-                      taskId={taskId}
-                      fileMeta={referenceMeta}
-                      onUploadFiles={uploadReferenceFiles}
-                      uploading={refStatus.uploading}
-                      uploadError={refStatus.error}
-                      onPreview={openReferencePreview}
-                      fileLabel="Attach reference files"
-                    />
-                  </div>
-                  {/* 6. List of deliverables */}
-                  <div className="field">
-                    <span>List of deliverables *</span>
-                    <DeliverablesTable
-                      deliverables={deliverables}
-                      setDeliverables={setDeliverables}
-                      meta={deliverableMeta}
-                      setMeta={setDeliverableMeta}
-                      people={teamMembers.filter((m) => !m.special)}
-                      currentUserId={user.id}
-                      isLead={isLead}
-                      onRemove={shiftSubmissions}
-                    />
-                    {errors.deliverables && <em className="field__error">{errors.deliverables}</em>}
-                  </div>
-                  {/* 7. Competitors */}
-                  <div className="field">
-                    <span>
-                      Competitors <small>(optional)</small>
-                    </span>
-                    <NumberedList
-                      items={competitors}
-                      setItems={setCompetitors}
-                      placeholder="Competitor"
-                      minRows={3}
-                      allowAdd={false}
-                    />
+                    <span>TAT</span>
+                    <em className="field__hint">{tat ? `${tat} ${tat === 1 ? 'day' : 'days'}` : 'Not set'}</em>
                   </div>
                 </div>
-              </div>
-              <button
-                type="button"
-                className={`btn-start${!isEdit && started ? ' btn-start--done' : ''}`}
-                onClick={isEdit ? saveChanges : startWork}
-                disabled={saving || (!isEdit && started)}
-              >
-                {saving ? (
-                  isEdit ? 'Saving…' : 'Adding…'
-                ) : isEdit ? (
-                  <>
-                    <Check size={16} /> Save changes
-                  </>
-                ) : started ? (
-                  <>
-                    <Check size={16} /> Task added
-                  </>
-                ) : (
-                  <>
-                    <Plus size={15} /> Add task
-                  </>
+                <div className="due-section__row">
+                  <label className="field">
+                    <span>Finish time</span>
+                    <input type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} />
+                  </label>
+                  <label className="field">
+                    <span>
+                      <Bell size={12} /> Reminder
+                    </span>
+                    <select
+                      value={reminder}
+                      onChange={(e) => setReminder(e.target.value)}
+                      disabled={!dueDate}
+                    >
+                      {REMINDER_PRESETS.map((r) => (
+                        <option key={r.value} value={r.value}>
+                          {r.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                {!dueDate && <em className="field__hint">Pick a finish date to set a reminder.</em>}
+                {dueDate && reminder === 'custom' && (
+                  <div className="reminder-custom">
+                    <input
+                      type="number"
+                      min="1"
+                      value={customAmount}
+                      onChange={(e) => setCustomAmount(e.target.value)}
+                    />
+                    <select value={customUnit} onChange={(e) => setCustomUnit(e.target.value)}>
+                      <option value="minutes">Minutes</option>
+                      <option value="hours">Hours</option>
+                      <option value="days">Days</option>
+                      <option value="weeks">Weeks</option>
+                      <option value="months">Months</option>
+                    </select>
+                    <span>before finish</span>
+                  </div>
                 )}
-              </button>
-              {savedNote && <p className="form-note">{savedNote}</p>}
-              {saveError && (
-                <p className="form-error" role="alert">
-                  {saveError}
-                </p>
+
+                {tooShort && (
+                  <p className="tat-warning" role="alert">
+                    This task usually takes {tat} {tat === 1 ? 'day' : 'days'}. The finish date gives less time.{' '}
+                    <button type="button" className="link-btn" onClick={() => setDueDate(suggestedDate())}>
+                      Use {suggestedDate()}
+                    </button>
+                  </p>
+                )}
+
+                {taskType && (
+                  <div className="field">
+                    <span>Workflow</span>
+                    <ol className="workflow">
+                      {Object.entries(STATUS_LABEL).map(([key, label]) => (
+                        <li key={key} className={key === status ? 'workflow__step workflow__step--now' : 'workflow__step'}>
+                          {label}
+                        </li>
+                      ))}
+                    </ol>
+                    <em className="field__hint">Review order: {REVIEWERS.map((r) => r.label).join(' → ')}</em>
+                  </div>
+                )}
+
+                {taskId && status === 'new' && (
+                  <div className="status-row">
+                    <button type="button" className="btn-start-task" onClick={startTask} disabled={saving}>
+                      <Play size={13} /> Start task
+                    </button>
+                  </div>
+                )}
+
+                {/* Assigned members */}
+                <div className="brief__line">
+                  <button
+                    type="button"
+                    className={`due-toggle${panel === 'members' ? ' due-toggle--open' : ''}${errors.members ? ' due-toggle--error' : ''}`}
+                    onClick={() => togglePanel('members')}
+                    aria-expanded={panel === 'members'}
+                  >
+                    <UserPlus size={16} />
+                    <span className="due-toggle__text">
+                      <small>Members assigned *</small>
+                      <strong>
+                        {members.length ? members.map((m) => m.name).join(', ') : 'Assign members'}
+                      </strong>
+                    </span>
+                    <ChevronDown size={16} className="due-toggle__chev" />
+                  </button>
+                </div>
+
+                {errors.members && <em className="field__error">{errors.members}</em>}
+
+                {panel === 'members' && (
+                  <div className="due-section member-menu" role="group" aria-label="Members assigned">
+                    {teamMembers.map((m) => {
+                      const checked = members.some((x) => x.id === m.id)
+                      return (
+                        <label
+                          key={m.id}
+                          className={`member-option${checked ? ' member-option--on' : ''}${m.special ? ' member-option--special' : ''}`}
+                        >
+                          <input type="checkbox" checked={checked} onChange={() => toggleMember(m)} />
+                          <b>{m.special ? <Crown size={13} /> : initials(m.name)}</b>
+                          <span>{m.name}</span>
+                          {m.special && <em className="member-badge">Super Admin</em>}
+                          {checked && <Check size={14} />}
+                        </label>
+                      )
+                    })}
+                  </div>
+                )}
+
+                {/* Objective */}
+                <label className="field">
+                  <span>Objective{isEdit ? '' : ' *'}</span>
+                  <textarea
+                    rows={2}
+                    value={objective}
+                    onChange={(e) => setObjective(e.target.value)}
+                    placeholder="What should this task achieve?"
+                    className={errors.objective ? 'input--error' : ''}
+                  />
+                  {errors.objective && <em className="field__error">{errors.objective}</em>}
+                </label>
+
+                {/* Description */}
+                <label className="field">
+                  <span>Description *</span>
+                  <textarea
+                    rows={5}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Describe the task"
+                    className={errors.description ? 'input--error' : ''}
+                  />
+                  {errors.description && <em className="field__error">{errors.description}</em>}
+                </label>
+                {/* 4b. Description attachments */}
+                <div className="field">
+                  <span>
+                    <Paperclip size={12} /> Description attachment <small>(optional)</small>
+                  </span>
+                  <AttachBox
+                    files={desc.files}
+                    links={descriptionLinks}
+                    setFiles={desc.setFiles}
+                    setLinks={setDescriptionLinks}
+                    taskId={taskId}
+                    fileMeta={desc.meta}
+                    onUploadFiles={desc.upload}
+                    uploading={desc.status.uploading}
+                    uploadError={desc.status.error}
+                    onPreview={openDescriptionPreview}
+                    fileLabel="Attach description files"
+                  />
+                </div>
+                {/* 5. Reference (attachment) */}
+                <div className="field">
+                  <span>
+                    <Paperclip size={12} /> Reference (attachment) <small>(optional)</small>
+                  </span>
+                  <AttachBox
+                    files={references}
+                    links={referenceLinks}
+                    setFiles={setReferences}
+                    setLinks={setReferenceLinks}
+                    taskId={taskId}
+                    fileMeta={referenceMeta}
+                    onUploadFiles={uploadReferenceFiles}
+                    uploading={refStatus.uploading}
+                    uploadError={refStatus.error}
+                    onPreview={openReferencePreview}
+                    fileLabel="Attach reference files"
+                  />
+                </div>
+
+                {/* 6. List of deliverables */}
+                <div className="field">
+                  <span>List of deliverables *</span>
+                  <DeliverablesTable
+                    deliverables={deliverables}
+                    setDeliverables={setDeliverables}
+                    meta={deliverableMeta}
+                    setMeta={setDeliverableMeta}
+                    people={teamMembers.filter((m) => !m.special)}
+                    currentUserId={user.id}
+                    isLead={isLead}
+                    onRemove={shiftSubmissions}
+                  />
+                  {errors.deliverables && <em className="field__error">{errors.deliverables}</em>}
+                </div>
+
+                {/* 7. Competitors */}
+                <div className="field">
+                  <span>
+                    Competitors <small>(optional)</small>
+                  </span>
+                  <NumberedList
+                    items={competitors}
+                    setItems={setCompetitors}
+                    placeholder="Competitor"
+                    minRows={3}
+                    allowAdd={false}
+                  />
+                </div>
+
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className={`btn-start${!isEdit && started ? ' btn-start--done' : ''}`}
+              onClick={isEdit ? saveChanges : startWork}
+              disabled={saving || (!isEdit && started)}
+            >
+              {saving ? (
+                isEdit ? 'Saving…' : 'Adding…'
+              ) : isEdit ? (
+                <>
+                  <Check size={16} /> Save changes
+                </>
+              ) : started ? (
+                <>
+                  <Check size={16} /> Task added
+                </>
+              ) : (
+                <>
+                  <Plus size={15} /> Add task
+                </>
               )}
-            </section>
+            </button>
+            {savedNote && <p className="form-note">{savedNote}</p>}
+            {saveError && (
+              <p className="form-error" role="alert">
+                {saveError}
+              </p>
+            )}
+          </section>
+
+     
             {taskId && (
               <>
                 {/* ---------------- Work Submission ---------------- */}

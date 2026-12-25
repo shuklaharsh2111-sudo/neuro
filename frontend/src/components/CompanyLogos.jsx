@@ -236,7 +236,7 @@ export default function CompanyLogos({ user, companies = [], tasks = [], onTaskS
                       <li key={t.id}>
                         <span className="company-toast__task">{t.title}</span>
                         <span className="company-toast__late">
-                          due {formatDue(t.dueDate)} · {t.daysLate} {t.daysLate === 1 ? 'day' : 'days'} late
+                          finish {formatDue(t.dueDate)} · {t.daysLate} {t.daysLate === 1 ? 'day' : 'days'} late
                         </span>
                       </li>
                     ))}

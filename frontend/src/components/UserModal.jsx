@@ -1119,7 +1119,7 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
   const reportingOptions = isManager(form.employment)
     ? employeeOptions
     : employeeOptions.filter(item => isManager(item.employment) && item.accountStatus !== 'deleted' &&
-      norm(item.employment?.department) === norm(department))
+        norm(item.employment?.department) === norm(department))
   const savedManagerId = form.employment.reportingManager
   // A saved manager from outside the list stays visible, so it is not mistaken for empty.
   const savedOutsider = employeeOptions.find(item =>
@@ -1139,7 +1139,6 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
       Employee ID: <strong>{form.employeeId || '—'}</strong>
     </span>
   )
-
   return (
     <div className="modal-overlay hr-modal-backdrop" onClick={onClose}>
       <div className="hr-modal" onClick={e => e.stopPropagation()}>
@@ -1451,13 +1450,6 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
               )}
             </div>
             <div className="hr-form-row-2">
-              <Input
-                label="Designation"
-                required={!isAdminMode}
-                value={form.employment.designation}
-                onChange={value => updateEmployment('designation', value)}
-                {...lk('employment.designation')}
-              />
               {(() => {
                 const departmentOptions = getDepartmentOptions(
                   users,
@@ -1476,6 +1468,11 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                         required={!isAdminMode && !customDepartmentMode}
                         onChange={e => {
                           const value = e.target.value
+                          if (!isManager(form.employment) && !isLocked('employment.reportingManager')) updateEmployment('reportingManager', '')
+                          // A designation from the old department's list does not carry over.
+                          if (designationsFor(form.employment.department).includes(form.employment.designation)) {
+                            updateEmployment('designation', '')
+                          }
                           if (value === 'Other') {
                             setCustomDepartmentMode(true)
                             updateEmployment('department', '')
@@ -1499,6 +1496,50 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                         onChange={value => updateEmployment('department', value)}
                         placeholder="Enter department name"
                         {...lk('employment.department')}
+                      />
+                    )}
+                  </>
+                )
+              })()}
+              {(() => {
+                const current = form.employment.designation
+                const presets = designationsFor(form.employment.department)
+                const custom = customDesignationMode || (current && !presets.includes(current))
+                return (
+                  <>
+                    <Field
+                      label="Designation"
+                      required={!isAdminMode}
+                      {...lk('employment.designation')}
+                    >
+                      <select
+                        value={custom ? 'Other' : current}
+                        disabled={isLocked('employment.designation')}
+                        required={!isAdminMode && !custom}
+                        onChange={e => {
+                          const value = e.target.value
+                          setCustomDesignationMode(value === 'Other')
+                          updateEmployment('designation', value === 'Other' ? '' : value)
+                        }}
+                      >
+                        <option value="">{form.employment.department ? 'Select Designation' : 'Select a department first'}</option>
+                        {presets.map(item => (
+                          <option key={item} value={item}>{item}</option>
+                        ))}
+                        <option value="Other">Other</option>
+                      </select>
+                    </Field>
+                    {custom && (
+                      <Input
+                        label="Custom Designation"
+                        required={!isAdminMode}
+                        value={current}
+                        onChange={value => {
+                          setCustomDesignationMode(true)
+                          updateEmployment('designation', value)
+                        }}
+                        placeholder="Enter designation"
+                        {...lk('employment.designation')}
                       />
                     )}
                   </>
@@ -1532,8 +1573,15 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
             <div className="hr-form-row-3">
               <Field label="Reporting Manager" {...lk('employment.reportingManager')}>
                 <select disabled={isLocked('employment.reportingManager')} value={form.employment.reportingManager} onChange={e => updateEmployment('reportingManager', e.target.value)}>
-                  <option value="">Select manager</option>
-                  {managerOptions}
+                  <option value="">
+                    {reportingOptions.length ? 'Select manager' : department ? `No ${department} Manager found` : 'Select a department first'}
+                  </option>
+                  {reportingOptions.map(item => (
+                    <option key={getId(item)} value={getId(item)}>{item.name}{item.employeeId ? ` (${item.employeeId})` : ''}</option>
+                  ))}
+                  {savedOutsider && (
+                    <option value={savedManagerId}>{savedOutsider.name} (current, not this department’s manager)</option>
+                  )}
                 </select>
               </Field>
               <Field label="Functional Manager" {...lk('employment.functionalManager')}>
@@ -1550,6 +1598,37 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                 {...lk('employment.workLocation')}
               />
             </div>
+          </Section>
+          <Section title="03 · Roles & Responsibilities" icon={ClipboardList}>
+            <div className="hr-form-row-2">
+              <ArrayEditor
+                label="KRAs"
+                value={form.responsibilities.keyResponsibilities}
+                onChange={value => updateArraySection('responsibilities', 'keyResponsibilities', value)}
+                {...lk('responsibilities.keyResponsibilities')}
+              />
+              <ArrayEditor
+                label="KPIs"
+                value={form.responsibilities.kpis}
+                onChange={value => updateArraySection('responsibilities', 'kpis', value)}
+                {...lk('responsibilities.kpis')}
+              />
+            </div>
+            <MultiSelect
+              label="Skills"
+              options={skillsList}
+              value={form.responsibilities.skills}
+              onChange={value => updateResponsibilities('skills', value)}
+              {...lk('responsibilities.skills')}
+            />
+            <MultiSelect
+              label="Software & Tools"
+              options={toolsList}
+              value={form.responsibilities.softwareTools}
+              onChange={value => updateResponsibilities('softwareTools', value)}
+              {...lk('responsibilities.softwareTools')}
+            />
+            <p className="muted">Brands are assigned from the Brands section in the admin panel.</p>
           </Section>
           <Section title="04 · Payroll & Compensation" icon={Wallet}>
             <Select
@@ -1627,127 +1706,27 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                 </div>
               </>
             )}
-            <div className="hr-form-row-3">
-              <Input
-                label="Salary Revision Date"
-                type="date"
-                value={form.payroll.salaryRevisionDate}
-                onChange={value => updatePayroll('salaryRevisionDate', value)}
-                {...lk('payroll.salaryRevisionDate')}
-              />
-              <Input
-                label="Next Appraisal Date"
-                type="date"
-                value={form.payroll.nextAppraisalDate}
-                onChange={value => updatePayroll('nextAppraisalDate', value)}
-                {...lk('payroll.nextAppraisalDate')}
-              />
-              <Textarea
-                label="Incentive Structure"
-                value={form.payroll.incentiveStructure}
-                onChange={value => updatePayroll('incentiveStructure', value)}
-                {...lk('payroll.incentiveStructure')}
-              />
-            </div>
+            <Input
+              label="Salary Revision Date"
+              type="date"
+              value={form.payroll.salaryRevisionDate}
+              onChange={value => updatePayroll('salaryRevisionDate', value)}
+              {...lk('payroll.salaryRevisionDate')}
+            />
+            <Input
+              label="Next Appraisal Date"
+              type="date"
+              value={form.payroll.nextAppraisalDate}
+              onChange={value => updatePayroll('nextAppraisalDate', value)}
+              {...lk('payroll.nextAppraisalDate')}
+            />
+            <Textarea
+              label="Incentive Structure"
+              value={form.payroll.incentiveStructure}
+              onChange={value => updatePayroll('incentiveStructure', value)}
+              {...lk('payroll.incentiveStructure')}
+            />
           </Section>
-          <div className="hr-form-row-2">
-            {(() => {
-              const departmentOptions = getDepartmentOptions(
-                users,
-                form.employment.department
-              )
-              return (
-                <>
-                  <Field
-                    label="Department"
-                    required={!isAdminMode}
-                    {...lk('employment.department')}
-                  >
-                    <select
-                      value={customDepartmentMode ? 'Other' : form.employment.department}
-                      disabled={isLocked('employment.department')}
-                      required={!isAdminMode && !customDepartmentMode}
-                      onChange={e => {
-                        const value = e.target.value
-                        if (!isManager(form.employment) && !isLocked('employment.reportingManager')) updateEmployment('reportingManager', '')
-                        // A designation from the old department's list does not carry over.
-                        if (designationsFor(form.employment.department).includes(form.employment.designation)) {
-                          updateEmployment('designation', '')
-                        }
-                        if (value === 'Other') {
-                          setCustomDepartmentMode(true)
-                          updateEmployment('department', '')
-                        } else {
-                          setCustomDepartmentMode(false)
-                          updateEmployment('department', value)
-                        }
-                      }}
-                    >
-                      <option value="">Select Department</option>
-                      {departmentOptions.map(item => (
-                        <option key={item} value={item}>{item}</option>
-                      ))}
-                    </select>
-                  </Field>
-                  {customDepartmentMode && (
-                    <Input
-                      label="Custom Department Name"
-                      required={!isAdminMode}
-                      value={form.employment.department}
-                      onChange={value => updateEmployment('department', value)}
-                      placeholder="Enter department name"
-                      {...lk('employment.department')}
-                    />
-                  )}
-                </>
-              )
-            })()}
-            {(() => {
-              const current = form.employment.designation
-              const presets = designationsFor(form.employment.department)
-              const custom = customDesignationMode || (current && !presets.includes(current))
-              return (
-                <>
-                  <Field
-                    label="Designation"
-                    required={!isAdminMode}
-                    {...lk('employment.designation')}
-                  >
-                    <select
-                      value={custom ? 'Other' : current}
-                      disabled={isLocked('employment.designation')}
-                      required={!isAdminMode && !custom}
-                      onChange={e => {
-                        const value = e.target.value
-                        setCustomDesignationMode(value === 'Other')
-                        updateEmployment('designation', value === 'Other' ? '' : value)
-                      }}
-                    >
-                      <option value="">{form.employment.department ? 'Select Designation' : 'Select a department first'}</option>
-                      {presets.map(item => (
-                        <option key={item} value={item}>{item}</option>
-                      ))}
-                      <option value="Other">Other</option>
-                    </select>
-                  </Field>
-                  {custom && (
-                    <Input
-                      label="Custom Designation"
-                      required={!isAdminMode}
-                      value={current}
-                      onChange={value => {
-                        setCustomDesignationMode(true)
-                        updateEmployment('designation', value)
-                      }}
-                      placeholder="Enter designation"
-                      {...lk('employment.designation')}
-                    />
-                  )}
-                </>
-              )
-            })()}
-          </div>
-
           <Section title="05 · Statutory & Banking Details" icon={Wallet}>
             <Input label="PAN Number" value={form.statutory.pan} onChange={value => updateStatutory('pan', value.toUpperCase())} {...lk('statutory.pan')}
               error={validationErrors['statutory.pan']}

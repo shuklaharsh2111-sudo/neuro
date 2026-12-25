@@ -106,3 +106,11 @@ html[data-theme='dark'] .tb { --tb-bg: #1b1d22; }
 .team-people { display: flex; flex-wrap: wrap; gap: 8px; }
 .bc-list .task-cards { max-height: none; overflow: visible; }
 .team-task .task-card { cursor: default; }
+
+.workflow { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 0; counter-reset: step; }
+.workflow__step { counter-increment: step; border: 1px solid rgba(128, 128, 128, .35); border-radius: 999px; padding: 4px 10px; font-size: 12px; }
+.workflow__step::before { content: counter(step) '. '; }
+.workflow__step--now { border-color: currentColor; font-weight: 700; }
+
+.finish { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.tat-warning { margin: 0; padding: 8px 12px; border: 1px solid #F97316; border-radius: 8px; color: #F97316; font-size: 13px; }

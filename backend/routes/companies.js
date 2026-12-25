@@ -1,5 +1,7 @@
 import { Router } from 'express'
+import { isValidObjectId } from 'mongoose'
 import Company from '../models/Company.js'
+import { scopeOf } from '../utils/scope.js'
 import { protect } from '../middleware/auth.js'
 import { isBrandRestricted, assignedBrandKeys, brandKey } from '../utils/clientServicing.js'
 
@@ -12,6 +14,14 @@ router.get('/', protect, async (req, res) => {
   // Non-admins only get the brands an admin assigned to them.
   const mine = isBrandRestricted(req.user) ? new Set(assignedBrandKeys(req.user)) : null
   res.json(list.filter((c) => !mine || mine.has(brandKey(c.name))).map((c) => ({ id: String(c._id), name: c.name, logo: c.logo || '' })))
+})
+
+// The brand's Scope of Work, used as Task Types. Commercial details are never returned.
+router.get('/:id/scope', protect, async (req, res) => {
+  const brand = isValidObjectId(req.params.id) ? await Company.findById(req.params.id).select('name accounts') : null
+  const hidden = brand && isBrandRestricted(req.user) && !assignedBrandKeys(req.user).includes(brandKey(brand.name))
+  if (!brand || hidden) return res.status(404).json({ message: 'Brand not found' })
+  res.json(scopeOf(brand))
 })
 
 export default router

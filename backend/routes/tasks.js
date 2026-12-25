@@ -11,6 +11,7 @@ import Company from '../models/Company.js'
 import { protect } from '../middleware/auth.js'
 import { superAdminConfig } from '../utils/superAdmin.js'
 import { isManager, canJoinTeam } from '../utils/managers.js'
+import { scopeOf } from '../utils/scope.js'
 import { isBrandRestricted, assignedBrandKeys, brandKey } from '../utils/clientServicing.js'
 
 const router = Router()
@@ -99,7 +100,7 @@ const validId = (id) => mongoose.isValidObjectId(id)
 // The Brief needs a due date, a description, at least one member and one deliverable
 // (the title is checked in readFields). References and competitors stay optional.
 function requireBrief(f) {
-  if (!f.dueDate) throw bad('Due date is required')
+  if (!f.dueDate) throw bad('Finish date is required')
   if (!f.description?.trim()) throw bad('Description is required')
   if (!f.members?.length && !f.superAdmin) throw bad('Assign at least one member')
   if (!f.deliverables?.some((d) => d.trim())) throw bad('Add at least one deliverable')
@@ -116,9 +117,9 @@ const list = (v, max = 500) => (Array.isArray(v) ? v.slice(0, 50).map((x) => tex
 // 'YYYY-MM-DD' (or empty) -> Date at UTC midnight / null.
 function parseDate(v) {
   if (v === '' || v == null) return null
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(v))) throw bad('Due date must look like YYYY-MM-DD')
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(v))) throw bad('Finish date must look like YYYY-MM-DD')
   const d = new Date(`${v}T00:00:00Z`)
-  if (Number.isNaN(d.getTime())) throw bad('Due date is not a valid date')
+  if (Number.isNaN(d.getTime())) throw bad('Finish date is not a valid date')
   return d
 }
 
@@ -196,7 +197,7 @@ async function cleanDeliverableMeta(v, count) {
     const intern = found.has(String(r.intern)) ? String(r.intern) : ''
     const dueDate = r.dueDate ? String(r.dueDate) : ''
     if (dueDate && (!DATE_ONLY.test(dueDate) || Number.isNaN(new Date(`${dueDate}T00:00:00Z`).getTime()))) {
-      throw bad(`Deliverable ${i + 1}: due date must be a valid date`)
+      throw bad(`Deliverable ${i + 1}: finish date must be a valid date`)
     }
     out.push({ owner, intern, dueDate })
   }
@@ -213,6 +214,15 @@ async function cleanMembers(v) {
 
 // Turns a request body into fields to save. Only keys that were sent are included,
 // so PATCH can update one thing without wiping the rest.
+// A brand with a Scope of Work needs a task type from it.
+async function checkTaskType(companyId, type) {
+  const scope = scopeOf(await Company.findById(companyId).select('accounts'))
+  if (!scope.length && !type?.service) return
+  if (!scope.some((s) => s.service === type?.service && s.platform === type?.platform)) {
+    throw bad('Choose a task type from the brand’s scope of work')
+  }
+}
+
 async function readFields(body = {}) {
   const f = {}
 
@@ -221,11 +231,15 @@ async function readFields(body = {}) {
     if (!title) throw bad('Title is required')
     f.title = title
   }
+  if ('taskType' in body) {
+    f.taskType = { service: text(body.taskType?.service, 100), platform: text(body.taskType?.platform, 50) }
+  }
+  if ('objective' in body) f.objective = text(body.objective, 2000)
   if ('description' in body) f.description = text(body.description, 10000)
   if ('dueDate' in body) f.dueDate = parseDate(body.dueDate)
   if ('dueTime' in body) {
     const t = text(body.dueTime, 5)
-    if (t && !/^\d{2}:\d{2}$/.test(t)) throw bad('Due time must look like HH:MM')
+    if (t && !/^\d{2}:\d{2}$/.test(t)) throw bad('Finish time must look like HH:MM')
     f.dueTime = t
   }
   if ('reminder' in body) {
@@ -386,6 +400,8 @@ const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '')
 export const serializeTask = (t) => ({
   id: String(t._id),
   title: t.title,
+  objective: t.objective || '',
+  taskType: { service: t.taskType?.service || '', platform: t.taskType?.platform || '' },
   description: t.description || '',
   status: t.status,
   dueDate: iso(t.dueDate),
@@ -504,6 +520,7 @@ router.post('/', async (req, res) => {
 
   const fields = await readFields(body)
   requireBrief(fields)
+  await checkTaskType(body.company, fields.taskType)
   const draft = { assignedTo: req.user._id, members: [], deliverableMeta: [] }
   const task = await Task.create({
     ...withAssignees(draft, fields),
@@ -523,6 +540,11 @@ router.patch('/:id', async (req, res) => {
   const fields = await readFields(body)
   // Saving the whole Brief again must keep it complete (autosaves of work and comments don't touch it).
   if (['title', 'description', 'dueDate', 'members', 'deliverables'].every((k) => k in body)) requireBrief(fields)
+
+  // A changed task type must be in the brand's scope. An unchanged one stays, even if the scope was edited.
+  const typeChanged = fields.taskType &&
+    (fields.taskType.service !== (task.taskType?.service || '') || fields.taskType.platform !== (task.taskType?.platform || ''))
+  if (typeChanged) await checkTaskType(fields.company || task.company, fields.taskType)
 
   // Only the deliverable's owner, the task owner/creator or an admin may hand a
   // deliverable to an intern (or take it back).
