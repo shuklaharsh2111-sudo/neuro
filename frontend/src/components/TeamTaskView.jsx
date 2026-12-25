@@ -38,7 +38,7 @@ export default function TeamTaskView({ task, brand, onClose }) {
         </div>
 
         <p className="muted">
-          {[STATUS[task.status], task.dueDate && `Due ${date(task.dueDate)} ${task.dueTime || ''}`.trim()].filter(Boolean).join(' · ')}
+          {[STATUS[task.status], task.dueDate && `Finish ${date(task.dueDate)} ${task.dueTime || ''}`.trim()].filter(Boolean).join(' · ')}
         </p>
         <p><strong>People:</strong> {(task.people || []).map((p) => p.name).join(', ') || 'None'}</p>
 

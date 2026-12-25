@@ -11,7 +11,6 @@ import {
   UserPlus,
   Check,
   Bell,
-  CalendarDays,
   ChevronDown,
   Link2,
   Play,
@@ -21,14 +20,13 @@ import {
   Download,
   Crown,
 } from 'lucide-react'
-import DueCalendar from './DueCalendar'
 import DeliverablesTable, { alignMeta } from './DeliverablesTable'
 import FilePreview, { InlinePreview, fileUrl, fmtSize, previewKind } from './FilePreview'
 import { getAutoPriority, daysRemaining } from '../data/dashboardData'
 
 const REMINDER_PRESETS = [
   { value: 'none', label: 'No reminder' },
-  { value: 'on_due', label: 'On the due date' },
+  { value: 'on_due', label: 'On the finish date' },
   { value: '15m', label: '15 minutes before' },
   { value: '30m', label: '30 minutes before' },
   { value: '60m', label: '60 minutes before' },
@@ -549,6 +547,7 @@ function initialFrom(task) {
   const memberIds = task?.members || []
   return {
     title: task?.title || '',
+    objective: task?.objective || '',
     taskType: task?.taskType?.service ? `${task.taskType.service}|${task.taskType.platform || ''}` : '',
     status: task?.status || 'new',
     dueDate: task?.dueDate || '',
@@ -586,6 +585,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
   const [init] = useState(() => initialFrom(task))
   // Brief
   const [title, setTitle] = useState(init.title)
+  const [objective, setObjective] = useState(init.objective)
   const [status, setStatus] = useState(init.status)
   const [taskType, setTaskType] = useState(init.taskType) // 'service|platform'
   const [scope, setScope] = useState(null) // the brand's Scope of Work; null while loading
@@ -876,6 +876,7 @@ const [myRole, setMyRole] = useState(() => {
 
   const briefFields = () => ({
     title: title.trim(),
+    objective,
     taskType: { service: taskType.split('|')[0] || '', platform: taskType.split('|')[1] || '' },
     description,
     dueDate,
@@ -890,15 +891,16 @@ const [myRole, setMyRole] = useState(() => {
     competitors,
   })
 
-  // Required in the Brief: title, due date, members, description and at least one deliverable.
+  // Required in the Brief: title, finish date, members, objective, description and at least one deliverable.
   // Reference (files + links) and competitors are optional.
   const validateBrief = () => {
     const found = {}
     if (!title.trim()) found.title = 'Please enter a task title.'
     if (!taskType && typeOptions.length) found.taskType = 'Select a task type.'
-    if (!dueDate) found.dueDate = 'Pick a due date.'
+    if (!dueDate) found.dueDate = 'Pick a finish date.'
     if (!members.length) found.members = 'Assign at least one member.'
-    if (!description.trim()) found.description = 'Paste the client’s brief.'
+    if (!isEdit && !objective.trim()) found.objective = 'Add the objective.'
+    if (!description.trim()) found.description = 'Add a description.'
     if (!deliverables.some((d) => d.trim())) found.deliverables = 'Add at least one deliverable.'
     return found
   }
@@ -906,15 +908,14 @@ const [myRole, setMyRole] = useState(() => {
     const found = validateBrief()
     setErrors(found)
     if (!Object.keys(found).length) return true
-    if (found.dueDate) setPanel('due')
-    else if (found.members) setPanel('members')
+    if (found.members) setPanel('members')
     return false
   }
   // Once the person starts fixing the fields, clear each message as soon as its field is filled in.
   useEffect(() => {
     if (Object.keys(errors).length) setErrors(validateBrief())
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [title, taskType, dueDate, members, description, deliverables])
+  }, [title, objective, taskType, dueDate, members, description, deliverables])
 
   // Existing task: save the Brief changes (status included).
   const saveChanges = async () => {
@@ -1040,22 +1041,8 @@ const [myRole, setMyRole] = useState(() => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [taskId, extrasSnapshot, lastSaved])
 
-  // Recalculated on every render, so it follows the due date as it changes.
-  const autoPriority = getAutoPriority(dueDate)
   // Shown in the Brief header: gone once the work is completed, like on the task cards.
   const headerPriority = getAutoPriority(dueDate, status)
-  const dueLabel = dueDate
-    ? (() => {
-        const [y, m, d] = dueDate.split('-').map(Number)
-        const day = new Date(y, m - 1, d).toLocaleDateString('en-IN', {
-          weekday: 'short',
-          day: 'numeric',
-          month: 'short',
-          year: 'numeric',
-        })
-        return dueTime ? `${day}, ${dueTime}` : day
-      })()
-    : 'Set due date'
 
   return (
     <div className="modal-overlay" onClick={onClose}>
@@ -1130,11 +1117,17 @@ const [myRole, setMyRole] = useState(() => {
                   {(errors.taskType || scopeError) && <em className="field__error">{errors.taskType || scopeError}</em>}
                 </label>
 
-                {/* Finish date (same value as the due date), automatic priority and TAT */}
+                {/* Finish date (stored as dueDate), automatic priority and TAT */}
                 <div className="finish">
                   <label className="field">
                     <span>Finish date *</span>
-                    <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+                    <input
+                      type="date"
+                      value={dueDate}
+                      onChange={(e) => setDueDate(e.target.value)}
+                      className={errors.dueDate ? 'input--error' : ''}
+                    />
+                    {errors.dueDate && <em className="field__error">{errors.dueDate}</em>}
                   </label>
                   <div className="field">
                     <span>Priority (automatic)</span>
@@ -1151,6 +1144,49 @@ const [myRole, setMyRole] = useState(() => {
                     <em className="field__hint">{tat ? `${tat} ${tat === 1 ? 'day' : 'days'}` : 'Not set'}</em>
                   </div>
                 </div>
+                <div className="due-section__row">
+                  <label className="field">
+                    <span>Finish time</span>
+                    <input type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} />
+                  </label>
+                  <label className="field">
+                    <span>
+                      <Bell size={12} /> Reminder
+                    </span>
+                    <select
+                      value={reminder}
+                      onChange={(e) => setReminder(e.target.value)}
+                      disabled={!dueDate}
+                    >
+                      {REMINDER_PRESETS.map((r) => (
+                        <option key={r.value} value={r.value}>
+                          {r.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                {!dueDate && <em className="field__hint">Pick a finish date to set a reminder.</em>}
+                {dueDate && reminder === 'custom' && (
+                  <div className="reminder-custom">
+                    <input
+                      type="number"
+                      min="1"
+                      value={customAmount}
+                      onChange={(e) => setCustomAmount(e.target.value)}
+                    />
+                    <select value={customUnit} onChange={(e) => setCustomUnit(e.target.value)}>
+                      <option value="minutes">Minutes</option>
+                      <option value="hours">Hours</option>
+                      <option value="days">Days</option>
+                      <option value="weeks">Weeks</option>
+                      <option value="months">Months</option>
+                    </select>
+                    <span>before finish</span>
+                  </div>
+                )}
+
                 {tooShort && (
                   <p className="tat-warning" role="alert">
                     This task usually takes {tat} {tat === 1 ? 'day' : 'days'}. The finish date gives less time.{' '}
@@ -1182,22 +1218,8 @@ const [myRole, setMyRole] = useState(() => {
                   </div>
                 )}
 
-                {/* 2 + 3. Due date and assigned members: two buttons on one line, one panel open at a time */}
+                {/* Assigned members */}
                 <div className="brief__line">
-                  <button
-                    type="button"
-                    className={`due-toggle${panel === 'due' ? ' due-toggle--open' : ''}${errors.dueDate ? ' due-toggle--error' : ''}`}
-                    onClick={() => togglePanel('due')}
-                    aria-expanded={panel === 'due'}
-                  >
-                    <CalendarDays size={16} />
-                    <span className="due-toggle__text">
-                      <small>Due date *</small>
-                      <strong>{dueLabel}</strong>
-                    </span>
-                    <ChevronDown size={16} className="due-toggle__chev" />
-                  </button>
-
                   <button
                     type="button"
                     className={`due-toggle${panel === 'members' ? ' due-toggle--open' : ''}${errors.members ? ' due-toggle--error' : ''}`}
@@ -1215,90 +1237,7 @@ const [myRole, setMyRole] = useState(() => {
                   </button>
                 </div>
 
-                {panel === 'due' && (
-                  <div className="due-section">
-                    {dueDate && (
-                      <div className="due-section__head">
-                        <span>Pick a date</span>
-                        <button type="button" className="link-btn" onClick={() => setDueDate('')}>
-                          Clear
-                        </button>
-                      </div>
-                    )}
-
-                    <DueCalendar value={dueDate} onChange={setDueDate} />
-
-                    {/* Priority is automatic: it follows the due date */}
-                    <div className="auto-priority">
-                      <span className="auto-priority__label">Priority (automatic)</span>
-                      {autoPriority ? (
-                        <>
-                          <span className="auto-priority__badge" style={{ '--p': autoPriority.color }}>
-                            <i /> {autoPriority.label}
-                          </span>
-                          <span className="auto-priority__note">
-                            {autoPriority.overdue
-                              ? `Overdue by ${Math.abs(autoPriority.days)} ${
-                                  Math.abs(autoPriority.days) === 1 ? 'day' : 'days'
-                                }`
-                              : autoPriority.days === 0
-                                ? 'Due today'
-                                : `${autoPriority.days} ${autoPriority.days === 1 ? 'day' : 'days'} remaining`}
-                          </span>
-                        </>
-                      ) : (
-                        <span className="auto-priority__note">Pick a date to calculate it</span>
-                      )}
-                    </div>
-
-                    <div className="due-section__row">
-                      <label className="field">
-                        <span>Due time</span>
-                        <input type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} />
-                      </label>
-                      <label className="field">
-                        <span>
-                          <Bell size={12} /> Reminder
-                        </span>
-                        <select
-                          value={reminder}
-                          onChange={(e) => setReminder(e.target.value)}
-                          disabled={!dueDate}
-                        >
-                          {REMINDER_PRESETS.map((r) => (
-                            <option key={r.value} value={r.value}>
-                              {r.label}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    </div>
-
-                    {!dueDate && <em className="field__hint">Pick a due date to set a reminder.</em>}
-                    {dueDate && reminder === 'custom' && (
-                      <div className="reminder-custom">
-                        <input
-                          type="number"
-                          min="1"
-                          value={customAmount}
-                          onChange={(e) => setCustomAmount(e.target.value)}
-                        />
-                        <select value={customUnit} onChange={(e) => setCustomUnit(e.target.value)}>
-                          <option value="minutes">Minutes</option>
-                          <option value="hours">Hours</option>
-                          <option value="days">Days</option>
-                          <option value="weeks">Weeks</option>
-                          <option value="months">Months</option>
-                        </select>
-                        <span>before due</span>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {(errors.dueDate || errors.members) && (
-                  <em className="field__error">{[errors.dueDate, errors.members].filter(Boolean).join(' ')}</em>
-                )}
+                {errors.members && <em className="field__error">{errors.members}</em>}
 
                 {panel === 'members' && (
                   <div className="due-section member-menu" role="group" aria-label="Members assigned">
@@ -1320,14 +1259,27 @@ const [myRole, setMyRole] = useState(() => {
                   </div>
                 )}
 
-                {/* 4. Description (client's exact words) */}
+                {/* Objective */}
                 <label className="field">
-                  <span>Description (client&rsquo;s exact words) *</span>
+                  <span>Objective{isEdit ? '' : ' *'}</span>
+                  <textarea
+                    rows={2}
+                    value={objective}
+                    onChange={(e) => setObjective(e.target.value)}
+                    placeholder="What should this task achieve?"
+                    className={errors.objective ? 'input--error' : ''}
+                  />
+                  {errors.objective && <em className="field__error">{errors.objective}</em>}
+                </label>
+
+                {/* Description */}
+                <label className="field">
+                  <span>Description *</span>
                   <textarea
                     rows={5}
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
-                    placeholder="Paste the client’s brief exactly as they wrote it"
+                    placeholder="Describe the task"
                     className={errors.description ? 'input--error' : ''}
                   />
                   {errors.description && <em className="field__error">{errors.description}</em>}

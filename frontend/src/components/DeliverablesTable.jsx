@@ -73,7 +73,7 @@ export default function DeliverablesTable({
             <span>Deliverable</span>
             <span>Intern (doer)</span>
             <span>Owner</span>
-            <span>Due date</span>
+            <span>Finish date</span>
             <span />
           </div>
 
@@ -110,7 +110,7 @@ export default function DeliverablesTable({
                   type="date"
                   value={m.dueDate}
                   onChange={(e) => setField(i, 'dueDate', e.target.value)}
-                  aria-label={`Due date of deliverable ${i + 1}`}
+                  aria-label={`Finish date of deliverable ${i + 1}`}
                 />
                 {deliverables.length > 1 ? (
                   <button
