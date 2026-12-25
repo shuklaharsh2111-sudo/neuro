@@ -1,6 +1,7 @@
 {/*TaskCard.jsx */}
 import { CalendarDays, ListChecks, MessageSquare, Paperclip } from 'lucide-react'
 import { getAutoPriority } from '../data/dashboardData'
+import '../styles/taskcard.css'
 const MAX_AVATARS = 3
 const initialsOf = (name = '') =>
   name
@@ -41,7 +42,7 @@ function Avatar({ person }) {
     </span>
   )
 }
-function TaskCard({ task, overdue, onOpen, onDragStart, onDragEnd, dragging }) {
+function TaskCard({ task, brand, overdue, onOpen, onDragStart, onDragEnd, dragging }) {
   const { attachments, comments, checklist } = taskCounts(task)
   const people = task.people || []
   const extra = people.length - MAX_AVATARS
@@ -49,7 +50,7 @@ function TaskCard({ task, overdue, onOpen, onDragStart, onDragEnd, dragging }) {
   const priority = getAutoPriority(task.dueDate, task.status)
   return (
     <li
-      className={`task-card${overdue ? ' task-card--overdue' : ''}${dragging ? ' task-card--dragging' : ''}`}
+      className={`task-card${overdue ? ' task-card--overdue' : ''}${dragging ? ' task-card--dragging' : ''}${brand ? ' task-card--brand' : ''}`}
       role="button"
       tabIndex={0}
       draggable
@@ -68,6 +69,12 @@ function TaskCard({ task, overdue, onOpen, onDragStart, onDragEnd, dragging }) {
       }}
       aria-label={`Open task ${task.title}`}
     >
+      {brand && (
+        <span className="task-card__logo" title={brand.name} style={{ background: brand.color || '#94a3b8' }}>
+          {brand.logo ? <img src={brand.logo} alt={brand.name} draggable={false} /> : brand.initials || '—'}
+        </span>
+      )}
+      <div className="task-card__body">
       <div className="task-card__top">
         <p className="task-card__title" title={task.title}>
           {task.title}
@@ -126,11 +133,12 @@ function TaskCard({ task, overdue, onOpen, onDragStart, onDragEnd, dragging }) {
           </span>
         )}
       </div>
+      </div>
     </li>
   )
 }
 // The tasks of one status box (New, Work in Progress, ...).
-export default function TaskCards({ tasks, onOpen, onDragStart, onDragEnd, draggingId }) {
+export default function TaskCards({ tasks, brand, onOpen, onDragStart, onDragEnd, draggingId }) {
   if (tasks.length === 0) return <p className="task-cards__empty">No tasks</p>
   const today = new Date().toISOString().slice(0, 10)
   const isOpen = (t) => t.status !== 'completed' && t.status !== 'approved'
@@ -140,6 +148,7 @@ export default function TaskCards({ tasks, onOpen, onDragStart, onDragEnd, dragg
         <TaskCard
           key={task.id}
           task={task}
+          brand={brand}
           overdue={isOpen(task) && Boolean(task.dueDate) && task.dueDate < today}
           onOpen={onOpen}
           onDragStart={onDragStart}

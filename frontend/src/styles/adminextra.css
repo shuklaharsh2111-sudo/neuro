@@ -858,9 +858,8 @@ html[data-theme='dark'] .brand-management-page .au-avatar.ac-logo {
   width: 100%; margin: 0 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-size: 12px; color: #9ca3af;
 }
-.brand-card__view { width: 100%; justify-content: center; margin-top: auto; }
 
-.brand-view { width: min(440px, calc(100vw - 32px)); }
+
 .brand-view__head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
 .brand-view__head > div:nth-child(2) { flex: 1; min-width: 0; }
 .brand-view__head h3 { margin: 0; font-size: 16px; font-weight: 600; color: var(--text-h); overflow-wrap: anywhere; }
@@ -905,3 +904,23 @@ html[data-theme='dark'] .brand-management-page .brand-overview { border-bottom-c
   .brand-upcoming { padding: 18px 0 0; border-left: 0; border-top: 1px solid #e5e7eb; }
 }
 html[data-theme='dark'] .brand-upcoming { border-color: #2b2e36; }
+
+/* brand card is one button */
+button.brand-card { font: inherit; cursor: pointer; }
+/* add / edit brand popup */
+.brand-management-page .brand-questionnaire.brand-modal { width: min(1040px, 100%); max-height: 92vh; overflow-y: auto; margin: 0; padding-top: 0; padding-bottom: 0; text-align: left; scroll-padding: 130px 0 80px; }
+.brand-modal .au-form-head { position: sticky; top: 0; z-index: 2; padding-top: 18px; background: inherit; }
+.brand-modal .au-form-actions { position: sticky; bottom: 0; z-index: 2; padding: 12px 0; background: inherit; border-top: 1px solid var(--border); }
+.brand-modal .brand-section { flex-shrink: 0; }
+.brand-modal__close { float: right; }
+.brand-modal__nav { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.brand-modal__nav button { padding: 5px 12px; border: 1px solid var(--border); border-radius: 999px; background: none; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+/* brand view popup */
+.modal.brand-view { width: min(1180px, 100%); }
+.brand-view__head { flex-wrap: wrap; }
+.brand-view__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.brand-view__grid section { padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; }
+.brand-view__grid h4 { margin: 0 0 10px; font-size: 13px; color: var(--text-h); }
+.brand-view__account { display: grid; gap: 2px; margin-bottom: 8px; font-size: 13px; }
+.brand-view__account small { color: #9ca3af; }
+.brand-view .company-tasks { margin: 14px 0 0; }

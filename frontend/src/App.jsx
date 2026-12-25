@@ -3,7 +3,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import axios from 'axios'
 import Sidebar from './components/Sidebar'
-import { homeFor } from './utils/roles'
+import { homeFor, isBrandRestricted, isManager } from './utils/roles'
+import TaskBoard from './components/TaskBoard'
+import MyTasks from './components/MyTasks'
+import TeamPanel from './components/TeamPanel'
 import StatCard from './components/StatCard'
 import CompanyLogos from './components/CompanyLogos'
 import AnnouncementFeed from './components/AnnouncementFeed'
@@ -124,7 +127,11 @@ function App() {
           <TopNavbar user={user} />
 
           <main className="content">
-            {activeSection === 'dashboard' && (
+            {activeSection === 'dashboard' && (isBrandRestricted(user) || isManager(user)) && (
+              <TaskBoard user={user} companies={companies} tasks={tasks} onTaskSaved={load} />
+            )}
+
+            {activeSection === 'dashboard' && !isBrandRestricted(user) && !isManager(user) && (
               <>
                 <section className="brands-top">
                   <h2 className="section-title">Brands</h2>
@@ -152,6 +159,12 @@ function App() {
                 <AnnouncementFeed />
               </>
             )}
+
+            {activeSection === 'my-tasks' && (
+              <MyTasks user={user} companies={companies} tasks={tasks} onTaskSaved={load} />
+            )}
+
+            {activeSection === 'team' && isManager(user) && <TeamPanel user={user} companies={companies} onTaskSaved={load} />}
 
             {activeSection === 'attendance' && <MyAttendance />}
           </main>

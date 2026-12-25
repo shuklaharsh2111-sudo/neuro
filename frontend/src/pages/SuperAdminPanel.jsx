@@ -3,6 +3,8 @@ import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import { Ban, Eye, EyeOff, KeyRound, Search, ShieldCheck, Trash2, UserPlus, Users, UserCheck, X } from 'lucide-react'
 import PanelSidebar from '../components/PanelSidebar'
+import TaskManagement from './TaskManagement'
+import { ListChecks, ClipboardList } from 'lucide-react'
 import TopNavbar from '../components/TopNavbar'
 import StatCard from '../components/StatCard'
 import ConfirmLogoutModal from '../components/ConfirmLogoutModal'
@@ -20,7 +22,9 @@ import AttendancePage from './AttendancePage'
 // so there is no separate requests page in the sidebar any more.
 const NAV = [
   { to: '/superadmin/attendance', label: 'Attendance', icon: UserCheck },
-  { to: '/superadmin/workforce', label: 'Workforce', icon: Users }
+  { to: '/superadmin/workforce', label: 'Workforce', icon: Users },
+  { to: '/superadmin/tasks', label: 'Task Management', icon: ListChecks },
+  { to: '/superadmin/my-tasks', label: 'My Tasks', icon: ClipboardList }
 ]
 const api = (path) => `/api/superadmin${path}`
 const opts = { withCredentials: true }
@@ -200,7 +204,11 @@ export default function SuperAdminPanel() {
           <TopNavbar user={me} actions={<HolidayCalendar canManage />} />
 
           <main className="content admin-content">
-            {onAttendance ? (
+            {pathname.startsWith('/superadmin/my-tasks') ? (
+              <TaskManagement key="mine" me={me} view="mine" />
+            ) : pathname.startsWith('/superadmin/tasks') ? (
+              <TaskManagement me={me} />
+            ) : onAttendance ? (
               <AttendancePage base="/api/superadmin/attendance" />
             ) : onWorkforce ? (
               <SuperAdminWorkforce me={me} onChanged={load} />

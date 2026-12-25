@@ -10,6 +10,7 @@ import User from '../models/User.js'
 import Company from '../models/Company.js'
 import { protect } from '../middleware/auth.js'
 import { superAdminConfig } from '../utils/superAdmin.js'
+import { isManager, canJoinTeam } from '../utils/managers.js'
 import { isBrandRestricted, assignedBrandKeys, brandKey } from '../utils/clientServicing.js'
 
 const router = Router()
@@ -437,6 +438,36 @@ router.get('/team', async (req, res) => {
   const sa = superAdminConfig()
   if (sa) list.unshift({ id: 'superadmin', name: sa.name, special: true })
   res.json(list)
+})
+
+// Manager panel: the people assigned to this manager and the tasks they are on.
+router.get('/department', async (req, res) => {
+  if (!isManager(req.user)) return res.status(403).json({ message: 'Only department managers can open this' })
+  const department = req.user.employment.department.trim()
+  // The team is the people assigned to this manager, never the manager.
+  const assigned = await User.find({
+    _id: { $ne: req.user._id },
+    $or: [
+      { 'employment.reportingManager': req.user._id },
+      { 'employment.reportingManager': null, manager: req.user._id },
+    ],
+    isActive: { $ne: false },
+  }).select('name avatar role employment.department employment.designation').sort({ name: 1 })
+  const users = assigned.filter((u) => canJoinTeam(u, req.user))
+  const ids = users.map((u) => u._id)
+  const tasks = await withPeople(
+    Task.find({ $or: [{ assignedTo: { $in: ids } }, { members: { $in: ids } }] }).sort({ dueDate: 1, createdAt: -1 })
+  ).lean()
+  res.json({
+    department,
+    members: users.map((u) => ({
+      id: String(u._id),
+      name: u.name,
+      avatar: u.avatar || '',
+      designation: u.employment?.designation || '',
+    })),
+    tasks: tasks.map(serializeTask),
+  })
 })
 
 router.get('/', async (req, res) => {

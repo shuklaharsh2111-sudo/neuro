@@ -7,7 +7,7 @@ import UsersOverview from '../components/admin/users/UsersOverview'
 import UsersToolbar from '../components/admin/users/UsersToolbar'
 import UsersList from '../components/admin/users/UsersList'
 import ChangePasswordModal from '../components/admin/users/ChangePasswordModal'
-import AssignBrandsModal from '../components/admin/users/AssignBrandsModal'
+import AssignMembersModal from '../components/admin/users/AssignMembersModal'
 import ActionRequestModal from '../components/ActionRequestModal'
 import '../styles/admin.css'
 import '../styles/adminusers.css'
@@ -18,12 +18,12 @@ export default function AdminPanel() {
     users, stats, todayAttendance, monthlyAttendance,
     loading, error, notice, setError, setNotice, clearNotes,
     query, setQuery, filter, setFilter, filterOptions, searched, shown, counts, clearFilters,
-    onSaved, requestAction,
+    onSaved, requestAction, load,
   } = useAdminUsers()
   const [adding, setAdding] = useState(false)
   const [editUser, setEditUser] = useState(null)
   const [pwTarget, setPwTarget] = useState(null)
-  const [assignUser, setAssignUser] = useState(null)
+  const [teamTarget, setTeamTarget] = useState(null)
   const [actionTarget, setActionTarget] = useState(null) // { user, action }
   return (
     <div className="admin-window au-page">
@@ -54,9 +54,9 @@ export default function AdminPanel() {
             monthlyAttendance={monthlyAttendance}
             onClearFilters={clearFilters}
             onEdit={setEditUser}
-            onAssign={u => {
+            onAssignMembers={u => {
               clearNotes()
-              setAssignUser(u)
+              setTeamTarget(u)
             }}
             onChangePassword={u => {
               setPwTarget(u)
@@ -97,14 +97,15 @@ export default function AdminPanel() {
           }}
         />
       )}
-      {assignUser && (
-        <AssignBrandsModal
-          key={assignUser.id}
-          user={assignUser}
-          onClose={() => setAssignUser(null)}
-          onSaved={async saved => {
-            setAssignUser(null)
-            await onSaved(saved, true)
+      {teamTarget && (
+        <AssignMembersModal
+          manager={teamTarget}
+          users={users}
+          onClose={() => setTeamTarget(null)}
+          onSaved={async () => {
+            await load()
+            setNotice(`Members for ${teamTarget.name} were updated.`)
+            setTeamTarget(null)
           }}
         />
       )}

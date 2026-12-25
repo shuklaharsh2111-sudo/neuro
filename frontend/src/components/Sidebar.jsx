@@ -1,10 +1,11 @@
-import { BriefcaseBusiness, LogOut, Building2, ShieldCheck, Users, Activity, Settings, LayoutDashboard, CalendarDays } from 'lucide-react'
+import { BriefcaseBusiness, LogOut, Building2, ShieldCheck, Users, Activity, Settings, LayoutDashboard, CalendarDays, ListChecks, ClipboardList } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import axios from 'axios'
 import ConfirmLogoutModal from './ConfirmLogoutModal'
 import SettingsModal from './SettingsModal'
 import '../styles/sidebar.css'
+import { isBrandRestricted, isManager } from '../utils/roles'
 
 function getInitials(name = 'Employee') {
   return name.trim().split(/\s+/).map(n => n[0]).slice(0, 2).join('').toUpperCase()
@@ -38,7 +39,11 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = ''
     { id: 'active-brands', label: 'Active Brands', icon: Activity },
   ]
   const employeeItems = [
-    { id: 'dashboard', label: 'Dashboard / Overview', icon: LayoutDashboard },
+    isBrandRestricted(user) || isManager(user)
+      ? { id: 'dashboard', label: 'Task Management', icon: ListChecks }
+      : { id: 'dashboard', label: 'Dashboard / Overview', icon: LayoutDashboard },
+    { id: 'my-tasks', label: 'My Tasks', icon: ClipboardList },
+    ...(isManager(user) ? [{ id: 'team', label: 'My Team', icon: Users }] : []),
     { id: 'attendance', label: 'Attendance', icon: CalendarDays }
   ]
 

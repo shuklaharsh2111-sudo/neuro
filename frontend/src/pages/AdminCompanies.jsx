@@ -1,11 +1,13 @@
 {/*AdminCompanies.jsx */ }
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useOutletContext } from 'react-router-dom'
 import axios from 'axios'
-import { Eye, TriangleAlert, Building2, CircleCheck, FolderKanban, Flame, ImagePlus, CirclePause, Target, UserX, Mail, Pencil, Plus, Search, Trash2, X, ChevronDown, ChevronUp, BriefcaseBusiness, FileText, Receipt, Users, ShieldCheck, FolderOpen, Globe, Save, ListChecks } from 'lucide-react'
+import { TriangleAlert, Building2, CircleCheck, FolderKanban, Flame, ImagePlus, CirclePause, Target, UserX, Mail, Pencil, Plus, Search, Trash2, X, ChevronDown, ChevronUp, BriefcaseBusiness, FileText, Receipt, Users, ShieldCheck, FolderOpen, Globe, Save } from 'lucide-react'
 import '../styles/admin.css'
 import '../styles/adminusers.css'
 import '../styles/adminextra.css'
 import CompanyTasks from '../components/CompanyTasks'
+import AssignPeopleModal from '../components/AssignPeopleModal'
 import StatCard from '../components/StatCard'
 import { daysRemaining } from '../data/dashboardData'
 import '../styles/companytasks.css'
@@ -242,13 +244,13 @@ export default function AdminCompanies() {
   const [expandedAccounts, setExpandedAccounts] = useState([0])
   const fileRef = useRef(null)
   const [delTarget, setDelTarget] = useState(null)
+  const [assignTarget, setAssignTarget] = useState(null)
   const [delBusy, setDelBusy] = useState(false)
   const [agreementFiles, setAgreementFiles] = useState({})
   const [openToastId, setOpenToastId] = useState(null) // brand whose details are open
-  const [selectedCompany, setSelectedCompany] = useState(null)
   const [tasks, setTasks] = useState([])
   const [filter, setFilter] = useState('ALL')
-  const me = JSON.parse(localStorage.getItem('user') || 'null')
+  const me = useOutletContext()?.me
   useEffect(() => {
     axios.get('/api/admin/companies', api)
       .then(({ data }) => setCompanies(data))
@@ -359,7 +361,6 @@ export default function AdminCompanies() {
     setFormOpen(true)
     setError('')
     setNotice('')
-    window.scrollTo?.({ top: 0 })
   }
   const pickLogo = e => {
     const file = e.target.files?.[0]
@@ -474,23 +475,27 @@ export default function AdminCompanies() {
           <button type="button" className="btn btn--primary" onClick={openNew}><Plus size={16} /> Add Brand</button>
         </div>
       </header>
-      {error && <p className="form-error" role="alert">{error}</p>}
+      {error && !formOpen && <p className="form-error" role="alert">{error}</p>}
       {notice && <p className="success-message" role="status">{notice}</p>}
-      {selectedCompany && (
-        <CompanyTasks
-          company={selectedCompany}
-          user={me}
-          onClose={() => setSelectedCompany(null)}
-        />
-      )}
       {formOpen && (
-        <form className="au-form brand-questionnaire" onSubmit={submit}>
+        <div className="modal-overlay">
+        <form className="au-form brand-questionnaire brand-modal" role="dialog" aria-modal="true"
+          aria-label={editing ? `Edit ${editing.name}` : 'Add brand'} onSubmit={submit}>
           <div className="au-form-head">
+            <button type="button" className="icon-btn brand-modal__close" onClick={resetForm} disabled={busy} aria-label="Close"><X size={16} /></button>
             <h3>
               <Building2 size={18} />
-              {editing ? `Edit ${editing.name}` : 'New Brand Questionnaire'}
+              {editing ? `Edit ${editing.name}` : 'Add Brand'}
             </h3>
             <p>Complete the relevant sections. Fields marked * are required.</p>
+            <nav className="brand-modal__nav" aria-label="Form sections">
+              {['Logo', 'Brand', 'Commercials', 'Billing', 'Ownership', 'Assets'].map((label, i) => (
+                <button key={label} type="button"
+                  onClick={e => e.currentTarget.closest('form').querySelectorAll('.brand-section')[i]?.scrollIntoView({ block: 'start', behavior: 'smooth' })}>
+                  {label}
+                </button>
+              ))}
+            </nav>
           </div>
           <Section
             number="01"
@@ -1142,6 +1147,7 @@ export default function AdminCompanies() {
             </p>
           </Section>
           <div className="au-form-actions">
+            {error && <p className="form-error" role="alert">{error}</p>}
             <button
               type="button"
               className="btn"
@@ -1160,6 +1166,7 @@ export default function AdminCompanies() {
             </button>
           </div>
         </form>
+        </div>
       )}
       {!loading && companies.length > 0 && (
         <>
@@ -1214,16 +1221,13 @@ export default function AdminCompanies() {
       ) : (
         <div className="brand-grid">
           {shown.map(c => (
-            <article key={c.id} className="brand-card">
-              <div className="brand-card__logo">
-                {c.logo ? <img src={c.logo} alt={`${c.name} logo`} /> : <span>{initialsOf(c.name)}</span>}
-              </div>
-              <h3 className="brand-card__name" title={c.name}>{c.name}</h3>
-              <p className="brand-card__industry" title={c.industry || ''}>{c.industry || '—'}</p>
-              <button type="button" className="btn brand-card__view" onClick={() => setOpenToastId(c.id)}>
-                <Eye size={15} /> View
-              </button>
-            </article>
+            <button key={c.id} type="button" className="brand-card" onClick={() => setOpenToastId(c.id)}>
+              <span className="brand-card__logo">
+                {c.logo ? <img src={c.logo} alt="" /> : <span>{initialsOf(c.name)}</span>}
+              </span>
+              <strong className="brand-card__name" title={c.name}>{c.name}</strong>
+              <span className="brand-card__industry" title={c.industry || ''}>{c.industry || '—'}</span>
+            </button>
           ))}
         </div>
       )}
@@ -1269,23 +1273,50 @@ export default function AdminCompanies() {
                 <h3>{viewed.name}</h3>
                 {viewed.industry && <p>{[viewed.industry, viewed.sector].filter(Boolean).join(' · ')}</p>}
               </div>
+              <button type="button" className="btn" onClick={() => { setOpenToastId(null); openEdit(viewed) }}><Pencil size={15} /> Edit</button>
+              <button type="button" className="btn" onClick={() => setAssignTarget(viewed)}><Users size={15} /> Assign</button>
+              <button type="button" className="btn btn--danger" onClick={() => setDelTarget(viewed)}><Trash2 size={15} /> Delete</button>
               <button type="button" className="icon-btn" onClick={() => setOpenToastId(null)} aria-label="Close"><X size={16} /></button>
             </div>
-            <dl className="brand-view__rows">
-              {viewed.email && <div><dt>Email</dt><dd>{viewed.email}</dd></div>}
-              {viewed.website && <div><dt>Website</dt><dd>{viewed.website}</dd></div>}
-              <div><dt>Brand status</dt><dd>{viewed.ownership?.status || 'Active'}</dd></div>
-              {viewed.accounts?.length > 0 && (
-                <div><dt>Accounts</dt><dd>{viewed.accounts.map(a => `${a.accountType} (${a.status})`).join(', ')}</dd></div>
-              )}
-            </dl>
-            <div className="modal__footer brand-view__actions">
-              <button type="button" className="btn btn--danger" onClick={() => { setOpenToastId(null); setDelTarget(viewed) }}><Trash2 size={15} /> Delete</button>
-              <button type="button" className="btn" onClick={() => { setOpenToastId(null); openEdit(viewed) }}><Pencil size={15} /> Edit</button>
-              <button type="button" className="btn btn--primary" onClick={() => { setOpenToastId(null); setSelectedCompany(viewed) }}><ListChecks size={15} /> Tasks</button>
+            <div className="brand-view__grid">
+              <section>
+                <h4>Brand</h4>
+                <dl className="brand-view__rows">
+                  <div><dt>Status</dt><dd>{viewed.ownership?.status || 'Active'}</dd></div>
+                  <div><dt>Email</dt><dd>{viewed.email || '—'}</dd></div>
+                  <div><dt>Website</dt><dd>{viewed.website || '—'}</dd></div>
+                </dl>
+              </section>
+              <section>
+                <h4>Contact person</h4>
+                <dl className="brand-view__rows">
+                  {['name', 'designation', 'email', 'mobile'].map(key => (
+                    <div key={key}><dt>{key[0].toUpperCase() + key.slice(1)}</dt><dd>{viewed.pocDetails?.primary?.[key] || '—'}</dd></div>
+                  ))}
+                </dl>
+              </section>
+              <section>
+                <h4>Accounts</h4>
+                {!viewed.accounts?.length && <p className="muted">No accounts yet</p>}
+                {(viewed.accounts || []).map((a, i) => (
+                  <div key={i} className="brand-view__account">
+                    <strong>{a.accountName || a.accountType}</strong>
+                    <span>{[a.accountType, a.status].filter(Boolean).join(', ')}</span>
+                    <small>{(a.accountType === 'Project' ? a.projectServices : a.services)?.join(', ') || 'No services selected'}</small>
+                  </div>
+                ))}
+              </section>
             </div>
+            <CompanyTasks key={viewed.id} company={viewed} user={me} />
           </div>
         </div>
+      )}
+      {assignTarget && (
+        <AssignPeopleModal
+          brand={assignTarget}
+          onClose={() => setAssignTarget(null)}
+          onSaved={() => { setNotice(`People for ${assignTarget.name} were updated.`); setAssignTarget(null) }}
+        />
       )}
       {delTarget && (
         <div className="modal-overlay" onClick={() => setDelTarget(null)}>

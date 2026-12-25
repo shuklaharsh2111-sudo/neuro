@@ -2,7 +2,6 @@ import {
   Eye,
   Ban,
   KeyRound,
-  Briefcase,
   Pencil,
   Search,
   ShieldCheck,
@@ -12,7 +11,7 @@ import {
 import { DOCUMENT_TYPES, countAttachedDocs, fmtJoined, getId, initialsOf, roleLabel } from './userHelpers'
 import EmployeeDetailsModal from '../../hr/EmployeeDetailsModal'
 import { useState } from 'react'
-import { MAX_CS_BRANDS, isClientServicingDept } from '../../../utils/roles'
+import { isManager } from '../../../utils/roles'
 
 function StatusBadge({ user, todayState }) {
   if (user.accountStatus === 'deleted') {
@@ -61,7 +60,7 @@ export default function UsersList({
   onEdit,
   onChangePassword,
   onRequestAction,
-  onAssign,
+  onAssignMembers,
   canEdit = true,
   canChangePassword = true,
   direct = false,
@@ -108,7 +107,6 @@ export default function UsersList({
               <th>JOINED</th>
               <th>STATUS</th>
               <th>Actions</th>
-              {onAssign && <th>ASSIGN</th>}
             </tr>
           </thead>
 
@@ -196,6 +194,18 @@ export default function UsersList({
                         </button>
                       )}
 
+                      {onAssignMembers && !isDeleted && u.role === 'user' && isManager(u.employment) && (
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          title="Assign members"
+                          aria-label={`Assign members to ${u.name}`}
+                          onClick={() => onAssignMembers(u)}
+                        >
+                          <Users size={15} />
+                        </button>
+                      )}
+
                       {canChangePassword && !isDeleted && (
                         <button
                           type="button"
@@ -235,26 +245,6 @@ export default function UsersList({
                       )}
                     </div>
                   </td>
-
-                  {onAssign && (
-                    <td className="au-nowrap">
-                      {isClientServicingDept(u.employment?.department) && !isDeleted ? (
-                        <button
-                          type="button"
-                          className="au-assign-btn"
-                          title="Assign brands to this Client Servicing user"
-                          aria-label={`Assign brands to ${u.name}`}
-                          onClick={() => onAssign(u)}
-                        >
-                          <Briefcase size={13} />
-                          Assign
-                          <em>{(u.responsibilities?.assignedBrands || []).length}/{MAX_CS_BRANDS}</em>
-                        </button>
-                      ) : (
-                        <span className="au-td-muted">—</span>
-                      )}
-                    </td>
-                  )}
                 </tr>
               )
             })}

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import axios from 'axios'
-import { MAX_CS_BRANDS, isClientServicingDept } from '../utils/roles'
 import '../styles/usermodal.css'
 import { ROLES, getId, roleLabel } from './admin/users/userHelpers'
 import { X, Plus, Trash2, UserRound, BriefcaseBusiness, Wallet, FileText, Laptop, ClipboardList } from 'lucide-react'
+import { designationsFor } from '../utils/designations'
+import { isManager } from '../utils/roles'
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const onlyDigits = value => String(value ?? '').replace(/\D/g, '')
 const validateEmployeeForm = form => {
@@ -443,47 +444,6 @@ function MultiSelect({ label, options, value = [], onChange, locked, trail }) {
     </Field>
   )
 }
-function BrandMultiSelect({ label, options = [], value = [], onChange, locked, trail, max = null }) {
-  const allBrands = [...new Set([...options, ...value])]
-  const full = max !== null && value.length >= max
-  const over = max !== null && value.length > max
-  return (
-    <Field label={label} as="div" locked={locked} trail={trail}>
-      {max !== null && (
-        <p className={`brand-limit${over ? ' brand-limit--over' : full ? ' brand-limit--full' : ''}`}>
-          <b>{value.length} / {max}</b> brands assigned
-          {over
-            ? ` · remove ${value.length - max} to save`
-            : full
-              ? ' · limit reached'
-              : ' · a Client Servicing user can handle up to ' + max}
-        </p>
-      )}
-      <div className="hr-checkbox-list">
-        {allBrands.map(brand => (
-          <label className={`hr-checkbox${full && !value.includes(brand) ? ' hr-checkbox--blocked' : ''}`} key={brand}>
-            <input
-              type="checkbox"
-              checked={value.includes(brand)}
-              disabled={locked || (full && !value.includes(brand))}
-              onChange={e => {
-                onChange(
-                  e.target.checked
-                    ? [...value, brand]
-                    : value.filter(item => item !== brand)
-                )
-              }}
-            />
-            {brand}
-          </label>
-        ))}
-        {!allBrands.length && (
-          <p>No brands available.</p>
-        )}
-      </div>
-    </Field>
-  )
-}
 function ArrayEditor({ label, value = [], onChange, placeholder, locked, trail }) {
   const [text, setText] = useState('')
   const add = () => {
@@ -634,26 +594,9 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
   const [error, setError] = useState('')
   const [history, setHistory] = useState([])
   const [original] = useState(() => (user ? buildForm(user) : null))
-  const [availableBrands, setAvailableBrands] = useState([])
   const [customDepartmentMode, setCustomDepartmentMode] = useState(false)
+  const [customDesignationMode, setCustomDesignationMode] = useState(false)
   const [validationErrors, setValidationErrors] = useState({})
-  useEffect(() => {
-    let active = true
-    axios.get('/api/admin/companies', { withCredentials: true })
-      .then(res => {
-        if (active) {
-          setAvailableBrands(
-            Array.isArray(res.data) ? res.data : []
-          )
-        }
-      })
-      .catch(err => {
-        console.error('Could not load brands:', err)
-      })
-    return () => {
-      active = false
-    }
-  }, [])
   const isAdminMode = mode === 'admin'
   const userId = getId(user)
   const isEdit = Boolean(userId)
@@ -1092,6 +1035,162 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
       })
       return
     }
+    const payload = {
+      ...form,
+      name: form.name.trim(),
+      email: form.email.trim().toLowerCase() || `${form.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '')}@neuro.local`,
+      manager: form.manager || null,
+      personal: {
+        ...form.personal,
+        mobile: form.personal.personalMobile || '',
+      },
+      employment: {
+        ...form.employment,
+        probationPeriod: Number(form.employment.probationMonths || 6),
+        reportingManager: form.employment.reportingManager || null,
+        functionalManager: form.employment.functionalManager || null,
+      },
+      payroll: {
+        ...form.payroll,
+        grossSalary,
+        basicSalary,
+        hra,
+        otherAllowances: specialAllowance,
+        professionalTax,
+        netSalary: monthlyNet,
+      },
+      statutory: {
+        ...form.statutory,
+        aadhaarReference: form.statutory.aadhaar || '',
+        bankAccountHolderName: form.statutory.bankAccountHolder || '',
+        bankAccountNumber: form.statutory.accountNumber || '',
+      },
+      systemAccess: {
+        ...form.systemAccess,
+        socialAccounts: form.systemAccess.socialsAccess || [],
+      },
+      verification: {
+        ...form.verification,
+        verifiedBy: form.verification.verifiedBy || null,
+        verificationDate:
+          form.verification.status === 'Verified'
+            ? form.verification.verificationDate || new Date().toISOString().slice(0, 10)
+            : form.verification.verificationDate || '',
+      },
+      hrNotes: {
+        ...form.hrNotes,
+        dateOfOffer: form.hrNotes.offerDate || null,
+        offerAcceptanceDate: form.hrNotes.acceptanceDate || null,
+        previousExperience: form.hrNotes.previousExperienceYears || 0,
+        interviewer: form.hrNotes.interviewer || null,
+      },
+    }
+    delete payload.id
+    delete payload._id
+    delete payload.createdAt
+    delete payload.isActive
+    // HR sets a password only when onboarding; roles are managed by admins.
+    if (!isAdminMode) delete payload.role
+    if (isEdit) delete payload.password
+    setSaving(true)
+    try {
+      const response = isEdit
+        ? await axios.patch(`${apiBase}/users/${userId}`, payload, { withCredentials: true })
+        : await axios.post(`${apiBase}/users`, payload, { withCredentials: true })
+      onSaved?.(response.data)
+      onClose?.()
+    } catch (err) {
+      setError(err.response?.data?.message || (isAdminMode ? 'Unable to save user.' : 'Unable to save employee.'))
+    } finally {
+      setSaving(false)
+    }
+  }
+  const employeeOptions = users.filter(item => getId(item) !== userId)
+  const employeeNames = employeeOptions.map(item => ({
+    id: getId(item),
+    label: `${item.name}${item.employeeId ? ` (${item.employeeId})` : ''}`,
+  }))
+  const managerOptions = employeeNames.map(item => (
+    <option key={item.id} value={item.id}>{item.label}</option>
+  ))
+  // Reporting Manager lists only the manager of the selected department. A department manager may report to anyone.
+  const norm = value => String(value || '').trim().toLowerCase()
+  const department = form.employment.department
+  const reportingOptions = isManager(form.employment)
+    ? employeeOptions
+    : employeeOptions.filter(item => isManager(item.employment) && item.accountStatus !== 'deleted' &&
+        norm(item.employment?.department) === norm(department))
+  const savedManagerId = form.employment.reportingManager
+  // A saved manager from outside the list stays visible, so it is not mistaken for empty.
+  const savedOutsider = employeeOptions.find(item =>
+    getId(item) === savedManagerId && !reportingOptions.includes(item))
+  const eyebrow = isAdminMode ? 'NEURO · ADMINISTRATION' : 'NEURO · HUMAN RESOURCES'
+  const modalTitle = isAdminMode
+    ? (isEdit ? 'Edit User Profile' : 'Add User')
+    : (isEdit ? 'Edit Employee Profile' : 'Employee Onboarding')
+  const modalSubtitle = isAdminMode
+    ? 'Manage user account, role, employment details, documents and assets.'
+    : 'Manage employee information, employment, documents and assets.'
+  const submitLabel = isAdminMode
+    ? (isEdit ? 'Save Changes' : 'Add User')
+    : (isEdit ? 'Update Employee' : 'Create Employee')
+  const basicInfoEmployeeIdBadge = (
+    <span className="hr-header-emp-id">
+      Employee ID: <strong>{form.employeeId || '—'}</strong>
+    </span>
+  )
+  return (
+    <div className="modal-overlay hr-modal-backdrop" onClick={onClose}>
+      <div className="hr-modal" onClick={e => e.stopPropagation()}>
+        <div className="hr-modal-header">
+          <div>
+            <span className="hr-modal-eyebrow">{eyebrow}</span>
+            <h2>{modalTitle}</h2>
+            <p>{modalSubtitle}</p>
+          </div>
+          <button type="button" className="hr-close-btn" onClick={onClose}>
+            <X size={20} />
+          </button>
+        </div>
+        <form onSubmit={handleSubmit} className="hr-modal-form">
+          <Section title="01 · Basic Information" icon={UserRound} rightSlot={basicInfoEmployeeIdBadge}>
+            <div className="hr-form-row-2">
+              <Input
+                label="Full Name"
+                value={form.name}
+                required
+                onChange={value => setForm(prev => ({ ...prev, name: value }))}
+                {...lk('name')}
+              />
+              <Field label="Profile Photograph" trail={trailFor('avatar')}>
+                <div className="hr-upload-control">
+                  <input type="file" accept="image/png,image/jpeg,image/webp" onChange={e => handlePhotoUpload(e.target.files?.[0])} />
+                  {form.avatar && <img src={form.avatar} alt="Employee" className="hr-avatar-preview" />}
+                </div>
+              </Field>
+            </div>
+            <div className="hr-form-row-3">
+              <Input
+                label="Date of Birth"
+                type="date"
+                value={form.personal.dob}
+                onChange={value => updatePersonal('dob', value)}
+                {...lk('personal.dob')}
+              />
+              <Select
+                label="Gender"
+                value={form.personal.gender}
+                options={['Female', 'Male', 'Other']}
+                onChange={value => updatePersonal('gender', value)}
+                {...lk('personal.gender')}
+              />
+              <Select
+                label="Blood Group"
+                value={form.personal.bloodGroup}
+                options={bloodGroups}
+                onChange={value => updatePersonal('bloodGroup', value)}
+                {...lk('personal.bloodGroup')}
+              />
     // Client Servicing users can have at most MAX_CS_BRANDS brands (the server enforces this too).
     const brandCount = new Set((form.responsibilities.assignedBrands || []).map(b => String(b).trim().toLowerCase())).size
     const validationMessage =
@@ -1721,6 +1820,105 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                   </div>
                 </>
               )}
+            </div>
+            <div className="hr-form-row-2">
+              {(() => {
+                const departmentOptions = getDepartmentOptions(
+                  users,
+                  form.employment.department
+                )
+                return (
+                  <>
+                    <Field
+                      label="Department"
+                      required={!isAdminMode}
+                      {...lk('employment.department')}
+                    >
+                      <select
+                        value={customDepartmentMode ? 'Other' : form.employment.department}
+                        disabled={isLocked('employment.department')}
+                        required={!isAdminMode && !customDepartmentMode}
+                        onChange={e => {
+                          const value = e.target.value
+                          if (!isManager(form.employment) && !isLocked('employment.reportingManager')) updateEmployment('reportingManager', '')
+                          // A designation from the old department's list does not carry over.
+                          if (designationsFor(form.employment.department).includes(form.employment.designation)) {
+                            updateEmployment('designation', '')
+                          }
+                          if (value === 'Other') {
+                            setCustomDepartmentMode(true)
+                            updateEmployment('department', '')
+                          } else {
+                            setCustomDepartmentMode(false)
+                            updateEmployment('department', value)
+                          }
+                        }}
+                      >
+                        <option value="">Select Department</option>
+                        {departmentOptions.map(item => (
+                          <option key={item} value={item}>{item}</option>
+                        ))}
+                      </select>
+                    </Field>
+                    {customDepartmentMode && (
+                      <Input
+                        label="Custom Department Name"
+                        required={!isAdminMode}
+                        value={form.employment.department}
+                        onChange={value => updateEmployment('department', value)}
+                        placeholder="Enter department name"
+                        {...lk('employment.department')}
+                      />
+                    )}
+                  </>
+                )
+              })()}
+              {(() => {
+                const current = form.employment.designation
+                const presets = designationsFor(form.employment.department)
+                const custom = customDesignationMode || (current && !presets.includes(current))
+                return (
+                  <>
+                    <Field
+                      label="Designation"
+                      required={!isAdminMode}
+                      {...lk('employment.designation')}
+                    >
+                      <select
+                        value={custom ? 'Other' : current}
+                        disabled={isLocked('employment.designation')}
+                        required={!isAdminMode && !custom}
+                        onChange={e => {
+                          const value = e.target.value
+                          setCustomDesignationMode(value === 'Other')
+                          updateEmployment('designation', value === 'Other' ? '' : value)
+                        }}
+                      >
+                        <option value="">{form.employment.department ? 'Select Designation' : 'Select a department first'}</option>
+                        {presets.map(item => (
+                          <option key={item} value={item}>{item}</option>
+                        ))}
+                        <option value="Other">Other</option>
+                      </select>
+                    </Field>
+                    {custom && (
+                      <Input
+                        label="Custom Designation"
+                        required={!isAdminMode}
+                        value={current}
+                        onChange={value => {
+                          setCustomDesignationMode(true)
+                          updateEmployment('designation', value)
+                        }}
+                        placeholder="Enter designation"
+                        {...lk('employment.designation')}
+                      />
+                    )}
+                  </>
+                )
+              })()}
+            </div>
+            <div className="hr-form-row-3">
               <Input
                 label="Salary Revision Date"
                 type="date"
@@ -1775,6 +1973,20 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                 validationKey="statutory.accountNumber"
                 onErrorClear={clearValidationError}
               />
+            </div>
+            <div className="hr-form-row-3">
+              <Field label="Reporting Manager" {...lk('employment.reportingManager')}>
+                <select disabled={isLocked('employment.reportingManager')} value={form.employment.reportingManager} onChange={e => updateEmployment('reportingManager', e.target.value)}>
+                  <option value="">
+                    {reportingOptions.length ? 'Select manager' : department ? `No ${department} Manager found` : 'Select a department first'}
+                  </option>
+                  {reportingOptions.map(item => (
+                    <option key={getId(item)} value={getId(item)}>{item.name}{item.employeeId ? ` (${item.employeeId})` : ''}</option>
+                  ))}
+                  {savedOutsider && (
+                    <option value={savedManagerId}>{savedOutsider.name} (current, not this department’s manager)</option>
+                  )}
+                </select>
               <Input label="IFSC Code" value={form.statutory.ifsc} onChange={value => updateStatutory('ifsc', value.toUpperCase())} {...lk('statutory.ifsc')} error={validationErrors['statutory.ifsc']} validationKey="statutory.ifsc" onErrorClear={clearValidationError} />
               <Input
                 label="Branch Name"
@@ -1865,6 +2077,202 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                   {managerOptions}
                 </select>
               </Field>
+              <Input
+                label="Work Location"
+                value={form.employment.workLocation}
+                onChange={value => updateEmployment('workLocation', value)}
+                readOnly
+                {...lk('employment.workLocation')}
+              />
+            </div>
+          </Section>
+          <Section title="03 · Roles & Responsibilities" icon={ClipboardList}>
+            <div className="hr-form-row-2">
+              <ArrayEditor
+                label="KRAs"
+                value={form.responsibilities.keyResponsibilities}
+                onChange={value => updateArraySection('responsibilities', 'keyResponsibilities', value)}
+                {...lk('responsibilities.keyResponsibilities')}
+              />
+              <ArrayEditor
+                label="KPIs"
+                value={form.responsibilities.kpis}
+                onChange={value => updateArraySection('responsibilities', 'kpis', value)}
+                {...lk('responsibilities.kpis')}
+              />
+            </div>
+            <MultiSelect
+              label="Skills"
+              options={skillsList}
+              value={form.responsibilities.skills}
+              onChange={value => updateResponsibilities('skills', value)}
+              {...lk('responsibilities.skills')}
+            />
+            <MultiSelect
+              label="Software & Tools"
+              options={toolsList}
+              value={form.responsibilities.softwareTools}
+              onChange={value => updateResponsibilities('softwareTools', value)}
+              {...lk('responsibilities.softwareTools')}
+            />
+            <p className="muted">Brands are assigned from the Brands section in the admin panel.</p>
+          </Section>
+          <Section title="04 · Payroll & Compensation" icon={Wallet}>
+            <Select
+              label="Salary Type"
+              value={form.payroll.salaryType}
+              options={['Monthly Fixed Salary', 'Stipend', 'Unpaid']}
+              onChange={value => {
+                updatePayroll('salaryType', value)
+                if (value === 'Unpaid') {
+                  updatePayroll('monthlyGrossSalary', 0)
+                }
+              }}
+              {...lk('payroll.salaryType')}
+            />
+            {form.payroll.salaryType !== 'Unpaid' && (
+              <>
+                <Input
+                  label="Total Gross Salary (₹)"
+                  type="number"
+                  value={form.payroll.monthlyGrossSalary}
+                  onChange={value => updatePayroll('monthlyGrossSalary', value)}
+                  placeholder="Enter total monthly gross salary"
+                  {...lk('payroll.monthlyGrossSalary')}
+                  error={validationErrors['payroll.monthlyGrossSalary']}
+                  validationKey="payroll.monthlyGrossSalary"
+                  onErrorClear={clearValidationError}
+                />
+                <div className="hr-salary-table-wrap">
+                  <h4>Salary Structure</h4>
+                  <table className="hr-salary-table">
+                    <thead>
+                      <tr>
+                        <th>Details</th>
+                        <th>Monthly</th>
+                        <th>Annually</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>Basic Salary</td>
+                        <td>{formatSalary(basicSalary)}</td>
+                        <td>{formatSalary(basicSalary * 12)}</td>
+                      </tr>
+                      <tr>
+                        <td>HRA</td>
+                        <td>{formatSalary(hra)}</td>
+                        <td>{formatSalary(hra * 12)}</td>
+                      </tr>
+                      <tr>
+                        <td>Special Allowance</td>
+                        <td>{formatSalary(specialAllowance)}</td>
+                        <td>{formatSalary(specialAllowance * 12)}</td>
+                      </tr>
+                      <tr className="hr-salary-total">
+                        <td>Gross Salary</td>
+                        <td>{formatSalary(grossSalary)}</td>
+                        <td>{formatSalary(annualGross)}</td>
+                      </tr>
+                      <tr>
+                        <td>Less: Professional Tax (PT)</td>
+                        <td>{formatSalary(professionalTax)}</td>
+                        <td>{formatSalary(annualPT)}</td>
+                      </tr>
+                      <tr className="hr-salary-net">
+                        <td>Net Salary</td>
+                        <td>{formatSalary(monthlyNet)}</td>
+                        <td>{formatSalary(annualNet)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  <small>
+                    Annual PT includes 11 regular months and February PT of ₹300,
+                    wherever PT is applicable.
+                  </small>
+                </div>
+              </>
+            )}
+            <Input
+              label="Salary Revision Date"
+              type="date"
+              value={form.payroll.salaryRevisionDate}
+              onChange={value => updatePayroll('salaryRevisionDate', value)}
+              {...lk('payroll.salaryRevisionDate')}
+            />
+            <Input
+              label="Next Appraisal Date"
+              type="date"
+              value={form.payroll.nextAppraisalDate}
+              onChange={value => updatePayroll('nextAppraisalDate', value)}
+              {...lk('payroll.nextAppraisalDate')}
+            />
+            <Textarea
+              label="Incentive Structure"
+              value={form.payroll.incentiveStructure}
+              onChange={value => updatePayroll('incentiveStructure', value)}
+              {...lk('payroll.incentiveStructure')}
+            />
+          </Section>
+          <Section title="05 · Statutory & Banking Details" icon={Wallet}>
+            <Input label="PAN Number" value={form.statutory.pan} onChange={value => updateStatutory('pan', value.toUpperCase())} {...lk('statutory.pan')}
+              error={validationErrors['statutory.pan']}
+              validationKey="statutory.pan"
+              onErrorClear={clearValidationError} />
+            <Input
+              label="Aadhaar No."
+              type="text"
+              maxLength={12}
+              value={form.statutory.aadhaar}
+              onChange={value =>
+                updateStatutory('aadhaar', onlyDigits(value).slice(0, 12))
+              }
+              {...lk('statutory.aadhaar')}
+              error={validationErrors['statutory.aadhaar']}
+              validationKey="statutory.aadhaar"
+              onErrorClear={clearValidationError}
+            />
+            <Input label="Bank Account Holder" value={form.statutory.bankAccountHolder} onChange={value => updateStatutory('bankAccountHolder', value)} {...lk('statutory.bankAccountHolder')} />
+            <Input label="Bank Name" value={form.statutory.bankName} onChange={value => updateStatutory('bankName', value)} {...lk('statutory.bankName')} />
+            <Input
+              label="Bank Account Number"
+              type="text"
+              maxLength={18}
+              value={form.statutory.accountNumber}
+              onChange={value =>
+                updateStatutory('accountNumber', onlyDigits(value).slice(0, 18))
+              }
+              {...lk('statutory.accountNumber')}
+              error={validationErrors['statutory.accountNumber']}
+              validationKey="statutory.accountNumber"
+              onErrorClear={clearValidationError}
+            />
+            <Input label="IFSC Code" value={form.statutory.ifsc} onChange={value => updateStatutory('ifsc', value.toUpperCase())} {...lk('statutory.ifsc')} error={validationErrors['statutory.ifsc']} validationKey="statutory.ifsc" onErrorClear={clearValidationError} />
+            <Input
+              label="Branch Name"
+              value={form.statutory.branchName}
+              onChange={value => updateStatutory('branchName', value)}
+              {...lk('statutory.branchName')}
+            />
+            <Field label="Cancelled Cheque / Bank Proof" trail={trailFor('statutory.bankProof')}>
+              <input type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" onChange={e => handleBankProofUpload(e.target.files?.[0])} />
+              {form.statutory.bankProof?.name && <small>{form.statutory.bankProof.name}</small>}
+            </Field>
+          </Section>
+          <Section title="06 · Employee Documents" icon={FileText}>
+            {documentTypes.map(category => {
+              const multipleAllowed = multipleDocumentCategories.includes(category)
+              const docs = form.documents.filter(item => item.category === category)
+              const uploadButton = (label, key) => (
+                <div className="hr-document-add-wrap" key={key}>
+                  <button
+                    type="button"
+                    className="hr-document-add"
+                    onClick={e => e.currentTarget.parentElement.querySelector('input[type="file"]').click()}
+                  >
+                    <Plus size={16} />
+                    <span>{label}</span>
+                  </button>
               <Input label="Verification Date" type="date" value={form.verification.verificationDate} onChange={value => updateVerification('verificationDate', value)} {...lk('verification.verificationDate')} />
             </Section>
             <Section title="07 · Assets & Equipment" icon={Laptop}>
@@ -2004,5 +2412,4 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
         </div>
       </div>
   )
-}
 }

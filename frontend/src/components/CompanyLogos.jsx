@@ -6,7 +6,7 @@ import TaskCards from './TaskCards'
 import ConfirmMoveModal from './ConfirmMoveModal'
 import axios from 'axios'
 import { getTaskStats, getCompanyOverdueTasks, getBrandHealth, HEALTH_META } from '../data/dashboardData'
-import { canCreateTask, isBrandRestricted } from '../utils/roles'
+import { canCreateTask } from '../utils/roles'
 
 const STATUS_COLUMNS = [
   { status: 'new', stat: 'new', label: 'New', icon: CirclePlus },
@@ -145,8 +145,8 @@ export default function CompanyLogos({ user, companies = [], tasks = [], onTaskS
   if (companies.length === 0) {
     return (
       <p className="company-toast__none">
-        {isBrandRestricted(user)
-          ? 'No brands are assigned to you yet. Ask an admin to assign up to 5 brands.'
+        {!['admin', 'superadmin'].includes(user?.role)
+          ? 'No brands are assigned to you yet. Ask an admin to assign them in the Brands section.'
           : 'No brands yet. An admin can add brands from the Admin panel.'}
       </p>
     )

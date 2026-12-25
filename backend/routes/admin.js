@@ -9,6 +9,7 @@ import companyRoutes from './adminCompanies.js'
 import presenceRoutes from './adminPresence.js'
 import { protect, adminOnly } from '../middleware/auth.js'
 import { isSuperAdminEmail } from '../utils/superAdmin.js'
+import { isManager, canJoinTeam } from '../utils/managers.js'
 import { workforceStats } from '../utils/workforceStats.js'
 import { submitActionRequest, withPendingActions } from '../utils/actionRequests.js'
 import upload from '../middleware/upload.js'
@@ -154,6 +155,7 @@ router.post('/users', async (req, res, next) => {
     for (const key of PROFILE_SECTIONS) {
       if (hrData[key] !== undefined) doc[key] = hrData[key]
     }
+    if (doc.responsibilities) doc.responsibilities = { ...doc.responsibilities, assignedBrands: [] }
     if (doc.documents) doc.documents = stampNewDocuments(doc.documents, req.user)
 
     const user = await User.create(doc)
@@ -309,7 +311,9 @@ router.patch('/users/:id', async (req, res, next) => {
 
     for (const key of PROFILE_SECTIONS) {
       if (sections[key] !== undefined) {
-        user.set(key, sections[key])
+        user.set(key, key === 'responsibilities'
+          ? { ...sections[key], assignedBrands: [...(user.responsibilities?.assignedBrands || [])] }
+          : sections[key])
       }
     }
 
@@ -323,6 +327,43 @@ router.patch('/users/:id', async (req, res, next) => {
     if (error?.code === 11000) {
       return res.status(409).json({ message: 'That employee ID or email is already in use' })
     }
+    next(error)
+  }
+})
+
+// A manager's team is everyone whose Reporting Manager is that manager. This sets the whole team at once.
+router.put('/users/:id/team', async (req, res, next) => {
+  try {
+    const { id } = req.params
+    const { userIds } = req.body || {}
+    if (!validId(id) || !Array.isArray(userIds) || !userIds.every(validId)) {
+      return res.status(400).json({ message: 'Invalid manager or members' })
+    }
+    const manager = await User.findById(id)
+    if (!isManager(manager)) {
+      return res.status(400).json({ message: 'Members can only be assigned to a department manager' })
+    }
+
+    const wanted = new Set(userIds.map(String).filter((userId) => userId !== String(manager._id)))
+    const found = await User.find({
+      $or: [{ _id: { $in: [...wanted] } }, { 'employment.reportingManager': manager._id }, { manager: manager._id }],
+    })
+    const outsider = found.find((u) => wanted.has(String(u._id)) && !canJoinTeam(u, manager))
+    if (outsider) {
+      return res.status(400).json({ message: `${outsider.name} does not have a ${manager.employment.department} job title, so cannot be in this team` })
+    }
+    // People who cannot be in a team keep their Reporting Manager as it is.
+    for (const user of found.filter((u) => canJoinTeam(u, manager))) {
+      const next = wanted.has(String(user._id)) ? manager._id : null
+      const before = snapshotUser(user)
+      user.set('employment.reportingManager', next)
+      user.set('manager', next)
+      // updateOne so that an unrelated problem in an old record does not block the assignment.
+      await User.updateOne({ _id: user._id }, { $set: { 'employment.reportingManager': next, manager: next } })
+      await recordEdit({ before, user, actor: req.user })
+    }
+    res.json({ members: wanted.size })
+  } catch (error) {
     next(error)
   }
 })

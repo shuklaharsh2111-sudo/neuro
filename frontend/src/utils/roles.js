@@ -20,3 +20,9 @@ export const isClientServicingDept = (department) =>
 // Client Servicing staff (not admins) only see the brands an admin assigned to them.
 export const isBrandRestricted = (user) =>
   !['admin', 'superadmin'].includes(user?.role) && isClientServicingDept(user?.department)
+
+// A department manager is someone whose designation is "<Department> Manager" (keep in sync with isManager in backend/routes/tasks.js).
+export const isManager = (user) => {
+  const norm = (v) => String(v || '').trim().toLowerCase()
+  return Boolean(norm(user?.department)) && norm(user?.designation) === `${norm(user?.department)} manager`
+}
