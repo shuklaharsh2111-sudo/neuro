@@ -440,21 +440,23 @@ export const serializeTask = (t) => ({
   updatedAt: t.updatedAt,
 })
 
-// People who can be added to a task.
+
+// Only active managers can be added to a task.
 router.get('/team', async (req, res) => {
-  const users = await User.find({ isActive: { $ne: false } }).select('name manager employment.type employment.reportingManager').sort({ name: 1 })
-  const list = users.map((u) => ({
-    id: String(u._id),
-    name: u.name,
-    isIntern: u.employment?.type === 'Internship',
-    // Reporting Manager as set on the user's profile (older accounts may only have `manager`).
-    manager: String(u.employment?.reportingManager || u.manager || ''),
-  }))
-  // The super admin (if switched on) is pinned first and marked special.
-  const sa = superAdminConfig()
-  if (sa) list.unshift({ id: 'superadmin', name: sa.name, special: true })
-  res.json(list)
+  const users = await User.find({ isActive: { $ne: false } })
+    .select('name role manager employment')
+    .sort({ name: 1 })
+
+  const managers = users
+    .filter((u) => isManager(u))
+    .map((u) => ({
+      id: String(u._id),
+      name: u.name,
+    }))
+
+  res.json(managers)
 })
+
 
 // Manager panel: the people assigned to this manager and the tasks they are on.
 router.get('/department', async (req, res) => {

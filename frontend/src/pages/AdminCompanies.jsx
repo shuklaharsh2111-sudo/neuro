@@ -1007,11 +1007,7 @@ export default function AdminCompanies() {
                       onChange={v => updateAccountNested(i, 'commercial', 'paymentTerms', v)}
                       placeholder="e.g. 30 days"
                     />
-                    <Field
-                      label="Billing Terms"
-                      value={a.commercial?.billingTerms}
-                      onChange={v => updateAccountNested(i, 'commercial', 'billingTerms', v)}
-                    />
+                    <Field label="Billing Terms" value={a.commercial?.billingTerms} onChange={v => updateAccountNested(i, 'commercial', 'billingTerms', v)} />
                     <Field
                       label="Milestones"
                       type="textarea"
