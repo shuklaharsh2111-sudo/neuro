@@ -130,6 +130,32 @@ const emptyForm = () => ({
   ownership: { businessDevelopmentOwner: '', accountManager: '', status: 'Active', internalNotes: '' },
   brandAssets: { guidelines: '', logoAssets: '', assetsFolder: '', credentialReference: '', communicationGroup: '', workspace: '' }
 })
+// Saved brands can have missing or empty nested objects (older records default
+// to {}), so fill every level from the blank form before editing.
+const fill = (blank, saved) => ({ ...blank, ...(saved || {}) })
+const toForm = company => {
+  const blank = emptyForm()
+  const accounts = company.accounts?.length ? company.accounts : [emptyAccount()]
+  return {
+    ...fill(blank, company),
+    statutoryBilling: fill(blank.statutoryBilling, company.statutoryBilling),
+    pocDetails: {
+      ...company.pocDetails,
+      primary: fill(emptyContact, company.pocDetails?.primary),
+      secondary: fill(emptyContact, company.pocDetails?.secondary)
+    },
+    ownership: fill(blank.ownership, company.ownership),
+    brandAssets: fill(blank.brandAssets, company.brandAssets),
+    accounts: accounts.map(account => {
+      const base = emptyAccount()
+      return {
+        ...fill(base, account),
+        agreement: fill(base.agreement, account.agreement),
+        commercial: fill(base.commercial, account.commercial)
+      }
+    })
+  }
+}
 // ---------- Brand overview badges ----------
 // Every brand gets ONE state, checked in this order:
 //   Lost        -> Brand Status is Inactive or Archived
@@ -357,7 +383,7 @@ export default function AdminCompanies() {
   const openEdit = c => {
     resetForm()
     setEditing(c)
-    setForm({ ...emptyForm(), ...c, accounts: c.accounts?.length ? c.accounts : [emptyAccount()] })
+    setForm(toForm(c))
     setFormOpen(true)
     setError('')
     setNotice('')
