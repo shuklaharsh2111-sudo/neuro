@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import axios from 'axios'
 import TaskCards from './TaskCards'
 import NewTaskModal from './NewTaskModal'
+import { isManager } from '../utils/roles'
 import '../styles/teampanel.css'
 
 const SECTIONS = [
@@ -31,7 +32,9 @@ function Face({ person, className }) {
 // Only people on a task may change it (same rule as the backend).
 const isOnTask = (task, user) => {
   const id = String(user?.id || user?._id)
-  return [task.assignedTo, task.createdBy, ...(task.members || [])].some((x) => String(x) === id)
+  return [task.assignedTo, task.createdBy, ...(task.members || [])].some((x) => String(x) === id) ||
+    (isManager(user) && (task.departments || []).some((d) =>
+      d.name.toLowerCase() === String(user.department).trim().toLowerCase()))
 }
 
 // For a department manager: who is in the team and what they are working on.
@@ -52,7 +55,7 @@ export default function TeamPanel({ user, companies = [], onTaskSaved }) {
   if (error) return <p className="muted">{error}</p>
   if (!data) return <p className="muted">Loading team…</p>
 
-  if (!data.members.length) return <p className="muted">No members are assigned to you yet. Ask an admin to assign them.</p>
+  if (!data.members.length && !data.queue?.length) return <p className="muted">No members are assigned to you yet. Ask an admin to assign them.</p>
 
   // A task counts for a person when they are listed on it.
   const isOn = (task, id) => (task.people || []).some((p) => String(p.id) === id)
@@ -75,6 +78,19 @@ export default function TeamPanel({ user, companies = [], onTaskSaved }) {
           ))}
         </div>
       </div>
+
+      <section className="tp-section">
+        <header>
+          <h2>Waiting for your department</h2>
+          <span>{data.queue?.length || 0} items</span>
+        </header>
+        <div className="tp-card tp-list">
+          {(data.queue || []).map((task) => (
+            <TaskCards key={task.id} tasks={[task]} brand={companies.find((c) => c.id === task.company) || {}} onOpen={setOpen} />
+          ))}
+          {!data.queue?.length && <p className="muted">No tasks</p>}
+        </div>
+      </section>
 
       {SECTIONS.map((section) => {
         const columns = section.stages.map(([id, label, color]) => (

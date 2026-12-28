@@ -107,8 +107,16 @@ function requireBrief(f) {
 }
 
 // A user sees tasks they own, created, or were added to.
+const deptOf = (user) => String(user?.employment?.department || '').trim()
+const sameDept = (a, b) => Boolean(a) && String(a).toLowerCase() === String(b || '').toLowerCase()
+// A department manager also sees the tasks that flow through their department.
 const visibleTo = (user) => ({
-  $or: [{ assignedTo: user._id }, { createdBy: user._id }, { members: user._id }],
+  $or: [
+    { assignedTo: user._id }, { createdBy: user._id }, { members: user._id },
+    ...(isManager(user)
+      ? [{ 'departments.name': new RegExp(`^${deptOf(user).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') }]
+      : []),
+  ],
 })
 
 const text = (v, max = 500) => String(v ?? '').trim().slice(0, max)
@@ -223,10 +231,19 @@ async function checkTaskType(companyId, type) {
   return match.departments.map((name) => ({ name }))
 }
 
-// What a verification applies to. If the attachments change, it no longer counts.
-const workKey = (task) => JSON.stringify((task.deliverables || []).map((_, i) =>
-  [task.submissions?.[i]?.files || [], task.submissions?.[i]?.links || []]))
-const isVerified = (task, d) => Boolean(d.verifiedWork) && d.verifiedWork === workKey(task)
+// What a verification covers. Later departments may add work; removing or replacing
+// anything that was verified cancels the verification.
+const workKeys = (task) => (task.deliverables || []).flatMap((_, i) => [
+  ...(task.submissions?.[i]?.files || []).map((n) => `${i}:f:${task.submissions[i].fileMeta?.[n]?.id || n}`),
+  ...(task.submissions?.[i]?.links || []).map((u) => `${i}:l:${u}`),
+])
+const isVerified = (task, d) => {
+  if (!Array.isArray(d.verifiedWork)) return false
+  const now = new Set(workKeys(task))
+  return d.verifiedWork.every((key) => now.has(key))
+}
+// The department the task is waiting on ('' once all have verified).
+const currentDept = (task) => (task.departments || []).find((d) => !isVerified(task, d))?.name || ''
 
 async function readFields(body = {}) {
   const f = {}
@@ -311,7 +328,8 @@ function applySubmissionRules(task, next, meta, user) {
     const owner = meta?.[i]?.owner ? String(meta[i].owner) : ''
     const intern = meta?.[i]?.intern ? String(meta[i].intern) : ''
 
-    const canUpload = owner ? owner === uid : isLead
+    // Without a named owner, the people of the department whose turn it is may upload too.
+    const canUpload = owner ? owner === uid : isLead || sameDept(deptOf(user), currentDept(task))
     const canReview = uid !== owner && uid !== intern
 
     // New attachments only exist if they were really uploaded (they carry a stored file id).
@@ -337,7 +355,10 @@ function applySubmissionRules(task, next, meta, user) {
       const sent = sub.reviews?.[key] || {}
       const row = {}
       for (const role of REVIEW_ROLES) {
-        const mayChange = canReview && (role !== 'mgmt' || isAdmin)
+        // With a department flow, QC belongs to Client Servicing, after every department has verified.
+        const qcClosed = role === 'qc' && task.departments?.length &&
+          (currentDept(task) || !(isAdmin || sameDept(deptOf(user), 'Client Servicing')))
+        const mayChange = canReview && !qcClosed && (role !== 'mgmt' || isAdmin)
         const value = mayChange ? sent[role] : before[role]
         if (value) row[role] = value
       }
@@ -482,6 +503,10 @@ router.get('/department', async (req, res) => {
     isActive: { $ne: false },
   }).select('name avatar role employment.department employment.designation').sort({ name: 1 })
   const users = assigned.filter((u) => canJoinTeam(u, req.user))
+  // Tasks that have reached this department and wait for its verification.
+  const queue = (await withPeople(
+    Task.find(visibleTo(req.user)).sort({ dueDate: 1, createdAt: -1 })
+  ).lean()).filter((t) => sameDept(currentDept(t), department))
   const ids = users.map((u) => u._id)
   const tasks = await withPeople(
     Task.find({ $or: [{ assignedTo: { $in: ids } }, { members: { $in: ids } }] }).sort({ dueDate: 1, createdAt: -1 })
@@ -495,6 +520,7 @@ router.get('/department', async (req, res) => {
       designation: u.employment?.designation || '',
     })),
     tasks: tasks.map(serializeTask),
+    queue: queue.map(serializeTask),
   })
 })
 
@@ -648,7 +674,7 @@ router.post('/:id/verify', async (req, res) => {
     return res.status(400).json({ message: 'An earlier department has not verified yet' })
   }
   task.departments = departments.map((d, i) =>
-    i === index ? { name: d.name, verifiedBy: req.user.name, verifiedWork: workKey(task) } : d)
+    i === index ? { name: d.name, verifiedBy: req.user.name, verifiedWork: workKeys(task) } : d)
   task.status = deriveStatus(task)
   await task.save()
   await task.populate('assignedTo members', PEOPLE_FIELDS)
