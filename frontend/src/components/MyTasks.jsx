@@ -4,6 +4,7 @@ import StageChart from './StageChart'
 import NewTaskModal from './NewTaskModal'
 import TaskCards from './TaskCards'
 import { canCreateTask } from '../utils/roles'
+import { isMine } from '../utils/myTasks'
 import '../styles/taskboard.css'
 
 // [label, color, task status in the database]. A stage without a status is not recorded by the app yet.
@@ -12,15 +13,6 @@ const GROUPS = [
   { title: 'Task Status', stages: [['Approval Pending', '#f97316'], ['Revision', '#f59e0b'], ['Rejected', '#ef4444'], ['Approved', '#10b981', 'approved']] },
   { title: 'Published & Finished', stages: [['Published', '#4f46e5'], ['Finished', '#0d9488']] },
 ]
-
-// Tasks the signed-in person is on: as owner, member, or on one of the deliverables.
-const isMine = (task, user) => {
-  if (user.role === 'superadmin') return task.superAdmin
-  const id = String(user.id || user._id)
-  return String(task.assignedTo) === id ||
-    (task.members || []).some(m => String(m) === id) ||
-    (task.deliverableMeta || []).some(d => d.owner === id || d.intern === id)
-}
 
 export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved }) {
   const [open, setOpen] = useState(null)
