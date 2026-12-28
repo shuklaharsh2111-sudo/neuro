@@ -22,6 +22,7 @@ import {
 import { alignMeta } from './DeliverablesTable'
 import FilePreview, { InlinePreview, fileUrl, fmtSize, previewKind } from './FilePreview'
 import { getAutoPriority, daysRemaining } from '../data/dashboardData'
+import { isManager } from '../utils/roles'
 
 const REMINDER_PRESETS = [
   { value: 'none', label: 'No reminder' },
@@ -621,9 +622,17 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
   // With departments on the task type, offer only their managers. People already on the task stay
   // listed so they can be removed. With no department (or no manager for any), offer everyone.
   const deptManagers = departmentsOf(taskType).flatMap(managersOf)
-  const memberOptions = deptManagers.length
-    ? teamMembers.filter((m) => deptManagers.includes(m) || members.some((x) => x.id === m.id))
+  const myDept = String(user?.department || '').trim().toLowerCase()
+  // A manager whose department is on the task can also bring in their own team.
+  const leadsStep = isManager(user) && departmentsOf(taskType).some((d) => d.toLowerCase() === myDept)
+  const memberOptions = deptManagers.length || leadsStep
+    ? teamMembers.filter((m) => deptManagers.includes(m) || (leadsStep && m.manager === user.id) ||
+        members.some((x) => x.id === m.id))
     : teamMembers
+  // Whose turn it is, and whether Client Servicing QC is still locked.
+  const turn = flow.find((d) => !d.verified)?.name || ''
+  const qcLocked = flow.length > 0 &&
+    (Boolean(turn) || !(['admin', 'superadmin'].includes(user?.role) || myDept === 'client servicing'))
   // Attachments on the description (client's brief): upload button + preview, like the reference files.
   const desc = useBriefFiles({
     route: 'description-files',
@@ -1180,6 +1189,9 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                             </li>
                           )
                         })}
+                        <li className={flow.length && !turn && status !== 'approved' ? 'workflow__step workflow__step--now' : 'workflow__step'}>
+                          {status === 'approved' ? '✓ ' : ''}Client Servicing QC
+                        </li>
                       </ol>
                     ) : (
                       <em className="field__hint">No departments set for this task type in the scope of work.</em>
@@ -1367,7 +1379,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                         const sub = getSub(i)
                         const meta = deliverableMeta[i] || {}
                         // Only the owner uploads; the owner/intern never review their own work.
-                        const canUpload = meta.owner ? meta.owner === user.id : isLead
+                        const canUpload = meta.owner ? meta.owner === user.id : isLead || (Boolean(turn) && turn.toLowerCase() === myDept)
                         const canReview = user.id !== meta.owner && user.id !== meta.intern
                         const total = sub.files.length + sub.links.length
                         const approvedAll = [
@@ -1424,7 +1436,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                               setReviews={setSubField(i, 'reviews')}
                               myRole={myRole}
                               canUpload={canUpload}
-                              canReview={canReview}
+                              canReview={canReview && !(myRole === 'qc' && qcLocked)}
                               taskId={taskId}
                               fileMeta={sub.fileMeta || {}}
                               onUploadFiles={(picked) => uploadFiles(i, picked)}
