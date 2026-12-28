@@ -12,12 +12,9 @@ const SECTIONS = [
 
 // Which column a task belongs to. A QC rejection or revision wins over its status.
 const stageOf = (task) => {
-  if (task.status === 'approved') return 'approved'
-  const verdicts = [({ reject: 'rejected', revision: 'revision' })[task.qc]]
-  verdicts.push(...(task.departments || []).map((d) => ({ reject: 'rejected', revision: 'revision' })[d.decision]))
-  if (verdicts.includes('rejected')) return 'rejection'
-  if (verdicts.includes('revision')) return 'revision'
-  return { new: 'new', in_progress: 'wip', completed: 'completed' }[task.status]
+  if (task.verdict === 'reject') return 'rejection'
+  if (task.verdict === 'revision') return 'revision'
+  return { new: 'new', in_progress: 'wip', completed: 'completed', approved: 'approved' }[task.status]
 }
 
 const initials = (name = '') => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase()

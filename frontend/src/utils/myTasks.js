@@ -6,3 +6,6 @@ export const isMine = (task, user) => {
     (task.members || []).some(m => String(m) === id) ||
     (task.deliverableMeta || []).some(d => d.owner === id || d.intern === id)
 }
+
+// The box a task sits in: a QC rejection or revision takes it out of its normal status box.
+export const boxOf = (task) => ({ reject: 'rejected', revision: 'revision' })[task.verdict] || task.status

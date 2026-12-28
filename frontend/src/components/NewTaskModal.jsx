@@ -87,7 +87,6 @@ function AttachBox({
   setLinks,
   fileLabel,
   canUpload = true,
-  fixed = [],
   taskId = null,
   fileMeta = {},
   onUploadFiles = null,
@@ -229,7 +228,7 @@ function AttachBox({
                         </a>
                       </>
                     )}
-                    {canUpload && !fixed.includes(item.key) && (
+                    {canUpload && (
                       <button
                         type="button"
                         className="icon-btn"
@@ -1289,6 +1288,17 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                         // Only the owner uploads; the owner/intern never review their own work.
                         const canUpload = !step?.managerOk &&
                           (meta.owner ? meta.owner === user.id : isLead || (Boolean(turn) && turn.toLowerCase() === myDept) || step?.assignee === user.id)
+                        const earlier = new Set() // output already claimed by an approved department
+                        const groups = flow.filter((x) => x.verified).map((x) => {
+                          const keys = (x.fixed || []).filter((k) => k.startsWith(`${i}:`))
+                            .map((k) => k.slice(`${i}:`.length)).filter((k) => !earlier.has(k))
+                          keys.forEach((k) => earlier.add(k))
+                          return {
+                            name: x.name,
+                            files: keys.filter((k) => k.startsWith('f:')).map((k) => k.slice(2)),
+                            links: keys.filter((k) => k.startsWith('l:')).map((k) => k.slice(2)),
+                          }
+                        })
                         return (
                           <div key={i} className="deliverable-sub">
                             <h4 className="deliverable-sub__title">
@@ -1321,14 +1331,36 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                             {canUpload && meta.owner && (
                               <p className="dlv-note">You are the owner: you upload, then it goes to QC.</p>
                             )}
+                            {/* Output of departments already approved: read-only, one section each. */}
+                            {groups.map((g) => (
+                              <div key={g.name} className="field">
+                                <span>{g.name} output (approved)</span>
+                                {g.files.length + g.links.length > 0 ? (
+                                  <AttachBox
+                                    files={g.files}
+                                    links={g.links}
+                                    setFiles={setSubField(i, 'files')}
+                                    setLinks={setSubField(i, 'links')}
+                                    canUpload={false}
+                                    taskId={taskId}
+                                    fileMeta={sub.fileMeta || {}}
+                                    onPreview={(name) => openPreview(i, name)}
+                                    fileLabel="Attach files"
+                                  />
+                                ) : (
+                                  <em className="field__hint">Nothing added for this deliverable.</em>
+                                )}
+                              </div>
+                            ))}
+                            {(!flow.length || turn) && (
+                              <div className="field">
+                                {flow.length > 0 && <span>{turn} output</span>}
                             <AttachBox
-                              files={sub.files}
-                              links={sub.links}
+                              files={sub.files.filter((n) => !earlier.has(`f:${n}`))}
+                              links={sub.links.filter((u) => !earlier.has(`l:${u}`))}
                               setFiles={setSubField(i, 'files')}
                               setLinks={setSubField(i, 'links')}
                               canUpload={canUpload}
-                              fixed={flow.flatMap((x) => x.fixed || [])
-                                .filter((k) => k.startsWith(`${i}:`)).map((k) => k.slice(`${i}:`.length))}
                               taskId={taskId}
                               fileMeta={sub.fileMeta || {}}
                               onUploadFiles={(picked) => uploadFiles(i, picked)}
@@ -1337,6 +1369,8 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                               onPreview={(name) => openPreview(i, name)}
                               fileLabel="Attach files"
                             />
+                              </div>
+                            )}
                           </div>
                         )
                       })}

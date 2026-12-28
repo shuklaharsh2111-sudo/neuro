@@ -454,6 +454,13 @@ export const serializeTask = (t) => ({
   objective: t.objective || '',
   taskType: { service: t.taskType?.service || '', platform: t.taskType?.platform || '' },
   qc: qcVerdict(t),
+  // Set while a QC rejection or revision is waiting to be fixed.
+  verdict: (() => {
+    const answer = t.departments?.length
+      ? (t.departments.find((d) => !isVerified(t, d)) || {}).decision
+      : qcVerdict(t)
+    return ['reject', 'revision'].includes(answer) ? answer : ''
+  })(),
   departments: (t.departments || []).map((d, index) => {
     const verified = isVerified(t, d)
     return {

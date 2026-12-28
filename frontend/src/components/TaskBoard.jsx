@@ -6,12 +6,13 @@ import NewTaskModal from './NewTaskModal'
 import PerformanceZone from './PerformanceZone'
 import { getCompanyOverdueTasks } from '../data/dashboardData'
 import { canCreateTask } from '../utils/roles'
+import { boxOf } from '../utils/myTasks'
 import '../styles/taskboard.css'
 
 // [id, label, task status in the database]. A null status is a stage the app does not record yet.
 const STAGES = [
   ['new', 'New', 'new'], ['wip', 'WIP', 'in_progress'], ['overdue', 'Overdue'], ['qc', 'QC', 'completed'],
-  ['pending', 'Pending Approval'], ['approved', 'Approved', 'approved'], ['rejected', 'Rejected'], ['revision', 'Revision'],
+  ['pending', 'Pending Approval'], ['approved', 'Approved', 'approved'], ['rejected', 'Rejected', 'rejected'], ['revision', 'Revision', 'revision'],
 ]
 const END = [['publish', 'Publish'], ['finished', 'Finished']]
 
@@ -25,7 +26,7 @@ export default function TaskBoard({ user, companies = [], tasks = [], onTaskSave
   const brandIds = new Set(companies.map(c => c.id))
   const mine = tasks.filter(t => brandIds.has(t.company))
   const overdue = companies.flatMap(c => getCompanyOverdueTasks(mine, c.id))
-  const inStage = ([id, , status]) => (id === 'overdue' ? overdue : mine.filter(t => status && t.status === status))
+  const inStage = ([id, , status]) => (id === 'overdue' ? overdue : mine.filter(t => status && boxOf(t) === status))
 
   const q = query.trim().toLowerCase()
   const matches = t => (t.title || '').toLowerCase().includes(q)
