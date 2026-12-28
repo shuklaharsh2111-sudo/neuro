@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { CirclePlus, Loader, CircleCheck, BadgeCheck, TriangleAlert } from 'lucide-react'
+import { CirclePlus, Loader, CircleCheck, BadgeCheck, TriangleAlert, Rocket } from 'lucide-react'
 import StatCard from './StatCard'
 import NewTaskModal from './NewTaskModal'
 import TaskCards from './TaskCards'
@@ -7,16 +7,21 @@ import ConfirmMoveModal from './ConfirmMoveModal'
 import axios from 'axios'
 import { getTaskStats, getCompanyOverdueTasks, getBrandHealth, HEALTH_META } from '../data/dashboardData'
 import { canCreateTask } from '../utils/roles'
+import { awaitsManager } from '../utils/myTasks'
+
+// Work waiting for a manager or Client Servicing is shown as Pending Approval.
+const columnOf = (task) => (awaitsManager(task) ? 'completed' : task.status)
 
 const STATUS_COLUMNS = [
   { status: 'new', stat: 'new', label: 'New', icon: CirclePlus },
   { status: 'in_progress', stat: 'inProgress', label: 'Work in Progress', icon: Loader },
-  { status: 'completed', stat: 'completed', label: 'Completed', icon: CircleCheck },
+  { status: 'completed', stat: 'completed', label: 'Pending Approval', icon: CircleCheck },
+  { status: 'deployment', label: 'Deployment', icon: Rocket }, // no task reaches this stage yet
   { status: 'approved', stat: 'approved', label: 'Approved', icon: BadgeCheck },
 ]
 
 const RANK = { new: 0, in_progress: 1, completed: 2, approved: 3 }
-const LABEL = { new: 'New', in_progress: 'Work in Progress', completed: 'Completed', approved: 'Approved' }
+const LABEL = { new: 'New', in_progress: 'Work in Progress', completed: 'Pending Approval', approved: 'Approved' }
 
 // What happens to the work when a task goes back to this stage.
 const BACK_DETAIL = {
@@ -136,8 +141,8 @@ export default function CompanyLogos({ user, companies = [], tasks = [], onTaskS
 
   const summary = stats && [
     { label: 'New Tasks', value: stats.new },
-    { label: 'Work in Progress', value: stats.inProgress },
-    { label: 'Completed Tasks', value: stats.completed },
+    { label: 'Work in Progress', value: companyTasks.filter((t) => columnOf(t) === 'in_progress').length },
+    { label: 'Pending Approval', value: companyTasks.filter((t) => columnOf(t) === 'completed').length },
     { label: 'Approved', value: stats.approved },
     { label: 'Overdue', value: stats.overdue },
   ]
@@ -262,7 +267,7 @@ export default function CompanyLogos({ user, companies = [], tasks = [], onTaskS
                       key={col.status}
                       className={`status-col${overStatus === col.status && dragging?.status !== col.status ? ' status-col--over' : ''}`}
                       onDragOver={(e) => {
-                        if (!dragging) return
+                        if (!dragging || col.status === 'deployment') return
                         e.preventDefault() // allow dropping here
                         e.dataTransfer.dropEffect = dragging.status === col.status ? 'none' : 'move'
                         if (overStatus !== col.status) setOverStatus(col.status)
@@ -277,13 +282,13 @@ export default function CompanyLogos({ user, companies = [], tasks = [], onTaskS
                     >
                       <StatCard
                         label={col.label}
-                        value={stats[col.stat]}
+                        value={companyTasks.filter((t) => columnOf(t) === col.status).length}
                         icon={col.icon}
                         onAction={col.status === 'new' && canCreateTask(user) ? () => setShowNewTask(true) : undefined}
                         actionLabel={col.status === 'new' && canCreateTask(user) ? 'Add new task' : undefined}
                       />
                       <TaskCards
-                        tasks={companyTasks.filter((t) => t.status === col.status)}
+                        tasks={companyTasks.filter((t) => columnOf(t) === col.status)}
                         onOpen={setOpenTask}
                         onDragStart={(t) => {
                           setMoveError('')

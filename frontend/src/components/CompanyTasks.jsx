@@ -3,11 +3,13 @@ import axios from 'axios'
 import { X, Plus, RefreshCw, ListChecks } from 'lucide-react'
 import TaskCards from './TaskCards'
 import NewTaskModal from './NewTaskModal'
+import { awaitsManager } from '../utils/myTasks'
 const api = { withCredentials: true }
 const columns = [
     { id: 'new', title: 'New' },
     { id: 'in_progress', title: 'Work in Progress' },
-    { id: 'completed', title: 'Completed' },
+    { id: 'completed', title: 'Pending Approval' },
+    { id: 'deployment', title: 'Deployment' }, // no task reaches this stage yet
     { id: 'approved', title: 'Approved' },
 ]
 export default function CompanyTasks({ company, user, onClose }) {
@@ -65,7 +67,10 @@ export default function CompanyTasks({ company, user, onClose }) {
             ) : (
                 <div className="company-tasks__board">
                     {columns.map(column => {
-                        const list = tasks.filter(task => task.status === column.id)
+                        const list = tasks.filter(task => (column.id === 'completed'
+                            // Waiting for the manager or for Client Servicing.
+                            ? task.status === 'completed' || awaitsManager(task)
+                            : task.status === column.id && !awaitsManager(task)))
                         return (
                             <section className="company-tasks__column" key={column.id}>
                                 <header>

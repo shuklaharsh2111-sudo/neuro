@@ -8,4 +8,11 @@ export const isMine = (task, user) => {
 }
 
 // The box a task sits in: a QC rejection or revision takes it out of its normal status box.
-export const boxOf = (task) => ({ reject: 'rejected', revision: 'revision' })[task.verdict] || task.status
+export const boxOf = (task) => ({ reject: 'rejected', revision: 'revision' })[task.verdict] ||
+  (awaitsManager(task) ? 'pending' : task.status)
+
+// A team member has sent their work and the department manager has not approved it yet.
+export const awaitsManager = (task) => {
+  const step = (task.departments || []).find((d) => !d.verified)
+  return Boolean(step?.submitted && !step.managerOk && !task.verdict)
+}
