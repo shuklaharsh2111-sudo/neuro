@@ -222,6 +222,9 @@ async function cleanMembers(v) {
 
 // Turns a request body into fields to save. Only keys that were sent are included,
 // so PATCH can update one thing without wiping the rest.
+// The team member the current department step was handed to ('' when the manager does it).
+const stepAssignee = (task) => (task.departments || []).find((d) => !isVerified(task, d))?.assignee || ''
+
 // Anyone put on a task gets its brand, so the brand shows in their Task Management.
 // This applies to managers and members alike, up to 5 brands; anyone already at 5 is left unchanged.
 async function giveBrandToAssignees(task) {
@@ -353,7 +356,7 @@ function applySubmissionRules(task, next, meta, user) {
     const intern = meta?.[i]?.intern ? String(meta[i].intern) : ''
 
     // Without a named owner, the people of the department whose turn it is may upload too.
-    const canUpload = owner ? owner === uid : isLead || sameDept(deptOf(user), currentDept(task))
+    const canUpload = owner ? owner === uid : isLead || sameDept(deptOf(user), currentDept(task)) || stepAssignee(task) === uid
     const canReview = uid !== owner && uid !== intern
 
     // New attachments only exist if they were really uploaded (they carry a stored file id).
@@ -458,7 +461,10 @@ export const serializeTask = (t) => ({
   taskType: { service: t.taskType?.service || '', platform: t.taskType?.platform || '' },
   departments: (t.departments || []).map((d) => {
     const verified = isVerified(t, d)
-    return { name: d.name, verified, verifiedBy: verified ? d.verifiedBy : '' }
+    return {
+      name: d.name, verified, verifiedBy: verified ? d.verifiedBy : '',
+      assignee: d.assignee || '', assigneeName: d.assigneeName || '', submitted: Boolean(d.submitted),
+    }
   }),
   description: t.description || '',
   status: t.status,
@@ -505,6 +511,7 @@ router.get('/team', async (req, res) => {
     id: String(u._id),
     name: u.name,
     isIntern: u.employment?.type === 'Internship',
+    department: String(u.employment?.department || '').trim(),
     // Set for department managers only, so a task can be routed to them.
     managesDepartment: isManager(u) ? u.employment.department.trim() : '',
     // Reporting Manager as set on the user's profile (older accounts may only have `manager`).
@@ -696,6 +703,68 @@ router.post('/:id/start', async (req, res) => {
   res.json(serializeTask(task))
 })
 
+// The current department step: the manager hands it to a team member ('assign'), the member
+// sends it for the manager's QC ('submit'), or the manager sends it back ('return').
+router.post('/:id/step', async (req, res) => {
+  if (!validId(req.params.id)) return res.status(404).json({ message: 'Task not found' })
+  const isAdmin = ['admin', 'superadmin'].includes(req.user.role)
+  const task = await Task.findOne({ _id: req.params.id, ...(isAdmin ? {} : visibleTo(req.user)) })
+  if (!task) return res.status(404).json({ message: 'Task not found' })
+
+  const departments = task.departments || []
+  const index = departments.findIndex((d) => !isVerified(task, d))
+  const noFlow = !departments.length && req.body?.action === 'assign' && isManager(req.user)
+  if (noFlow) {
+    const member = validId(req.body.userId) && await User.findOne({
+      _id: req.body.userId, isActive: { $ne: false },
+      $or: [{ 'employment.reportingManager': req.user._id }, { manager: req.user._id }],
+    }).select('_id')
+    if (!member) throw bad('Choose someone from your own team')
+    task.members = [...new Set([...(task.members || []).map(idOf), String(member._id)])]
+    await task.save()
+    await giveBrandToAssignees(task)
+    await task.populate('assignedTo members', PEOPLE_FIELDS)
+    return res.json(serializeTask(task))
+  }
+  if (index < 0) return res.status(400).json({ message: 'No department step is waiting on this task' })
+  const step = { ...departments[index] }
+  const leads = isAdmin || (isManager(req.user) && sameDept(deptOf(req.user), step.name))
+  const { action, userId } = req.body || {}
+
+  if (action === 'assign') {
+    if (!leads) return res.status(403).json({ message: `Only the ${step.name} manager can assign this` })
+    // A manager picks from their own team; an admin from the department's people.
+    const member = validId(userId) && await User.findOne({
+      _id: userId, isActive: { $ne: false },
+      ...(isAdmin ? {} : { $or: [{ 'employment.reportingManager': req.user._id }, { manager: req.user._id }] }),
+    }).select('name employment.department')
+    if (!member || (isAdmin && !sameDept(deptOf(member), step.name))) {
+      throw bad(isAdmin ? `Choose someone from ${step.name}` : 'Choose someone from your own team')
+    }
+    Object.assign(step, { assignee: String(member._id), assigneeName: member.name, submitted: false })
+    task.members = [...new Set([...(task.members || []).map(idOf), String(member._id)])]
+  } else if (action === 'submit') {
+    if (step.assignee !== String(req.user._id)) {
+      return res.status(403).json({ message: 'Only the assigned team member can send this for QC' })
+    }
+    if (!['completed', 'approved'].includes(deriveStatus(task))) {
+      throw bad('Start the task and attach every deliverable first')
+    }
+    step.submitted = true
+  } else if (action === 'return') {
+    if (!leads) return res.status(403).json({ message: `Only the ${step.name} manager can send this back` })
+    step.submitted = false
+  } else {
+    throw bad('Unknown action')
+  }
+
+  task.departments = departments.map((d, i) => (i === index ? step : d))
+  await task.save()
+  if (action === 'assign') await giveBrandToAssignees(task)
+  await task.populate('assignedTo members', PEOPLE_FIELDS)
+  res.json(serializeTask(task))
+})
+
 // A department signs off the submitted work. Departments verify one after another.
 router.post('/:id/verify', async (req, res) => {
   if (!validId(req.params.id)) return res.status(404).json({ message: 'Task not found' })
@@ -717,8 +786,11 @@ router.post('/:id/verify', async (req, res) => {
   if (!departments.slice(0, index).every((d) => isVerified(task, d))) {
     return res.status(400).json({ message: 'An earlier department has not verified yet' })
   }
+  if (departments[index].assignee && !departments[index].submitted) {
+    return res.status(400).json({ message: 'The team member has not sent this for QC yet' })
+  }
   task.departments = departments.map((d, i) =>
-    i === index ? { name: d.name, verifiedBy: req.user.name, verifiedWork: workKeys(task) } : d)
+    i === index ? { ...d, verifiedBy: req.user.name, verifiedWork: workKeys(task) } : d)
   task.status = deriveStatus(task)
   await task.save()
   await task.populate('assignedTo members', PEOPLE_FIELDS)
@@ -754,7 +826,7 @@ router.post(
       req.user.role === 'admin' ||
       idOf(task.assignedTo) === uid ||
       (task.createdBy && idOf(task.createdBy) === uid)
-    if (owner ? owner !== uid : !(isLead || sameDept(deptOf(req.user), currentDept(task)))) {
+    if (owner ? owner !== uid : !(isLead || sameDept(deptOf(req.user), currentDept(task)) || stepAssignee(task) === uid)) {
       return res.status(403).json({ message: 'Only the owner of this deliverable can upload attachments' })
     }
 

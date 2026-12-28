@@ -636,6 +636,15 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
   const turn = flow.find((d) => !d.verified)?.name || ''
   const qcLocked = flow.length > 0 &&
     (Boolean(turn) || !(isAdmin || myDept === 'client servicing'))
+  // The department step that is waiting now, and what this person may do with it.
+  const step = taskId && taskType === savedType ? flow.find((d) => !d.verified) : null
+  const leadsNow = Boolean(step) && (isAdmin || (isManager(user) && step.name.toLowerCase() === myDept))
+  const myTeam = teamMembers.filter((m) => m.manager === user?.id)
+  const teamError = flow.length > 0 && !step
+    ? 'Every department has already approved this task.'
+    : step && !leadsNow ? `This task is with ${step.name} now.`
+      : !myTeam.length ? 'No team member is there.' : ''
+  const workDone = ['completed', 'approved'].includes(status)
   const myRoles = [
     !qcLocked && 'qc',
     user?.role === 'admin' && 'mgmt',
@@ -896,14 +905,19 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [title, objective, taskType, dueDate, members, description, deliverables])
 
-  const verify = async (department) => {
+  const [teamOpen, setTeamOpen] = useState(false)
+  const stepAction = async (path, body) => {
     setSaveError('')
     try {
-      const { data } = await axios.post(`/api/tasks/${taskId}/verify`, { department }, { withCredentials: true })
+      const { data } = await axios.post(`/api/tasks/${taskId}/${path}`, body, { withCredentials: true })
       sync(data)
+      const ids = new Set((data.memberIds || data.members || []).map((x) => String(x?.id || x)))
+      const added = teamMembers.filter((m) => ids.has(m.id) && !members.some((x) => x.id === m.id))
+      if (added.length) setMembers([...members, ...added.map((m) => ({ id: m.id, name: m.name }))])
+      setTeamOpen(false)
       onSaved?.()
     } catch (err) {
-      setSaveError(err.response?.data?.message || 'Could not verify. Please try again.')
+      setSaveError(err.response?.data?.message || 'Could not update the task. Please try again.')
     }
   }
 
@@ -1180,16 +1194,10 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                       <ol className="workflow">
                         {steps.map((d, i) => {
                           const current = !d.verified && steps.slice(0, i).every((x) => x.verified)
-                          const canVerify = current && !readOnly && ['completed', 'approved'].includes(status) &&
-                            flow.length > 0 && taskType === savedType &&
-                            (['admin', 'superadmin'].includes(user?.role) || managersOf(d.name).some((m) => m.id === user?.id))
                           return (
                             <li key={d.name} className={current ? 'workflow__step workflow__step--now' : 'workflow__step'}
                               title={d.verified ? `Verified by ${d.verifiedBy}` : 'Pending'}>
                               {d.verified ? '✓ ' : ''}{d.name}
-                              {canVerify && (
-                                <> <button type="button" className="link-btn" onClick={() => verify(d.name)}>Verify</button></>
-                              )}
                             </li>
                           )
                         })}
@@ -1200,14 +1208,48 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                     ) : (
                       <em className="field__hint">No departments set for this task type in the scope of work.</em>
                     )}
+                    {step && !readOnly && (
+                      <div className="step-actions">
+                        {step.assignee && (
+                          <p className="field__hint">
+                            {step.name}: assigned to {step.assigneeName} · {step.submitted ? 'waiting for manager QC' : 'in progress'}
+                          </p>
+                        )}
+                        {step.assignee === user?.id && !step.submitted && (
+                          workDone
+                            ? <button type="button" className="btn" onClick={() => stepAction('step', { action: 'submit' })}>Send to manager QC</button>
+                            : <p className="field__hint">Start the task and attach every deliverable, then send it for QC.</p>
+                        )}
+                        {leadsNow && workDone && (!step.assignee || step.submitted) && (
+                          <button type="button" className="btn" onClick={() => stepAction('verify', { department: step.name })}>QC approve</button>
+                        )}
+                        {leadsNow && step.submitted && (
+                          <button type="button" className="btn" onClick={() => stepAction('step', { action: 'return' })}>Send back</button>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
-
-
                 {/* Members are picked when the task is created. Later, only a department manager in the
                     flow can change them, to hand the work to their own team. */}
-                {taskId && !leadsStep ? (
-                  <p className="field__hint">Members: {members.map((m) => m.name).join(', ') || 'None'}</p>
+                {taskId ? (
+                  <div>
+                    <p className="field__hint">Members: {members.map((m) => m.name).join(', ') || 'None'}</p>
+                    {!readOnly && isManager(user) && (
+                      <div className="step-actions">
+                        <button type="button" className="btn" onClick={() => setTeamOpen((v) => !v)} aria-expanded={teamOpen}>
+                          <UserPlus size={14} /> Assign member
+                        </button>
+                        {teamOpen && teamError && <em className="field__error" role="alert">{teamError}</em>}
+                        {teamOpen && !teamError && myTeam.map((m) => (
+                          <button key={m.id} type="button" className="btn" aria-pressed={members.some((x) => x.id === m.id)}
+                            onClick={() => stepAction('step', { action: 'assign', userId: m.id })}>
+                            {m.name}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 ) : (
                   <>
                 {/* Assigned members */}
@@ -1342,7 +1384,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
               </div>
             </div>
 
-            {(canEdit || leadsStep) && (
+            {canEdit && (
             <button
               type="button"
               className={`btn-start${!isEdit && started ? ' btn-start--done' : ''}`}
@@ -1391,7 +1433,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                         const sub = getSub(i)
                         const meta = deliverableMeta[i] || {}
                         // Only the owner uploads; the owner/intern never review their own work.
-                        const canUpload = meta.owner ? meta.owner === user.id : isLead || (Boolean(turn) && turn.toLowerCase() === myDept)
+                        const canUpload = meta.owner ? meta.owner === user.id : isLead || (Boolean(turn) && turn.toLowerCase() === myDept) || step?.assignee === user.id
                         const canReview = user.id !== meta.owner && user.id !== meta.intern
                         const total = sub.files.length + sub.links.length
                         const approvedAll = [

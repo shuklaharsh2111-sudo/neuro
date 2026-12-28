@@ -15,24 +15,7 @@
 .tb-chip { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-width: 80px; padding: 8px 10px; border: 1px solid var(--border, #eef0f4); border-radius: 8px; background: none; color: inherit; font-size: 12px; cursor: pointer; }
 .tb-chip--new { --chip: #64748b; }
 .tb-chip--wip { --chip: #2563eb; }
-.tb-chip--overdue { --chip: #dc2626; color: #fff !important; background: #dc2626 !important; border-color: #dc2626 !important; animation: overdueBlink 1s ease-in-out infinite; }
-
-.tb-chip--overdue * { color: #fff !important; }
-
-@media (prefers-reduced-motion: reduce) {
-  .tb-chip--overdue { animation: none; }
-}
-@keyframes overdueBlink {
-  0%, 100% {
-    opacity: 1;
-    box-shadow: 0 0 0 0 rgba(220, 38, 38, .35);
-  }
-  50% {
-    opacity: .65;
-    box-shadow: 0 0 0 5px rgba(220, 38, 38, 0);
-  }
-}
-.tb-chip--overdue { animation: overdueBlink 1s ease-in-out infinite; }
+.tb-chip--overdue { --chip: #dc2626; }
 .tb-chip--qc { --chip: #7c3aed; }
 .tb-chip--pending { --chip: #d97706; }
 .tb-chip--approved { --chip: #059669; }
@@ -123,11 +106,17 @@ html[data-theme='dark'] .tb { --tb-bg: #1b1d22; }
 .team-people { display: flex; flex-wrap: wrap; gap: 8px; }
 .bc-list .task-cards { max-height: none; overflow: visible; }
 .team-task .task-card { cursor: default; }
+
 .workflow { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 0; counter-reset: step; }
 .workflow__step { counter-increment: step; border: 1px solid rgba(128, 128, 128, .35); border-radius: 999px; padding: 4px 10px; font-size: 12px; }
 .workflow__step::before { content: counter(step) '. '; }
 .workflow__step--now { border-color: currentColor; font-weight: 700; }
+
 .finish { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
 .tat-warning { margin: 0; padding: 8px 12px; border: 1px solid #F97316; border-radius: 8px; color: #F97316; font-size: 13px; }
+
 .modal__header-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; }
 .modal__header-actions .btn-start-task:disabled { opacity: .45; cursor: not-allowed; }
+
+.step-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.step-actions p { flex-basis: 100%; margin: 0; }
