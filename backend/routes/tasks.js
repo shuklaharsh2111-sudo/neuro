@@ -217,11 +217,16 @@ async function cleanMembers(v) {
 // A brand with a Scope of Work needs a task type from it.
 async function checkTaskType(companyId, type) {
   const scope = scopeOf(await Company.findById(companyId).select('accounts'))
-  if (!scope.length && !type?.service) return
-  if (!scope.some((s) => s.service === type?.service && s.platform === type?.platform)) {
-    throw bad('Choose a task type from the brand’s scope of work')
-  }
+  if (!scope.length && !type?.service) return []
+  const match = scope.find((s) => s.service === type?.service && s.platform === type?.platform)
+  if (!match) throw bad('Choose a task type from the brand’s scope of work')
+  return match.departments.map((name) => ({ name }))
 }
+
+// What a verification applies to. If the attachments change, it no longer counts.
+const workKey = (task) => JSON.stringify((task.deliverables || []).map((_, i) =>
+  [task.submissions?.[i]?.files || [], task.submissions?.[i]?.links || []]))
+const isVerified = (task, d) => Boolean(d.verifiedWork) && d.verifiedWork === workKey(task)
 
 async function readFields(body = {}) {
   const f = {}
@@ -392,7 +397,8 @@ export function deriveStatus(task) {
   const allApproved = items.every((d) =>
     d.keys.every((key) => REVIEW_ROLES.every((role) => d.reviews[key]?.[role] === 'approved'))
   )
-  return allApproved ? 'approved' : 'completed'
+  const verified = (task.departments || []).every((d) => isVerified(task, d))
+  return allApproved && verified ? 'approved' : 'completed'
 }
 
 const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '')
@@ -402,6 +408,10 @@ export const serializeTask = (t) => ({
   title: t.title,
   objective: t.objective || '',
   taskType: { service: t.taskType?.service || '', platform: t.taskType?.platform || '' },
+  departments: (t.departments || []).map((d) => {
+    const verified = isVerified(t, d)
+    return { name: d.name, verified, verifiedBy: verified ? d.verifiedBy : '' }
+  }),
   description: t.description || '',
   status: t.status,
   dueDate: iso(t.dueDate),
@@ -442,11 +452,13 @@ export const serializeTask = (t) => ({
 
 // People who can be added to a task.
 router.get('/team', async (req, res) => {
-  const users = await User.find({ isActive: { $ne: false } }).select('name manager employment.type employment.reportingManager').sort({ name: 1 })
+  const users = await User.find({ isActive: { $ne: false } }).select('name role manager employment').sort({ name: 1 })
   const list = users.map((u) => ({
     id: String(u._id),
     name: u.name,
     isIntern: u.employment?.type === 'Internship',
+    // Set for department managers only, so a task can be routed to them.
+    managesDepartment: isManager(u) ? u.employment.department.trim() : '',
     // Reporting Manager as set on the user's profile (older accounts may only have `manager`).
     manager: String(u.employment?.reportingManager || u.manager || ''),
   }))
@@ -520,7 +532,7 @@ router.post('/', async (req, res) => {
 
   const fields = await readFields(body)
   requireBrief(fields)
-  await checkTaskType(body.company, fields.taskType)
+  fields.departments = await checkTaskType(body.company, fields.taskType)
   const draft = { assignedTo: req.user._id, members: [], deliverableMeta: [] }
   const task = await Task.create({
     ...withAssignees(draft, fields),
@@ -544,7 +556,7 @@ router.patch('/:id', async (req, res) => {
   // A changed task type must be in the brand's scope. An unchanged one stays, even if the scope was edited.
   const typeChanged = fields.taskType &&
     (fields.taskType.service !== (task.taskType?.service || '') || fields.taskType.platform !== (task.taskType?.platform || ''))
-  if (typeChanged) await checkTaskType(fields.company || task.company, fields.taskType)
+  if (typeChanged) fields.departments = await checkTaskType(fields.company || task.company, fields.taskType)
 
   // Only the deliverable's owner, the task owner/creator or an admin may hand a
   // deliverable to an intern (or take it back).
@@ -610,6 +622,35 @@ router.post('/:id/start', async (req, res) => {
     task.status = deriveStatus(task)
     await task.save()
   }
+  await task.populate('assignedTo members', PEOPLE_FIELDS)
+  res.json(serializeTask(task))
+})
+
+// A department signs off the submitted work. Departments verify one after another.
+router.post('/:id/verify', async (req, res) => {
+  if (!validId(req.params.id)) return res.status(404).json({ message: 'Task not found' })
+  const isAdmin = ['admin', 'superadmin'].includes(req.user.role)
+  const task = await Task.findOne({ _id: req.params.id, ...(isAdmin ? {} : visibleTo(req.user)) })
+  if (!task) return res.status(404).json({ message: 'Task not found' })
+
+  const departments = task.departments || []
+  const index = departments.findIndex((d) => d.name === req.body?.department)
+  if (index < 0) return res.status(400).json({ message: 'This department is not part of the task' })
+  const own = isManager(req.user) &&
+    req.user.employment.department.trim().toLowerCase() === departments[index].name.toLowerCase()
+  if (!isAdmin && !own) {
+    return res.status(403).json({ message: `Only the ${departments[index].name} manager can verify this` })
+  }
+  if (!['completed', 'approved'].includes(deriveStatus(task))) {
+    return res.status(400).json({ message: 'Start the task and attach every deliverable first' })
+  }
+  if (!departments.slice(0, index).every((d) => isVerified(task, d))) {
+    return res.status(400).json({ message: 'An earlier department has not verified yet' })
+  }
+  task.departments = departments.map((d, i) =>
+    i === index ? { name: d.name, verifiedBy: req.user.name, verifiedWork: workKey(task) } : d)
+  task.status = deriveStatus(task)
+  await task.save()
   await task.populate('assignedTo members', PEOPLE_FIELDS)
   res.json(serializeTask(task))
 })

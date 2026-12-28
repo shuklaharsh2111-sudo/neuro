@@ -9,7 +9,13 @@ export function scopeOf(brand) {
       const key = `${service}|${platform}`
       // TAT in days; if the same pair is listed twice, the longer one wins.
       const tat = Math.max(Math.ceil(Number(row?.tat) || 0), found.get(key)?.tat || 0)
-      found.set(key, { service, platform, tat })
+      // Departments that verify this type, in order. Rows saved earlier have a single `department`.
+      const departments = [...new Set([
+        ...(found.get(key)?.departments || []),
+        ...[].concat(row?.departments?.length ? row.departments : row?.department || [])
+          .map((d) => String(d).trim()).filter(Boolean),
+      ])]
+      found.set(key, { service, platform, departments, tat })
     }
   }
   return [...found.values()]
