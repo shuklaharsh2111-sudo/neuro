@@ -1,1 +1,3 @@
 Get-ChildItem -Recurse -Force -Exclude node_modules | Where-Object { $_.FullName -notmatch '\\(node_modules|\.git)\\' } | ForEach-Object { $_.FullName }
+
+Get-ChildItem frontend/src -Recurse -File -Include *.jsx,*.js | Select-String -Pattern 'your_text' | Select-Object Path,LineNumber,Line

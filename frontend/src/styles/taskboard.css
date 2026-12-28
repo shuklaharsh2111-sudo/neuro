@@ -16,8 +16,16 @@
 .tb-chip--new { --chip: #64748b; }
 .tb-chip--wip { --chip: #2563eb; }
 .tb-chip--overdue { --chip: #dc2626; }
+.tb-chip--overdue { --chip: #dc2626; color: #fff !important; background: #dc2626 !important; border-color: #dc2626 !important; animation: overdueBlink 1s ease-in-out infinite; }
+.tb-chip--overdue * { color: #fff !important; }
+@media (prefers-reduced-motion: reduce) { .tb-chip--overdue { animation: none; } }
+@keyframes overdueBlink {
+  0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(220, 38, 38, .35); }
+  50% { opacity: .65; box-shadow: 0 0 0 5px rgba(220, 38, 38, 0); }
+}
+.tb-chip--overdue { animation: overdueBlink 1s ease-in-out infinite; }
 .tb-chip--qc { --chip: #7c3aed; }
-.tb-chip--pending { --chip: #d97706; }
+.tb-chip--pending { --chip: #d97706; }  
 .tb-chip--approved { --chip: #059669; }
 .tb-chip--rejected { --chip: #e11d48; }
 .tb-chip--revision { --chip: #ea580c; }
@@ -120,3 +128,6 @@ html[data-theme='dark'] .tb { --tb-bg: #1b1d22; }
 
 .step-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
 .step-actions p { flex-basis: 100%; margin: 0; }
+/* Workforce Performance dotted movement trails */
+.pz-trail { fill: none; stroke: #8b91c9; stroke-width: 2; stroke-dasharray: 1 7; stroke-linecap: round; opacity: 0.85; }
+.pz-dot { stroke: #fff; stroke-width: 2; }

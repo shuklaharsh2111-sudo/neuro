@@ -1,0 +1,44 @@
+
+.hr-workforce-performance {
+  --hrp-bg: #ffffff;
+  --hrp-surface: #f8f9ff;
+  --hrp-text: #252b45;
+  --hrp-muted: #7b8199;
+  --hrp-border: #e5e7f2;
+  --hrp-trail: #8b91c9;
+  --hrp-trail-glow: rgba(139, 145, 201, 0.18);
+  color: var(--hrp-text);
+}
+
+.dark .hr-workforce-performance,
+[data-theme="dark"] .hr-workforce-performance,
+.theme-dark .hr-workforce-performance {
+  --hrp-bg: #151827;
+  --hrp-surface: #1d2235;
+  --hrp-text: #edf0ff;
+  --hrp-muted: #a1a8c2;
+  --hrp-border: #343a52;
+  --hrp-trail: #b8a9ed;
+  --hrp-trail-glow: rgba(184, 169, 237, 0.2);
+}
+
+.hr-workforce-performance .pz-trail {
+  fill: none;
+  stroke: var(--hrp-trail);
+  stroke-width: 2.2;
+  stroke-dasharray: 1 7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.95;
+  filter: drop-shadow(0 0 3px var(--hrp-trail-glow));
+}
+
+.hr-workforce-performance .pz-dot {
+  stroke: var(--hrp-bg);
+  stroke-width: 2.5;
+}
+
+.hr-workforce-performance .pz-trail,
+.hr-workforce-performance .pz-dot {
+  transition: stroke 0.25s ease, opacity 0.25s ease;
+}

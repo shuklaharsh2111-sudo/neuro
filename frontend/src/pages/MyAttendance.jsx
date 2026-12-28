@@ -298,20 +298,7 @@ function CurrentView({ data }) {
   if (!data) return <div className="my-att-empty">No attendance data available.</div>
   return (
     <>
-      <div className="my-att-summary">
-        <div className="my-att-summary-card">
-          <div><small>Today</small><strong>{formatDate(data.date)}</strong></div>
-        </div>
-        <div className="my-att-summary-card">
-          <div><small>Working Hours</small><strong>{data.workingHours}</strong></div>
-        </div>
-        <div className="my-att-summary-card">
-          <div><small>First Login</small><strong>{data.loginTime}</strong></div>
-        </div>
-        <div className="my-att-summary-card">
-          <div><small>Last Logout</small><strong>{data.logoutTime}</strong></div>
-        </div>
-      </div>
+
 
       <section className="my-att-card">
         <div className="my-att-section-head">
