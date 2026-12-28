@@ -1,6 +1,24 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import axios from 'axios'
-import { X, RotateCcw, FileText, Upload, MessageSquare, Plus, Paperclip, UserPlus, Check, ChevronDown, Link2, Play, Eye, EyeOff, Maximize2, Download, Crown, } from 'lucide-react'
+import {
+  X,
+  RotateCcw,
+  FileText,
+  Upload,
+  MessageSquare,
+  Plus,
+  Paperclip,
+  UserPlus,
+  Check,
+  ChevronDown,
+  Link2,
+  Play,
+  Eye,
+  EyeOff,
+  Maximize2,
+  Download,
+  Crown,
+} from 'lucide-react'
 import { alignMeta } from './DeliverablesTable'
 import FilePreview, { InlinePreview, fileUrl, fmtSize, previewKind } from './FilePreview'
 import { getAutoPriority, daysRemaining } from '../data/dashboardData'
@@ -560,8 +578,10 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
   const departmentsOf = (value) => (scope || []).find((s) => `${s.service}|${s.platform}` === value)?.departments || []
   // The saved task's verification list; refreshed from every server reply.
   const [flow, setFlow] = useState(task?.departments || [])
+  const [savedType, setSavedType] = useState(init.taskType)
   const sync = (saved) => {
     setStatus(saved.status)
+    setSavedType(saved.taskType?.service ? `${saved.taskType.service}|${saved.taskType.platform || ''}` : '')
     setFlow(saved.departments || [])
   }
   // TAT: how many days this type of task usually takes (set in the brand's Scope of Work).
@@ -594,6 +614,8 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
   const [teamMembers, setTeamMembers] = useState([])
+  // Saved task: its own department list. New task or a changed type: preview from the scope.
+  const steps = taskId && taskType === savedType ? flow : departmentsOf(taskType).map((name) => ({ name }))
   const routed = useRef([]) // members added automatically by the task type
   const managersOf = (dept) =>
     teamMembers.filter((m) => m.managesDepartment?.toLowerCase() === dept.toLowerCase())
@@ -1097,13 +1119,9 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                       <option key={value} value={value}>{typeLabel(value)}</option>
                     ))}
                   </select>
-                  {taskType && (
+                  {teamMembers.length > 0 && departmentsOf(taskType).some((d) => !managersOf(d).length) && (
                     <em className="field__hint">
-                      {departmentsOf(taskType).length
-                        ? `Departments: ${departmentsOf(taskType).join(' → ')}`
-                        : 'No department set for this task type in the scope of work.'}
-                      {teamMembers.length > 0 && departmentsOf(taskType).some((d) => !managersOf(d).length) &&
-                        ` (no manager for ${departmentsOf(taskType).filter((d) => !managersOf(d).length).join(', ')})`}
+                      No manager for {departmentsOf(taskType).filter((d) => !managersOf(d).length).join(', ')}. Assign members yourself.
                     </em>
                   )}
                   {(errors.taskType || scopeError) && <em className="field__error">{errors.taskType || scopeError}</em>}
@@ -1148,36 +1166,30 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                 {taskType && (
                   <div className="field">
                     <span>Workflow</span>
-                    <ol className="workflow">
-                      {Object.entries(STATUS_LABEL).map(([key, label]) => (
-                        <li key={key} className={key === status ? 'workflow__step workflow__step--now' : 'workflow__step'}>
-                          {label}
-                        </li>
-                      ))}
-                    </ol>
-                    <em className="field__hint">Review order: {REVIEWERS.map((r) => r.label).join(' → ')}</em>
+                    {steps.length ? (
+                      <ol className="workflow">
+                        {steps.map((d, i) => {
+                          const current = !d.verified && steps.slice(0, i).every((x) => x.verified)
+                          const canVerify = current && !readOnly && ['completed', 'approved'].includes(status) &&
+                            flow.length > 0 && taskType === savedType &&
+                            (['admin', 'superadmin'].includes(user?.role) || managersOf(d.name).some((m) => m.id === user?.id))
+                          return (
+                            <li key={d.name} className={current ? 'workflow__step workflow__step--now' : 'workflow__step'}
+                              title={d.verified ? `Verified by ${d.verifiedBy}` : 'Pending'}>
+                              {d.verified ? '✓ ' : ''}{d.name}
+                              {canVerify && (
+                                <> <button type="button" className="link-btn" onClick={() => verify(d.name)}>Verify</button></>
+                              )}
+                            </li>
+                          )
+                        })}
+                      </ol>
+                    ) : (
+                      <em className="field__hint">No departments set for this task type in the scope of work.</em>
+                    )}
                   </div>
                 )}
 
-
-                {flow.length > 0 && (
-                  <div className="field">
-                    <span>Department verification</span>
-                    {flow.map((d, i) => {
-                      const mine = ['admin', 'superadmin'].includes(user?.role) ||
-                        managersOf(d.name).some((m) => m.id === user?.id)
-                      const ready = ['completed', 'approved'].includes(status) && flow.slice(0, i).every((x) => x.verified)
-                      return (
-                        <div key={d.name}>
-                          {i + 1}. {d.name}: {d.verified ? `Verified by ${d.verifiedBy}` : 'Pending'}{' '}
-                          {!d.verified && mine && ready && !readOnly && (
-                            <button type="button" className="link-btn" onClick={() => verify(d.name)}>Verify</button>
-                          )}
-                        </div>
-                      )
-                    })}
-                  </div>
-                )}
 
                 {/* Assigned members */}
                 <div className="brief__line">
