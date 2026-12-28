@@ -8,23 +8,17 @@ const getUserId = value => {
 
 export const isMine = (task, user) => {
   if (!task || !user) return false
-
   if (user.role === 'superadmin') return Boolean(task.superAdmin)
 
-  const id = getUserId(user.id || user._id)
+  const id = getUserId(user._id || user.id)
   if (!id) return false
 
-  const assignedTo = getUserId(task.assignedTo)
-
-  const isMember = (task.members || []).some(
-    member => getUserId(member) === id
-  )
-
-  const isDeliverableOwner = (task.deliverableMeta || []).some(
-    deliverable =>
+  return (
+    getUserId(task.assignedTo) === id ||
+    (task.members || []).some(member => getUserId(member) === id) ||
+    (task.deliverableMeta || []).some(deliverable =>
       getUserId(deliverable.owner) === id ||
       getUserId(deliverable.intern) === id
+    )
   )
-
-  return assignedTo === id || isMember || isDeliverableOwner
 }

@@ -4,6 +4,7 @@ import axios from 'axios'
 import { getTaskHealth } from '../../data/dashboardData'
 import { isMine } from '../../utils/myTasks'
 import '../../styles/taskboard.css'
+import '../../styles/hremp_perf.css'
 
 const ROW = 58
 const STORE = 'neuro.workforceZoneTrail'
@@ -60,21 +61,26 @@ export default function WorkforcePerformance({ users = [] }) {
     useEffect(() => {
         let cancelled = false
 
+
         const loadTasks = async () => {
             try {
-                const { data } = await axios.get('/api/tasks', { withCredentials: true })
+                const { data } = await axios.get('/api/tasks/workforce', {
+                    withCredentials: true,
+                })
+
                 if (!cancelled) {
                     setTasks(Array.isArray(data) ? data : [])
                     setError('')
                 }
             } catch (err) {
                 if (!cancelled) {
-                    setError(err.response?.data?.message || 'Could not load workforce tasks.')
+                    setError(err.response?.data?.message || err.message || 'Could not load workforce tasks.')
                 }
             } finally {
                 if (!cancelled) setLoading(false)
             }
         }
+
 
         loadTasks()
         const timer = setInterval(loadTasks, REFRESH_MS)
@@ -86,7 +92,7 @@ export default function WorkforcePerformance({ users = [] }) {
     }, [])
 
     const people = useMemo(() => users.map((user, index) => {
-        const userId = String(user.id || user._id || '')
+        const userId = String(user._id || user.id || '')
         const userTasks = tasks.filter(task => isMine(task, user))
         const health = getTaskHealth(userTasks)
         const zone = ZONES.findIndex(item => item.key === health.key)

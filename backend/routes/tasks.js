@@ -524,6 +524,32 @@ router.get('/department', async (req, res) => {
   })
 })
 
+// HR workforce performance: return only fields needed for employee zone calculation.
+router.get('/workforce', async (req, res) => {
+  const role = String(req.user.role || '').toLowerCase()
+
+  if (!['hr', 'admin', 'superadmin'].includes(role)) {
+    return res.status(403).json({ message: 'Not authorized to view workforce performance' })
+  }
+
+  const tasks = await Task.find({})
+    .select('status dueDate assignedTo members deliverableMeta superAdmin')
+    .lean()
+
+  res.json(tasks.map(task => ({
+    id: String(task._id),
+    status: task.status,
+    dueDate: iso(task.dueDate),
+    assignedTo: idOf(task.assignedTo),
+    members: (task.members || []).map(idOf),
+    deliverableMeta: (task.deliverableMeta || []).map(item => ({
+      owner: item?.owner || '',
+      intern: item?.intern || '',
+    })),
+    superAdmin: Boolean(task.superAdmin),
+  })))
+})
+
 router.get('/', async (req, res) => {
   const isAdmin = ['admin', 'superadmin'].includes(String(req.user.role || '').toLowerCase())
   const filter = isAdmin ? {} : visibleTo(req.user)
