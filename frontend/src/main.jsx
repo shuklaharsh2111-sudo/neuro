@@ -16,6 +16,7 @@ import HrEmployees from './pages/hr/HrEmployees.jsx'
 import HrRecruitment from './pages/hr/HrRecruitment.jsx'
 import HrBaseSkills from './pages/hr/HrBaseSkills.jsx'
 import SuperAdminPanel from './pages/SuperAdminPanel.jsx'
+import HrWorkforcePerformance from './pages/hr/HrWorkforcePerformance'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
@@ -37,6 +38,7 @@ createRoot(document.getElementById('root')).render(
           <Route path="attendance" element={<AttendancePage base="/api/hr/attendance" />} />
           <Route path="recruitment" element={<HrRecruitment />} />
           <Route path="base-skills" element={<HrBaseSkills />} />
+          <Route path="performance" element={<HrWorkforcePerformance />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
