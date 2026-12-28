@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { getBrandHealth, getCompanyOverdueTasks } from '../data/dashboardData'
+import { getTaskHealth, getCompanyOverdueTasks } from '../data/dashboardData'
+import { isMine } from '../utils/myTasks'
 import NewTaskModal from './NewTaskModal'
 import TaskCards from './TaskCards'
 
@@ -16,6 +17,12 @@ const readTrail = () => {
   try { return JSON.parse(localStorage.getItem(STORE)) || {} } catch { return {} }
 }
 
+function Avatar({ user }) {
+  return user.avatar
+    ? <img className="pz-logo" src={user.avatar} alt="" />
+    : <span className="pz-logo" style={{ background: '#475569' }}>{(user.name || '?').slice(0, 1).toUpperCase()}</span>
+}
+
 function Logo({ company }) {
   return company.logo
     ? <img className="pz-logo" src={company.logo} alt="" />
@@ -25,12 +32,14 @@ function Logo({ company }) {
 export default function PerformanceZone({ user, companies, tasks, onTaskSaved }) {
   const [open, setOpen] = useState(null) // { task, company }
   const [trail, setTrail] = useState(readTrail) // brand id -> { from, to }
-  const brands = companies
-    .map(company => ({ company, health: getBrandHealth(tasks, company.id) }))
-    .map(b => ({ ...b, zone: ZONES.findIndex(z => z.key === b.health.key) }))
-    .filter(b => b.zone >= 0)
+  // Only the signed-in person's tasks count here, not the whole company's.
+  const own = tasks.filter(t => isMine(t, user))
+  const id = String(user.id || user._id)
+  const health = getTaskHealth(own)
+  const zone = ZONES.findIndex(z => z.key === health.key)
+  const people = zone >= 0 ? [{ id, health, zone }] : [] // no tasks -> no badge
   const overdue = companies
-    .flatMap(company => getCompanyOverdueTasks(tasks, company.id).map(task => ({ task, company })))
+    .flatMap(company => getCompanyOverdueTasks(own, company.id).map(task => ({ task, company })))
     .sort((a, b) => b.task.daysLate - a.task.daysLate)
 
   // Reload from the backend so profiles move when the data changes.
@@ -41,19 +50,19 @@ export default function PerformanceZone({ user, companies, tasks, onTaskSaved })
     return () => clearInterval(timer)
   }, [])
 
-  // Remember where each brand was, to draw its trail after it changes zone.
-  const changed = brands.filter(b => trail[b.company.id]?.to !== b.zone)
+  // Remember the previous zone, to draw the trail after it changes.
+  const changed = people.filter(b => trail[b.id]?.to !== b.zone)
   if (changed.length) {
     const next = { ...trail }
-    changed.forEach(b => { next[b.company.id] = { from: trail[b.company.id]?.to ?? b.zone, to: b.zone } })
+    changed.forEach(b => { next[b.id] = { from: trail[b.id]?.to ?? b.zone, to: b.zone } })
     setTrail(next)
   }
   useEffect(() => {
     try { localStorage.setItem(STORE, JSON.stringify(trail)) } catch { /* storage unavailable */ }
   }, [trail])
 
-  const rows = brands.map((b, i) => {
-    const from = trail[b.company.id]?.from ?? b.zone
+  const rows = people.map((b, i) => {
+    const from = trail[b.id]?.from ?? b.zone
     return { ...b, from, y: i * ROW + ROW / 2 }
   })
   const height = Math.max(rows.length * ROW, 200)
@@ -62,8 +71,8 @@ export default function PerformanceZone({ user, companies, tasks, onTaskSaved })
     <div className="pz">
       <div className="pz-col">
         <header className="pz-title">
-          <h2>Performance Zone</h2>
-          <span className="pz-pill">{rows.length} profiles</span>
+          <h2>My Performance Zone</h2>
+          <span className="pz-pill">{own.length} tasks</span>
           <span className="pz-legend">
             {ZONES.map(z => <span key={z.key}><i style={{ background: z.color }} />{z.name}</span>)}
           </span>
@@ -81,20 +90,20 @@ export default function PerformanceZone({ user, companies, tasks, onTaskSaved })
             <div className="pz-plot" style={{ height }}>
               <svg viewBox={`0 0 100 ${height}`} preserveAspectRatio="none" aria-hidden="true">
                 {rows.filter(r => r.from !== r.zone).map(r => (
-                  <path key={`${r.company.id}-${r.from}-${r.zone}`} className="pz-trail" stroke={ZONES[r.zone].color}
+                  <path key={`${r.id}-${r.from}-${r.zone}`} className="pz-trail" stroke={ZONES[r.zone].color}
                     d={`M ${centre(r.from) - 9} ${r.y - 8} Q ${(centre(r.from) + centre(r.zone)) / 2} ${r.y + 10} ${centre(r.zone)} ${r.y}`} />
                 ))}
               </svg>
               {rows.map(r => (
-                <div key={r.company.id}>
+                <div key={r.id}>
                   {r.from !== r.zone && (
                     <i className="pz-dot" style={{ background: ZONES[r.zone].color, left: `${centre(r.from) - 9}%`, top: r.y - 8 }} />
                   )}
                   <div className="pz-badge" title={r.health.detail}
                     style={{ '--zone': ZONES[r.zone].color, left: `${centre(r.zone)}%`, top: r.y }}>
-                    <Logo company={r.company} />
+                    <Avatar user={user} />
                     <span>
-                      <strong>{r.company.name}</strong>
+                      <strong>{user.name}</strong>
                       <small>{r.from !== r.zone ? `${ZONES[r.from].name} → ${ZONES[r.zone].name}` : ZONES[r.zone].name}</small>
                     </span>
                   </div>
@@ -102,7 +111,7 @@ export default function PerformanceZone({ user, companies, tasks, onTaskSaved })
               ))}
             </div>
           </div>
-          <footer className="pz-foot"><span>Updates automatically from task data.</span><span>Live trail history</span></footer>
+          <footer className="pz-foot"><span>Based only on your own tasks.</span><span>Live trail history</span></footer>
         </section>
       </div>
 

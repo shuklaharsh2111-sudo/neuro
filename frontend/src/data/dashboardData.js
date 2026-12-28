@@ -89,7 +89,11 @@ export const HEALTH_META = {
 // Red:    3+ overdue tasks, or 40%+ of the open tasks are overdue.
 // Grey:   the brand has no tasks yet.
 export function getBrandHealth(list, companyId) {
-  const mine = list.filter((t) => t.company === companyId)
+  return getTaskHealth(list.filter((t) => t.company === companyId))
+}
+
+// The same rules for any set of tasks, e.g. one person's.
+export function getTaskHealth(mine) {
   const open = mine.filter(isOpen)
   const overdue = open.filter((t) => t.dueDate && daysRemaining(t.dueDate) < 0).length
   const dueSoon = open.filter((t) => {
