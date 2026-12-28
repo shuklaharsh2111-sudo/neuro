@@ -12,7 +12,7 @@ import { protect } from '../middleware/auth.js'
 import { superAdminConfig } from '../utils/superAdmin.js'
 import { isManager, canJoinTeam } from '../utils/managers.js'
 import { scopeOf } from '../utils/scope.js'
-import { isBrandRestricted, assignedBrandKeys, brandKey, MAX_CS_BRANDS, isClientServicingDept } from '../utils/clientServicing.js'
+import { isBrandRestricted, assignedBrandKeys, brandKey, MAX_CS_BRANDS } from '../utils/clientServicing.js'
 
 const router = Router()
 router.use(protect)
@@ -223,18 +223,18 @@ async function cleanMembers(v) {
 // Turns a request body into fields to save. Only keys that were sent are included,
 // so PATCH can update one thing without wiping the rest.
 // Anyone put on a task gets its brand, so the brand shows in their Task Management.
-// Client Servicing keeps its brand limit: someone already at it is left unchanged.
+// This applies to managers and members alike, up to 5 brands; anyone already at 5 is left unchanged.
 async function giveBrandToAssignees(task) {
   const brand = await Company.findById(task.company).select('name')
   if (!brand) return
   const ids = [task.assignedTo, ...(task.members || []),
     ...(task.deliverableMeta || []).flatMap((m) => [m?.owner, m?.intern])].filter(Boolean).map(idOf).filter(validId)
   const users = await User.find({ _id: { $in: ids }, role: { $nin: ['admin', 'superadmin'] } })
-    .select('employment.department responsibilities.assignedBrands')
+    .select('responsibilities.assignedBrands')
   for (const user of users) {
     const keys = assignedBrandKeys(user)
     if (keys.includes(brandKey(brand.name))) continue
-    if (isClientServicingDept(user.employment?.department) && keys.length >= MAX_CS_BRANDS) continue
+    if (keys.length >= MAX_CS_BRANDS) continue
     await User.updateOne({ _id: user._id }, { $addToSet: { 'responsibilities.assignedBrands': brand.name } })
   }
 }
