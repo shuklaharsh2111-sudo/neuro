@@ -4,7 +4,6 @@ import axios from 'axios'
 import { getTaskHealth } from '../../data/dashboardData'
 import { isMine } from '../../utils/myTasks'
 import '../../styles/taskboard.css'
-import '../../styles/hremp_perf.css'
 
 const ROW = 58
 const STORE = 'neuro.workforceZoneTrail'
