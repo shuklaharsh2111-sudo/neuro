@@ -616,17 +616,14 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
   const [teamMembers, setTeamMembers] = useState([])
   // Saved task: its own department list. New task or a changed type: preview from the scope.
   const steps = taskId && taskType === savedType ? flow : departmentsOf(taskType).map((name) => ({ name }))
-  const routed = useRef([]) // members added automatically by the task type
   const managersOf = (dept) =>
     teamMembers.filter((m) => m.managesDepartment?.toLowerCase() === dept.toLowerCase())
-  // Picking a task type adds each department's manager, replacing the previously routed ones.
-  const pickTaskType = (value) => {
-    setTaskType(value)
-    const kept = members.filter((m) => !routed.current.includes(m.id))
-    const added = departmentsOf(value).flatMap(managersOf).filter((m) => !kept.some((k) => k.id === m.id))
-    routed.current = added.map((m) => m.id)
-    setMembers([...kept, ...added.map((m) => ({ id: m.id, name: m.name }))])
-  }
+  // With departments on the task type, offer only their managers. People already on the task stay
+  // listed so they can be removed. With no department (or no manager for any), offer everyone.
+  const deptManagers = departmentsOf(taskType).flatMap(managersOf)
+  const memberOptions = deptManagers.length
+    ? teamMembers.filter((m) => deptManagers.includes(m) || members.some((x) => x.id === m.id))
+    : teamMembers
   // Attachments on the description (client's brief): upload button + preview, like the reference files.
   const desc = useBriefFiles({
     route: 'description-files',
@@ -1108,7 +1105,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                   <span>Task type{typeOptions.length ? ' *' : ''}</span>
                   <select
                     value={taskType}
-                    onChange={(e) => pickTaskType(e.target.value)}
+                    onChange={(e) => setTaskType(e.target.value)}
                     className={errors.taskType ? 'input--error' : ''}
                     disabled={!typeOptions.length}
                   >
@@ -1214,7 +1211,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
 
                 {panel === 'members' && (
                   <div className="due-section member-menu" role="group" aria-label="Members assigned">
-                    {teamMembers.map((m) => {
+                    {memberOptions.map((m) => {
                       const checked = members.some((x) => x.id === m.id)
                       return (
                         <label
