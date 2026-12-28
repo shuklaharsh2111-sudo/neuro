@@ -2,7 +2,6 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import axios from 'axios'
 import {
   X,
-  RotateCcw,
   FileText,
   Upload,
   MessageSquare,
@@ -80,103 +79,6 @@ function NumberedList({ items, setItems, placeholder, minRows, addLabel, allowAd
     </div>
   )
 }
-// QC, Management and the Client each review every submitted attachment.
-const REVIEWERS = [
-  { id: 'qc', label: 'QC' },
-  { id: 'mgmt', label: 'Management' },
-  { id: 'client', label: 'Client' },
-]
-function reviewSummary(value = {}) {
-  const approved = REVIEWERS.filter((r) => value[r.id] === 'approved')
-  const rejected = REVIEWERS.filter((r) => value[r.id] === 'rejected')
-  const revision = REVIEWERS.filter((r) => value[r.id] === 'revision')
-  if (rejected.length) return { tone: 'bad', text: `Rejected by ${rejected.map((r) => r.label).join(', ')}` }
-  if (revision.length) {
-    return { tone: 'rev', text: `Revision requested by ${revision.map((r) => r.label).join(', ')}` }
-  }
-  if (approved.length === REVIEWERS.length) return { tone: 'good', text: 'Approved by all' }
-  if (approved.length) {
-    return {
-      tone: 'mid',
-      text: `${approved.length} of ${REVIEWERS.length} approved (${approved.map((r) => r.label).join(', ')})`,
-    }
-  }
-  return { tone: 'none', text: 'Awaiting review' }
-}
-// Management and the Client can only act once QC has approved the attachment.
-const needsQc = (role) => role === 'mgmt' || role === 'client'
-function ReviewBar({ value = {}, onChange, myRoles = [], canReview = true }) {
-  const summary = reviewSummary(value)
-  const statusText = { approved: 'Approved', rejected: 'Rejected', revision: 'Revision', pending: 'Pending' }
-  return (
-    <div className="review">
-      <div className="review__bar" role="img" aria-label={summary.text}>
-        {REVIEWERS.map((r) => (
-          <span key={r.id} className={`review__seg review__seg--${value[r.id] || 'pending'}`} />
-        ))}
-      </div>
-      <div className={`review__summary review__summary--${summary.tone}`}>{summary.text}</div>
-      <div className="review__people">
-        {REVIEWERS.map((r) => {
-          const state = value[r.id] || 'pending'
-          const mine = myRoles.includes(r.id) && canReview
-          const waitingForQc = needsQc(r.id) && value.qc !== 'approved'
-          return (
-            <div
-              key={r.id}
-              className={`review__person review__person--${state}${mine ? ' review__person--mine' : ''}`}
-            >
-              <span className="review__name">
-                {r.label}
-                <small>{mine ? 'You' : statusText[state]}</small>
-              </span>
-              {mine && waitingForQc && <em className="review__wait">Needs QC approval first</em>}
-              {mine && !waitingForQc && (
-                <div className="review__btns">
-                  <button
-                    type="button"
-                    className="review__btn review__btn--approve"
-                    aria-pressed={state === 'approved'}
-                    aria-label={`${r.label}: approve`}
-                    title="Approve"
-                    onClick={() => onChange(r.id, 'approved')}
-                  >
-                    <Check size={13} />
-                  </button>
-                  <button
-                    type="button"
-                    className="review__btn review__btn--reject"
-                    aria-pressed={state === 'rejected'}
-                    aria-label={`${r.label}: reject`}
-                    title="Reject"
-                    onClick={() => onChange(r.id, 'rejected')}
-                  >
-                    <X size={13} />
-                  </button>
-                  <button
-                    type="button"
-                    className="review__btn review__btn--revision"
-                    aria-pressed={state === 'revision'}
-                    aria-label={`${r.label}: request revision`}
-                    title="Request revision"
-                    onClick={() => onChange(r.id, 'revision')}
-                  >
-                    <RotateCcw size={12} /> Revision
-                  </button>
-                </div>
-              )}
-              {!mine && state !== 'pending' && (
-                <span className={`review__mark review__mark--${state}`}>
-                  {state === 'approved' ? <Check size={13} /> : state === 'revision' ? <RotateCcw size={12} /> : <X size={13} />}
-                </span>
-              )}
-            </div>
-          )
-        })}
-      </div>
-    </div>
-  )
-}
 // Attach files and/or paste links. Used for the reference and for every deliverable.
 function AttachBox({
   files,
@@ -184,11 +86,8 @@ function AttachBox({
   setFiles,
   setLinks,
   fileLabel,
-  reviews,
-  setReviews,
-  myRoles,
   canUpload = true,
-  canReview = true,
+  fixed = [],
   taskId = null,
   fileMeta = {},
   onUploadFiles = null,
@@ -262,7 +161,7 @@ function AttachBox({
         </p>
       )}
       {(files.length > 0 || links.length > 0) &&
-        (setReviews || onPreview ? (
+        (onPreview ? (
           <ul className="attach-items">
             {[
               ...[...files]
@@ -330,7 +229,7 @@ function AttachBox({
                         </a>
                       </>
                     )}
-                    {canUpload && (
+                    {canUpload && !fixed.includes(item.key) && (
                       <button
                         type="button"
                         className="icon-btn"
@@ -338,32 +237,12 @@ function AttachBox({
                         onClick={() => {
                           if (item.kind === 'file') setFiles((prev) => prev.filter((n) => n !== item.label))
                           else setLinks((prev) => prev.filter((u) => u !== item.label))
-                          setReviews?.((prev) => {
-                            const next = { ...prev }
-                            delete next[item.key]
-                            return next
-                          })
                         }}
                       >
                         <X size={14} />
                       </button>
                     )}
                   </div>
-                  {setReviews && (
-                    <ReviewBar
-                      myRoles={myRoles}
-                      canReview={canReview}
-                      value={(reviews || {})[item.key]}
-                      onChange={(who, status) =>
-                        setReviews((prev) => {
-                          const cur = { ...(prev[item.key] || {}) }
-                          if (cur[who] === status) delete cur[who]
-                          else cur[who] = status
-                          return { ...prev, [item.key]: cur }
-                        })
-                      }
-                    />
-                  )}
                   {isOpen(item) && (
                     <InlinePreview
                       taskId={taskId}
@@ -580,7 +459,9 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
   // The saved task's verification list; refreshed from every server reply.
   const [flow, setFlow] = useState(task?.departments || [])
   const [savedType, setSavedType] = useState(init.taskType)
+  const [qc, setQc] = useState(task?.qc || '') // QC answer on a task without departments
   const sync = (saved) => {
+    setQc(saved.qc || '')
     setStatus(saved.status)
     setSavedType(saved.taskType?.service ? `${saved.taskType.service}|${saved.taskType.platform || ''}` : '')
     setFlow(saved.departments || [])
@@ -632,10 +513,8 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
   // Only the creator, Client Servicing and admins change task details.
   const isAdmin = ['admin', 'superadmin'].includes(user?.role)
   const canEdit = !task || isAdmin || myDept === 'client servicing' || String(task.createdBy) === String(user?.id)
-  // Whose turn it is, and whether Client Servicing QC is still locked.
+  // The department whose turn it is.
   const turn = flow.find((d) => !d.verified)?.name || ''
-  const qcLocked = flow.length > 0 &&
-    (Boolean(turn) || !(isAdmin || myDept === 'client servicing'))
   // The department step that is waiting now, and what this person may do with it.
   const step = taskId && taskType === savedType ? flow.find((d) => !d.verified) : null
   const leadsNow = Boolean(step) && (isAdmin || (isManager(user) && step.name.toLowerCase() === myDept))
@@ -644,12 +523,6 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
     ? 'Every department has already approved this task.'
     : step && !leadsNow ? `This task is with ${step.name} now.`
       : !myTeam.length ? 'No team member is there.' : ''
-  const workDone = ['completed', 'approved'].includes(status)
-  const myRoles = [
-    !qcLocked && 'qc',
-    user?.role === 'admin' && 'mgmt',
-    (!flow.length || isAdmin || myDept === 'client servicing') && 'client',
-  ].filter(Boolean)
   // Attachments on the description (client's brief): upload button + preview, like the reference files.
   const desc = useBriefFiles({
     route: 'description-files',
@@ -822,6 +695,10 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
   }
   const togglePanel = (name) => setPanel((cur) => (cur === name ? null : name))
   const getSub = (i) => submissions[i] || { files: [], links: [], fileMeta: {}, reviews: {}, comments: {} }
+  // Output is ready to send: every deliverable has some, and this department added its own.
+  const readyToSend = status !== 'new' && Boolean(step) && step.hasNewWork !== false &&
+    deliverables.some((d) => d.trim()) &&
+    deliverables.every((d, i) => !d.trim() || getSub(i).files.length + getSub(i).links.length > 0)
   const setSubField = (i, field) => (updater) =>
     setSubmissions((prev) => {
       const cur = prev[i] || { files: [], links: [], fileMeta: {}, reviews: {}, comments: {} }
@@ -1019,9 +896,6 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
         const norm = (x = {}) => ({
           files: x.files || [],
           links: x.links || [],
-          reviews: Object.fromEntries(
-            Object.entries(x.reviews || {}).map(([k, v]) => [k, ['qc', 'mgmt', 'client'].filter((r) => v?.[r]).map((r) => `${r}:${v[r]}`)])
-          ),
         })
         const sent = JSON.stringify(s.map(norm))
         const real = (data.submissions || []).slice(0, s.length)
@@ -1202,31 +1076,11 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                           )
                         })}
                         <li className={flow.length && !turn && status !== 'approved' ? 'workflow__step workflow__step--now' : 'workflow__step'}>
-                          {status === 'approved' ? '✓ ' : ''}Client Servicing QC
+                          {status === 'approved' ? '✓ ' : ''}QC
                         </li>
                       </ol>
                     ) : (
                       <em className="field__hint">No departments set for this task type in the scope of work.</em>
-                    )}
-                    {step && !readOnly && (
-                      <div className="step-actions">
-                        {step.assignee && (
-                          <p className="field__hint">
-                            {step.name}: assigned to {step.assigneeName} · {step.submitted ? 'waiting for manager QC' : 'in progress'}
-                          </p>
-                        )}
-                        {step.assignee === user?.id && !step.submitted && (
-                          workDone
-                            ? <button type="button" className="btn" onClick={() => stepAction('step', { action: 'submit' })}>Send to manager QC</button>
-                            : <p className="field__hint">Start the task and attach every deliverable, then send it for QC.</p>
-                        )}
-                        {leadsNow && workDone && (!step.assignee || step.submitted) && (
-                          <button type="button" className="btn" onClick={() => stepAction('verify', { department: step.name })}>QC approve</button>
-                        )}
-                        {leadsNow && step.submitted && (
-                          <button type="button" className="btn" onClick={() => stepAction('step', { action: 'return' })}>Send back</button>
-                        )}
-                      </div>
                     )}
                   </div>
                 )}
@@ -1433,27 +1287,14 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                         const sub = getSub(i)
                         const meta = deliverableMeta[i] || {}
                         // Only the owner uploads; the owner/intern never review their own work.
-                        const canUpload = meta.owner ? meta.owner === user.id : isLead || (Boolean(turn) && turn.toLowerCase() === myDept) || step?.assignee === user.id
-                        const canReview = user.id !== meta.owner && user.id !== meta.intern
-                        const total = sub.files.length + sub.links.length
-                        const approvedAll = [
-                          ...sub.files.map((n) => `f:${n}`),
-                          ...sub.links.map((u) => `l:${u}`),
-                        ].filter((k) => reviewSummary(sub.reviews[k]).tone === 'good').length
+                        const canUpload = !step?.managerOk &&
+                          (meta.owner ? meta.owner === user.id : isLead || (Boolean(turn) && turn.toLowerCase() === myDept) || step?.assignee === user.id)
                         return (
                           <div key={i} className="deliverable-sub">
                             <h4 className="deliverable-sub__title">
                               <span>
                                 {i + 1}. {d.trim() || `Deliverable ${i + 1}`}
                               </span>
-                              {total > 0 && (
-                                <small
-                                  className={`deliverable-sub__count${approvedAll === total ? ' deliverable-sub__count--done' : ''
-                                    }`}
-                                >
-                                  {approvedAll}/{total} approved
-                                </small>
-                              )}
                             </h4>
                             {(() => {
                               const m = deliverableMeta[i] || {}
@@ -1463,14 +1304,14 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                                   {m.intern && <span>Intern: <b>{nameOf(m.intern) || 'Former member'}</b></span>}
                                   {m.owner && <span>Owner: <b>{nameOf(m.owner) || 'Former member'}</b></span>}
                                   {m.dueDate && (
-                                    <span className={m.dueDate < todayKey && (total === 0 || approvedAll !== total) ? 'dlv-meta__due--late' : ''}>
+                                    <span className={m.dueDate < todayKey && status !== 'approved' ? 'dlv-meta__due--late' : ''}>
                                       Due: <b>{m.dueDate}</b>
                                     </span>
                                   )}
                                 </p>
                               )
                             })()}
-                            {!canUpload && (
+                            {!canUpload && !step?.managerOk && (
                               <p className="dlv-note">
                                 {meta.owner
                                   ? `Only ${nameOf(meta.owner) || 'the owner'} (owner) can upload here.`
@@ -1478,19 +1319,16 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                               </p>
                             )}
                             {canUpload && meta.owner && (
-                              <p className="dlv-note">You are the owner: you upload, QC → Management & Client approve.</p>
+                              <p className="dlv-note">You are the owner: you upload, then it goes to QC.</p>
                             )}
-                            {!canReview && <p className="dlv-note">You can’t review your own deliverable.</p>}
                             <AttachBox
                               files={sub.files}
                               links={sub.links}
                               setFiles={setSubField(i, 'files')}
                               setLinks={setSubField(i, 'links')}
-                              reviews={sub.reviews}
-                              setReviews={setSubField(i, 'reviews')}
-                              myRoles={myRoles}
                               canUpload={canUpload}
-                              canReview={canReview}
+                              fixed={flow.flatMap((x) => x.fixed || [])
+                                .filter((k) => k.startsWith(`${i}:`)).map((k) => k.slice(`${i}:`.length))}
                               taskId={taskId}
                               fileMeta={sub.fileMeta || {}}
                               onUploadFiles={(picked) => uploadFiles(i, picked)}
@@ -1504,6 +1342,51 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                       })}
                     </div>
                   </fieldset>
+                    {step && !readOnly && (
+                      <div className="step-actions">
+                        {step.decision && !step.managerOk && (
+                          <p className="field__error">
+                            {step.decision === 'reject' ? 'Rejected' : 'Revision asked'} by the task origin. {step.name} needs to redo it.
+                          </p>
+                        )}
+                        {step.assignee && (
+                          <p className="field__hint">
+                            {step.name}: assigned to {step.assigneeName} · {step.managerOk ? 'waiting for origin approval' : step.submitted ? 'waiting for manager QC' : 'in progress'}
+                          </p>
+                        )}
+                        {step.assignee === user?.id && !step.submitted && !step.managerOk && (
+                          readyToSend
+                            ? <button type="button" className="btn" onClick={() => stepAction('step', { action: 'submit' })}>Send to manager QC</button>
+                            : <p className="field__hint">Upload your output for every deliverable, then send it.</p>
+                        )}
+                        {leadsNow && !step.managerOk && readyToSend && (!step.assignee || step.submitted) && (
+                          <button type="button" className="btn" onClick={() => stepAction('verify', { department: step.name })}>QC approve</button>
+                        )}
+                        {leadsNow && !step.managerOk && step.submitted && (
+                          <button type="button" className="btn" onClick={() => stepAction('step', { action: 'return' })}>Send back</button>
+                        )}
+                      </div>
+                    )}
+                  {(() => {
+                    // Department tasks reach QC once the manager passes them; others once the work is complete.
+                    const waiting = flow.length ? Boolean(step?.managerOk) : status === 'completed' && !qc
+                    const answer = flow.length ? '' : status === 'approved' ? 'approve' : qc
+                    if (!waiting && !answer) return null
+                    return (
+                      <div className="step-actions" role="group" aria-label="QC">
+                        <p className="field__hint">
+                          {answer === 'approve' ? 'QC approved.'
+                            : answer ? `QC: ${answer === 'reject' ? 'rejected' : 'revision asked'}. Change the work to send it again.`
+                              : canEdit ? `QC${step ? ` for ${step.name}` : ''}: your decision` : 'In QC with Client Servicing. The output is locked.'}
+                        </p>
+                        {waiting && canEdit && !readOnly && [['approve', 'Approve'], ['revision', 'Revision'], ['reject', 'Reject']].map(([action, label]) => (
+                          <button key={action} type="button" className="btn" onClick={() => stepAction('step', { action })}>
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                    )
+                  })()}
                 </section>
                 {/* ---------------- Comments ---------------- */}
                 <section className="modal-box">

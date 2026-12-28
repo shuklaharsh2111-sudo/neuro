@@ -10,12 +10,11 @@ const SECTIONS = [
   { title: 'Team Task Status', stages: [['pending', 'Approval Pending', '#f97316'], ['approved', 'Approved', '#059669'], ['revision', 'Revision', '#d97706'], ['rejection', 'Rejection', '#dc2626']] },
 ]
 
-// Which column a task belongs to. A rejection or revision on any current attachment wins over its status.
+// Which column a task belongs to. A QC rejection or revision wins over its status.
 const stageOf = (task) => {
   if (task.status === 'approved') return 'approved'
-  const verdicts = (task.submissions || []).flatMap((s) =>
-    [...(s?.files || []).map((n) => `f:${n}`), ...(s?.links || []).map((u) => `l:${u}`)]
-      .flatMap((key) => Object.values(s.reviews?.[key] || {})))
+  const verdicts = [({ reject: 'rejected', revision: 'revision' })[task.qc]]
+  verdicts.push(...(task.departments || []).map((d) => ({ reject: 'rejected', revision: 'revision' })[d.decision]))
   if (verdicts.includes('rejected')) return 'rejection'
   if (verdicts.includes('revision')) return 'revision'
   return { new: 'new', in_progress: 'wip', completed: 'completed' }[task.status]

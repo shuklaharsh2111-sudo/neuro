@@ -51,7 +51,6 @@ export default function TeamTaskView({ task, brand, onClose }) {
         {deliverables.map(({ name, i }) => {
           const meta = task.deliverableMeta?.[i] || {}
           const sub = task.submissions?.[i] || {}
-          const verdicts = Object.values(sub.reviews || {}).flatMap((r) => Object.entries(r))
           return (
             <div key={i} className="tp-view__item">
               <strong>{name}</strong>
@@ -59,7 +58,6 @@ export default function TeamTaskView({ task, brand, onClose }) {
                 {[nameOf(meta.owner), nameOf(meta.intern), date(meta.dueDate)].filter(Boolean).join(' · ')}
               </small>
               <Attachments files={sub.files} links={sub.links} />
-              {verdicts.map(([role, verdict], n) => <small key={n}>{role}: {verdict}</small>)}
             </div>
           )
         })}
