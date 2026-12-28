@@ -105,6 +105,11 @@ const projectFields = {
   'On-ground Activations': ['Activation Type', 'Locations', 'Markets', 'Dates', 'Duration', 'Manpower', 'Deliverables', 'Budget', 'Remarks'],
   'Other Custom Projects': ['Project Description', 'Scope', 'Deliverables', 'Timeline', 'Budget', 'Remarks']
 }
+// Keep in step with the department list in components/UserModal.jsx.
+const sowDepartments = [
+  'Strategy', 'Creative', 'Social Media', 'Performance Marketing', 'Content & Copywriting',
+  'Video Production', 'Client Servicing', 'Business Development', 'Operations', 'HR', 'Finance', 'Technology'
+]
 const emptyContact = { name: '', designation: '', mobile: '', email: '' }
 const emptyAccount = () => ({
   accountType: 'Retainer',
@@ -745,7 +750,7 @@ export default function AdminCompanies() {
                               const rows = account.scopeOfWork || []
                               updateAccount(index, 'scopeOfWork', [
                                 ...rows,
-                                { service: '', platform: '', quantity: '', tat: '' }
+                                { service: '', platform: '', departments: [], quantity: '', tat: '' }
                               ])
                             }}
                           >
@@ -758,6 +763,7 @@ export default function AdminCompanies() {
                               <tr>
                                 <th>Services</th>
                                 <th>Platforms</th>
+                                <th>Departments (in verification order)</th>
                                 <th>Quantity</th>
                                 <th>TAT (days)</th>
                                 <th>Action</th>
@@ -798,6 +804,18 @@ export default function AdminCompanies() {
                                         <option key={platform} value={platform}>{platform}</option>
                                       ))}
                                     </select>
+                                  </td>
+                                  <td>
+                                    <MultiSelect
+                                      options={sowDepartments}
+                                      value={row.departments || (row.department ? [row.department] : [])}
+                                      onChange={departments => {
+                                        const rows = [...(account.scopeOfWork || [])]
+                                        rows[rowIndex] = { ...rows[rowIndex], departments, department: '' }
+                                        updateAccount(index, 'scopeOfWork', rows)
+                                      }}
+                                    />
+                                    <small>{(row.departments || (row.department ? [row.department] : [])).join(' → ')}</small>
                                   </td>
                                   <td>
                                     <input

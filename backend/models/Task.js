@@ -8,6 +8,9 @@ const taskSchema = new mongoose.Schema(
       service: { type: String, default: '' },
       platform: { type: String, default: '' },
     },
+    // Departments that verify the task, in order: { name, verifiedBy, verifiedWork }.
+    // Copied from the Scope of Work by the server.
+    departments: { type: [mongoose.Schema.Types.Mixed], default: [] },
     objective: { type: String, default: '' },
     description: { type: String, default: '' },
     // Files and links attached to the description (the client's brief). Same shape as `references`.

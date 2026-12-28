@@ -557,6 +557,13 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
   // A saved type that has since left the scope stays visible.
   if (init.taskType && !typeOptions.includes(init.taskType)) typeOptions.push(init.taskType)
   const typeLabel = (value) => value.split('|').filter(Boolean).join(' · ')
+  const departmentsOf = (value) => (scope || []).find((s) => `${s.service}|${s.platform}` === value)?.departments || []
+  // The saved task's verification list; refreshed from every server reply.
+  const [flow, setFlow] = useState(task?.departments || [])
+  const sync = (saved) => {
+    setStatus(saved.status)
+    setFlow(saved.departments || [])
+  }
   // TAT: how many days this type of task usually takes (set in the brand's Scope of Work).
   const tat = (scope || []).find((s) => `${s.service}|${s.platform}` === taskType)?.tat || 0
   // Days allowed: counted from today for a new task, from its creation day for a saved one.
@@ -587,6 +594,17 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
   const [teamMembers, setTeamMembers] = useState([])
+  const routed = useRef([]) // members added automatically by the task type
+  const managersOf = (dept) =>
+    teamMembers.filter((m) => m.managesDepartment?.toLowerCase() === dept.toLowerCase())
+  // Picking a task type adds each department's manager, replacing the previously routed ones.
+  const pickTaskType = (value) => {
+    setTaskType(value)
+    const kept = members.filter((m) => !routed.current.includes(m.id))
+    const added = departmentsOf(value).flatMap(managersOf).filter((m) => !kept.some((k) => k.id === m.id))
+    routed.current = added.map((m) => m.id)
+    setMembers([...kept, ...added.map((m) => ({ id: m.id, name: m.name }))])
+  }
   // Attachments on the description (client's brief): upload button + preview, like the reference files.
   const desc = useBriefFiles({
     route: 'description-files',
@@ -663,7 +681,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
             },
           }
         })
-        setStatus(data.task.status)
+        sync(data.task)
         onSaved?.()
       } catch (err) {
         setUploading({
@@ -849,6 +867,17 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [title, objective, taskType, dueDate, members, description, deliverables])
 
+  const verify = async (department) => {
+    setSaveError('')
+    try {
+      const { data } = await axios.post(`/api/tasks/${taskId}/verify`, { department }, { withCredentials: true })
+      sync(data)
+      onSaved?.()
+    } catch (err) {
+      setSaveError(err.response?.data?.message || 'Could not verify. Please try again.')
+    }
+  }
+
   // Existing task: save the Brief changes (status included).
   const saveChanges = async () => {
     if (!checkBrief()) return
@@ -857,7 +886,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
     setSaving(true)
     try {
       const { data } = await axios.patch(`/api/tasks/${taskId}`, briefFields(), { withCredentials: true })
-      setStatus(data.status)
+      sync(data)
       setSavedNote('Changes saved.')
       onSaved?.()
     } catch (err) {
@@ -878,7 +907,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
     try {
       await axios.patch(`/api/tasks/${taskId}`, briefFields(), { withCredentials: true })
       const { data } = await axios.post(`/api/tasks/${taskId}/start`, {}, { withCredentials: true })
-      setStatus(data.status)
+      sync(data)
       onSaved?.()
     } catch (err) {
       setSaveError(err.response?.data?.message || 'Could not start the task. Please try again.')
@@ -903,7 +932,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
         },
         { withCredentials: true }
       )
-      setStatus(data.status)
+      sync(data)
       setLastSaved(JSON.stringify({ s: submissionList(), comments })) // what was just saved
       if (Object.keys(pendingRefs.current).length) {
         const { stored, failed } = await uploadPendingReferences(data.id)
@@ -918,7 +947,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
       setStarted(true)
       if (andStart) {
         const res = await axios.post(`/api/tasks/${data.id}/start`, {}, { withCredentials: true })
-        setStatus(res.data.status)
+        sync(res.data)
       }
       onSaved?.()
     } catch (err) {
@@ -941,7 +970,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
           { submissions: s, comments: savedComments },
           { withCredentials: true }
         )
-        setStatus(data.status) // attachments / approvals can move the task to Completed or Approved
+        sync(data) // attachments / approvals can move the task to Completed or Approved
         // The server ignores uploads/approvals this person is not allowed to make.
         // If it changed anything, show what it really saved.
         const norm = (x = {}) => ({
@@ -1057,7 +1086,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                   <span>Task type{typeOptions.length ? ' *' : ''}</span>
                   <select
                     value={taskType}
-                    onChange={(e) => setTaskType(e.target.value)}
+                    onChange={(e) => pickTaskType(e.target.value)}
                     className={errors.taskType ? 'input--error' : ''}
                     disabled={!typeOptions.length}
                   >
@@ -1068,6 +1097,15 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                       <option key={value} value={value}>{typeLabel(value)}</option>
                     ))}
                   </select>
+                  {taskType && (
+                    <em className="field__hint">
+                      {departmentsOf(taskType).length
+                        ? `Departments: ${departmentsOf(taskType).join(' → ')}`
+                        : 'No department set for this task type in the scope of work.'}
+                      {teamMembers.length > 0 && departmentsOf(taskType).some((d) => !managersOf(d).length) &&
+                        ` (no manager for ${departmentsOf(taskType).filter((d) => !managersOf(d).length).join(', ')})`}
+                    </em>
+                  )}
                   {(errors.taskType || scopeError) && <em className="field__error">{errors.taskType || scopeError}</em>}
                 </label>
 
@@ -1121,6 +1159,25 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                   </div>
                 )}
 
+
+                {flow.length > 0 && (
+                  <div className="field">
+                    <span>Department verification</span>
+                    {flow.map((d, i) => {
+                      const mine = ['admin', 'superadmin'].includes(user?.role) ||
+                        managersOf(d.name).some((m) => m.id === user?.id)
+                      const ready = ['completed', 'approved'].includes(status) && flow.slice(0, i).every((x) => x.verified)
+                      return (
+                        <div key={d.name}>
+                          {i + 1}. {d.name}: {d.verified ? `Verified by ${d.verifiedBy}` : 'Pending'}{' '}
+                          {!d.verified && mine && ready && !readOnly && (
+                            <button type="button" className="link-btn" onClick={() => verify(d.name)}>Verify</button>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
 
                 {/* Assigned members */}
                 <div className="brief__line">
