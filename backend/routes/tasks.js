@@ -12,7 +12,7 @@ import { protect } from '../middleware/auth.js'
 import { superAdminConfig } from '../utils/superAdmin.js'
 import { isManager, canJoinTeam } from '../utils/managers.js'
 import { scopeOf } from '../utils/scope.js'
-import { isBrandRestricted, assignedBrandKeys, brandKey } from '../utils/clientServicing.js'
+import { isBrandRestricted, assignedBrandKeys, brandKey, MAX_CS_BRANDS } from '../utils/clientServicing.js'
 
 const router = Router()
 router.use(protect)
@@ -90,7 +90,6 @@ const canCreateTask = (u) =>
   String(u?.employment?.department || '').trim().toLowerCase() === 'client servicing'
 
 const REVIEW_ROLES = ['qc', 'mgmt', 'client']
-const REVIEW_STATES = ['approved', 'rejected', 'revision']
 const REMINDER_PRESETS = ['none', 'on_due', '15m', '30m', '60m', '1d', '2d', '1w', 'custom']
 const REMINDER_UNITS = ['minutes', 'hours', 'days', 'weeks', 'months']
 
@@ -131,19 +130,6 @@ function parseDate(v) {
   return d
 }
 
-function cleanReviews(value) {
-  const out = {}
-  if (!value || typeof value !== 'object') return out
-  for (const [key, perRole] of Object.entries(value).slice(0, 100)) {
-    const row = {}
-    for (const role of REVIEW_ROLES) {
-      if (REVIEW_STATES.includes(perRole?.[role])) row[role] = perRole[role]
-    }
-    out[text(key, 600)] = row
-  }
-  return out
-}
-
 function cleanComment(c) {
   return {
     id: Number(c?.id) || Date.now(),
@@ -175,7 +161,6 @@ function cleanSubmissions(v) {
       files: list(s?.files),
       links: list(s?.links, 1000),
       fileMeta,
-      reviews: cleanReviews(s?.reviews),
       comments,
     }
   })
@@ -222,6 +207,51 @@ async function cleanMembers(v) {
 
 // Turns a request body into fields to save. Only keys that were sent are included,
 // so PATCH can update one thing without wiping the rest.
+// Every named deliverable has at least one file or link.
+const hasAllWork = (task) => {
+  const named = (task.deliverables || []).map((name, i) => [String(name || '').trim(), i]).filter(([name]) => name)
+  return named.length > 0 && named.every(([, i]) =>
+    (task.submissions?.[i]?.files?.length || 0) + (task.submissions?.[i]?.links?.length || 0) > 0)
+}
+// A later department must add output of its own before it can send the task on.
+const hasNewWork = (task, index) => {
+  if (index === 0) return true
+  const before = new Set(task.departments[index - 1].verifiedWork || [])
+  return workKeys(task).some((key) => !before.has(key))
+}
+// Waiting for Client Servicing: nothing may change until they answer.
+const inQc = (task) => {
+  const step = (task.departments || []).find((d) => !isVerified(task, d))
+  return Boolean(step) && isManagerOk(task, step)
+}
+// Output already approved stays fixed.
+const approvedKeys = (task) =>
+  new Set((task.departments || []).filter((d) => isVerified(task, d)).flatMap((d) => d.verifiedWork))
+
+// The QC answer counts only for exactly the work it was given on.
+const qcVerdict = (task) =>
+  task.qc && JSON.stringify(task.qc.work) === JSON.stringify(workKeys(task)) ? task.qc.verdict : ''
+
+// The team member the current department step was handed to ('' when the manager does it).
+const stepAssignee = (task) => (task.departments || []).find((d) => !isVerified(task, d))?.assignee || ''
+
+// Anyone put on a task gets its brand, so the brand shows in their Task Management.
+// This applies to managers and members alike, up to 5 brands; anyone already at 5 is left unchanged.
+async function giveBrandToAssignees(task) {
+  const brand = await Company.findById(task.company).select('name')
+  if (!brand) return
+  const ids = [task.assignedTo, ...(task.members || []),
+    ...(task.deliverableMeta || []).flatMap((m) => [m?.owner, m?.intern])].filter(Boolean).map(idOf).filter(validId)
+  const users = await User.find({ _id: { $in: ids }, role: { $nin: ['admin', 'superadmin'] } })
+    .select('responsibilities.assignedBrands')
+  for (const user of users) {
+    const keys = assignedBrandKeys(user)
+    if (keys.includes(brandKey(brand.name))) continue
+    if (keys.length >= MAX_CS_BRANDS) continue
+    await User.updateOne({ _id: user._id }, { $addToSet: { 'responsibilities.assignedBrands': brand.name } })
+  }
+}
+
 // A brand with a Scope of Work needs a task type from it.
 async function checkTaskType(companyId, type) {
   const scope = scopeOf(await Company.findById(companyId).select('accounts'))
@@ -237,11 +267,20 @@ const workKeys = (task) => (task.deliverables || []).flatMap((_, i) => [
   ...(task.submissions?.[i]?.files || []).map((n) => `${i}:f:${task.submissions[i].fileMeta?.[n]?.id || n}`),
   ...(task.submissions?.[i]?.links || []).map((u) => `${i}:l:${u}`),
 ])
-const isVerified = (task, d) => {
+// A department step is done once its manager passed the work and the task's origin approved it.
+const isVerified = (task, d) => Boolean(d.originOk) && isManagerOk(task, d)
+const isManagerOk = (task, d) => {
   if (!Array.isArray(d.verifiedWork)) return false
   const now = new Set(workKeys(task))
   return d.verifiedWork.every((key) => now.has(key))
 }
+// Task details belong to whoever created the task, Client Servicing and admins.
+const canEditBrief = (task, user) =>
+  ['admin', 'superadmin'].includes(user.role) || sameDept(deptOf(user), 'Client Servicing') ||
+  String(task.createdBy?._id ?? task.createdBy ?? '') === String(user._id)
+const BRIEF_FIELDS = ['title', 'taskType', 'departments', 'objective', 'description', 'dueDate', 'dueTime',
+  'reminder', 'company', 'superAdmin', 'priority', 'references', 'descriptionFiles', 'deliverables',
+  'deliverableMeta', 'members']
 // The department the task is waiting on ('' once all have verified).
 const currentDept = (task) => (task.departments || []).find((d) => !isVerified(task, d))?.name || ''
 
@@ -308,11 +347,9 @@ const idOf = (v) => String(v?._id ?? v)
 // ---------------- Work-submission rules ----------------
 //  - Only the deliverable's OWNER can upload (or remove) its attachments.
 //    A deliverable with no owner yet can be handled by the task owner/creator or an admin.
-//  - The owner and the intern never review their own deliverable.
-//  - QC approves first. Management (super admin only) and the Client can act only
-//    after QC has approved that attachment.
+//  - QC is not part of the submissions: see the /:id/step route.
 // Anything a person is not allowed to change is kept as it was, so a stale browser
-// tab can never overwrite someone else's upload or approval.
+// tab can never overwrite someone else's upload.
 function applySubmissionRules(task, next, meta, user) {
   const uid = String(user._id)
   const isAdmin = user.role === 'admin'
@@ -326,11 +363,10 @@ function applySubmissionRules(task, next, meta, user) {
   return next.map((sub, i) => {
     const prev = task.submissions?.[i] || {}
     const owner = meta?.[i]?.owner ? String(meta[i].owner) : ''
-    const intern = meta?.[i]?.intern ? String(meta[i].intern) : ''
 
     // Without a named owner, the people of the department whose turn it is may upload too.
-    const canUpload = owner ? owner === uid : isLead || sameDept(deptOf(user), currentDept(task))
-    const canReview = uid !== owner && uid !== intern
+    const canUpload = !inQc(task) &&
+      (owner ? owner === uid : isLead || sameDept(deptOf(user), currentDept(task)) || stepAssignee(task) === uid)
 
     // New attachments only exist if they were really uploaded (they carry a stored file id).
     const prevNames = new Set(prev.files || [])
@@ -338,10 +374,13 @@ function applySubmissionRules(task, next, meta, user) {
     for (const [name, m] of Object.entries(sub.fileMeta || {})) {
       if (known.has(m.id)) claimedMeta[name] = known.get(m.id)
     }
+    const approved = approvedKeys(task)
+    const keptFiles = (prev.files || []).filter((n) => approved.has(`${i}:f:${prev.fileMeta?.[n]?.id || n}`))
+    const keptLinks = (prev.links || []).filter((u) => approved.has(`${i}:l:${u}`))
     const files = canUpload
-      ? sub.files.filter((n) => prevNames.has(n) || claimedMeta[n])
+      ? [...new Set([...keptFiles, ...sub.files.filter((n) => prevNames.has(n) || claimedMeta[n])])]
       : prev.files || []
-    const links = canUpload ? sub.links : prev.links || []
+    const links = canUpload ? [...new Set([...keptLinks, ...sub.links])] : prev.links || []
     const fileMeta = {}
     for (const n of files) {
       const m = canUpload ? claimedMeta[n] || prev.fileMeta?.[n] : prev.fileMeta?.[n]
@@ -349,26 +388,7 @@ function applySubmissionRules(task, next, meta, user) {
     }
     const keys = [...files.map((n) => `f:${n}`), ...links.map((u) => `l:${u}`)]
 
-    const reviews = {}
-    for (const key of keys) {
-      const before = prev.reviews?.[key] || {}
-      const sent = sub.reviews?.[key] || {}
-      const row = {}
-      for (const role of REVIEW_ROLES) {
-        // With a department flow, QC belongs to Client Servicing, after every department has verified.
-        const qcClosed = role === 'qc' && task.departments?.length &&
-          (currentDept(task) || !(isAdmin || sameDept(deptOf(user), 'Client Servicing')))
-        const mayChange = canReview && !qcClosed && (role !== 'mgmt' || isAdmin)
-        const value = mayChange ? sent[role] : before[role]
-        if (value) row[role] = value
-      }
-      // Management and Client only count once QC has approved.
-      if (row.qc !== 'approved') {
-        delete row.mgmt
-        delete row.client
-      }
-      reviews[key] = row
-    }
+    const reviews = Object.fromEntries(keys.filter((k) => prev.reviews?.[k]).map((k) => [k, prev.reviews[k]]))
 
     return { ...sub, files, links, fileMeta, reviews }
   })
@@ -397,7 +417,7 @@ const withPeople = (query) => query.populate('assignedTo members', PEOPLE_FIELDS
 // ---------------- Workflow ----------------
 // new          -> in_progress : someone clicks "Start task"
 // in_progress  -> completed   : every deliverable has at least one attachment (file or link)
-// completed    -> approved    : QC, Management and the Client approved every attachment
+// completed    -> approved    : QC approved the work (after every department, if it has any)
 // A revision/rejection, or removing an attachment, moves the task back a step.
 export function deriveStatus(task) {
   if (task.status === 'new') return 'new'
@@ -415,11 +435,15 @@ export function deriveStatus(task) {
 
   if (items.some((d) => d.keys.length === 0)) return 'in_progress'
 
-  const allApproved = items.every((d) =>
-    d.keys.every((key) => REVIEW_ROLES.every((role) => d.reviews[key]?.[role] === 'approved'))
-  )
-  const verified = (task.departments || []).every((d) => isVerified(task, d))
-  return allApproved && verified ? 'approved' : 'completed'
+  // With departments, every step (manager, then task origin) has to be done.
+  if (task.departments?.length) {
+    if (task.departments.every((d) => isVerified(task, d))) return 'approved'
+    return inQc(task) ? 'completed' : 'in_progress'
+  }
+  // Tasks approved under the earlier three-way review stay approved while their work is the same.
+  const before = !task.qc && items.every((d) => d.keys.every((key) =>
+    REVIEW_ROLES.every((role) => d.reviews[key]?.[role] === 'approved')))
+  return before || qcVerdict(task) === 'approve' ? 'approved' : 'completed'
 }
 
 const iso = (d) => (d ? new Date(d).toISOString().slice(0, 10) : '')
@@ -429,9 +453,27 @@ export const serializeTask = (t) => ({
   title: t.title,
   objective: t.objective || '',
   taskType: { service: t.taskType?.service || '', platform: t.taskType?.platform || '' },
-  departments: (t.departments || []).map((d) => {
+  qc: qcVerdict(t),
+  // Set while a QC rejection or revision is waiting to be fixed.
+  verdict: (() => {
+    const answer = t.departments?.length
+      ? (t.departments.find((d) => !isVerified(t, d)) || {}).decision
+      : qcVerdict(t)
+    return ['reject', 'revision'].includes(answer) ? answer : ''
+  })(),
+  departments: (t.departments || []).map((d, index) => {
     const verified = isVerified(t, d)
-    return { name: d.name, verified, verifiedBy: verified ? d.verifiedBy : '' }
+    return {
+      name: d.name, verified, verifiedBy: verified ? d.verifiedBy : '',
+      managerOk: isManagerOk(t, d), decision: d.decision || '',
+      hasNewWork: hasNewWork(t, index),
+      // Approved output, as `deliverable:f:name` or `deliverable:l:url`.
+      fixed: !verified ? [] : (t.submissions || []).flatMap((s, i) => [
+        ...(s?.files || []).filter((n) => d.verifiedWork.includes(`${i}:f:${s.fileMeta?.[n]?.id || n}`)).map((n) => `${i}:f:${n}`),
+        ...(s?.links || []).filter((u) => d.verifiedWork.includes(`${i}:l:${u}`)).map((u) => `${i}:l:${u}`),
+      ]),
+      assignee: d.assignee || '', assigneeName: d.assigneeName || '', submitted: Boolean(d.submitted),
+    }
   }),
   description: t.description || '',
   status: t.status,
@@ -478,6 +520,7 @@ router.get('/team', async (req, res) => {
     id: String(u._id),
     name: u.name,
     isIntern: u.employment?.type === 'Internship',
+    department: String(u.employment?.department || '').trim(),
     // Set for department managers only, so a task can be routed to them.
     managesDepartment: isManager(u) ? u.employment.department.trim() : '',
     // Reporting Manager as set on the user's profile (older accounts may only have `manager`).
@@ -591,6 +634,7 @@ router.post('/', async (req, res) => {
     assignedTo: req.user._id,
     createdBy: req.user._id,
   })
+  await giveBrandToAssignees(task)
   await task.populate('assignedTo members', PEOPLE_FIELDS)
   res.status(201).json(serializeTask(task))
 })
@@ -602,8 +646,23 @@ router.patch('/:id', async (req, res) => {
 
   const body = req.body || {}
   const fields = await readFields(body)
+  const editor = canEditBrief(task, req.user)
+  if (!editor) {
+    // Others may send the whole form, but only work and comments are taken from it. A department
+    // manager may also add or remove people of their own team.
+    const wanted = fields.members?.map(String)
+    for (const key of BRIEF_FIELDS) delete fields[key]
+    const inFlow = isManager(req.user) && (task.departments || []).some((d) => sameDept(d.name, deptOf(req.user)))
+    if (wanted && inFlow) {
+      const team = new Set((await User.find({
+        $or: [{ 'employment.reportingManager': req.user._id }, { manager: req.user._id }],
+      }).select('_id')).map((u) => String(u._id)))
+      const others = (task.members || []).map(idOf).filter((id) => !team.has(id))
+      fields.members = [...new Set([...others, ...wanted.filter((id) => team.has(id))])]
+    }
+  }
   // Saving the whole Brief again must keep it complete (autosaves of work and comments don't touch it).
-  if (['title', 'description', 'dueDate', 'members', 'deliverables'].every((k) => k in body)) requireBrief(fields)
+  if (editor && ['title', 'description', 'dueDate', 'members', 'deliverables'].every((k) => k in body)) requireBrief(fields)
 
   // A changed task type must be in the brand's scope. An unchanged one stays, even if the scope was edited.
   const typeChanged = fields.taskType &&
@@ -658,6 +717,7 @@ router.patch('/:id', async (req, res) => {
   // Attachments / deliverables changed: let the workflow move the task if needed.
   if ('submissions' in body || 'deliverables' in body) task.status = deriveStatus(task)
   await task.save()
+  if (fields.members || fields.deliverableMeta || fields.company) await giveBrandToAssignees(task)
   if (fields.submissions || fields.references || fields.descriptionFiles) await removeUnreferenced(task._id, filesBefore, task)
   await task.populate('assignedTo members', PEOPLE_FIELDS)
   res.json(serializeTask(task))
@@ -678,6 +738,89 @@ router.post('/:id/start', async (req, res) => {
   res.json(serializeTask(task))
 })
 
+// The current department step: the manager hands it to a team member ('assign'), the member
+// sends it for the manager's QC ('submit'), or the manager sends it back ('return').
+router.post('/:id/step', async (req, res) => {
+  if (!validId(req.params.id)) return res.status(404).json({ message: 'Task not found' })
+  const isAdmin = ['admin', 'superadmin'].includes(req.user.role)
+  const task = await Task.findOne({ _id: req.params.id, ...(isAdmin ? {} : visibleTo(req.user)) })
+  if (!task) return res.status(404).json({ message: 'Task not found' })
+
+  const departments = task.departments || []
+  // No departments: the task origin gives the QC answer on the finished work.
+  if (!departments.length && ['approve', 'revision', 'reject'].includes(req.body?.action)) {
+    if (!canEditBrief(task, req.user)) {
+      return res.status(403).json({ message: 'Only the task creator or Client Servicing can do QC' })
+    }
+    if (!['completed', 'approved'].includes(deriveStatus(task))) throw bad('Attach every deliverable first')
+    task.qc = { verdict: req.body.action, work: workKeys(task), by: req.user.name }
+    task.status = deriveStatus(task)
+    await task.save()
+    await task.populate('assignedTo members', PEOPLE_FIELDS)
+    return res.json(serializeTask(task))
+  }
+  const index = departments.findIndex((d) => !isVerified(task, d))
+  const noFlow = !departments.length && req.body?.action === 'assign' && isManager(req.user)
+  if (noFlow) {
+    const member = validId(req.body.userId) && await User.findOne({
+      _id: req.body.userId, isActive: { $ne: false },
+      $or: [{ 'employment.reportingManager': req.user._id }, { manager: req.user._id }],
+    }).select('_id')
+    if (!member) throw bad('Choose someone from your own team')
+    task.members = [...new Set([...(task.members || []).map(idOf), String(member._id)])]
+    await task.save()
+    await giveBrandToAssignees(task)
+    await task.populate('assignedTo members', PEOPLE_FIELDS)
+    return res.json(serializeTask(task))
+  }
+  if (index < 0) return res.status(400).json({ message: 'No department step is waiting on this task' })
+  const step = { ...departments[index] }
+  const leads = isAdmin || (isManager(req.user) && sameDept(deptOf(req.user), step.name))
+  const { action, userId } = req.body || {}
+
+  if (action === 'assign') {
+    if (!leads) return res.status(403).json({ message: `Only the ${step.name} manager can assign this` })
+    // A manager picks from their own team; an admin from the department's people.
+    const member = validId(userId) && await User.findOne({
+      _id: userId, isActive: { $ne: false },
+      ...(isAdmin ? {} : { $or: [{ 'employment.reportingManager': req.user._id }, { manager: req.user._id }] }),
+    }).select('name employment.department')
+    if (!member || (isAdmin && !sameDept(deptOf(member), step.name))) {
+      throw bad(isAdmin ? `Choose someone from ${step.name}` : 'Choose someone from your own team')
+    }
+    Object.assign(step, { assignee: String(member._id), assigneeName: member.name, submitted: false })
+    task.members = [...new Set([...(task.members || []).map(idOf), String(member._id)])]
+  } else if (action === 'submit') {
+    if (step.assignee !== String(req.user._id)) {
+      return res.status(403).json({ message: 'Only the assigned team member can send this for QC' })
+    }
+    if (task.status === 'new' || !hasAllWork(task)) throw bad('Start the task and attach every deliverable first')
+    if (!hasNewWork(task, index)) throw bad(`Upload the ${step.name} output first`)
+    step.submitted = true
+  } else if (action === 'return') {
+    if (!leads) return res.status(403).json({ message: `Only the ${step.name} manager can send this back` })
+    step.submitted = false
+  } else if (['approve', 'revision', 'reject'].includes(action)) {
+    // The task origin's answer on work the department manager has passed.
+    if (!canEditBrief(task, req.user)) {
+      return res.status(403).json({ message: 'Only the task creator or Client Servicing can decide this' })
+    }
+    if (!isManagerOk(task, step)) throw bad('The department manager has not approved this work yet')
+    if (action === 'approve') Object.assign(step, { originOk: true, decision: '' })
+    // Revision or rejection sends the work back to the same department.
+    else Object.assign(step, { originOk: false, decision: action, verifiedBy: '', verifiedWork: null, submitted: false })
+  } else {
+    throw bad('Unknown action')
+  }
+
+  task.departments = departments.map((d, i) => (i === index ? step : d))
+  task.status = deriveStatus(task)
+  await task.save()
+  if (action === 'assign') await giveBrandToAssignees(task)
+  await task.populate('assignedTo members', PEOPLE_FIELDS)
+  res.json(serializeTask(task))
+})
+
 // A department signs off the submitted work. Departments verify one after another.
 router.post('/:id/verify', async (req, res) => {
   if (!validId(req.params.id)) return res.status(404).json({ message: 'Task not found' })
@@ -693,14 +836,23 @@ router.post('/:id/verify', async (req, res) => {
   if (!isAdmin && !own) {
     return res.status(403).json({ message: `Only the ${departments[index].name} manager can verify this` })
   }
-  if (!['completed', 'approved'].includes(deriveStatus(task))) {
+  if (task.status === 'new' || !hasAllWork(task)) {
     return res.status(400).json({ message: 'Start the task and attach every deliverable first' })
+  }
+  if (!hasNewWork(task, index)) {
+    return res.status(400).json({ message: `Upload the ${departments[index].name} output first` })
   }
   if (!departments.slice(0, index).every((d) => isVerified(task, d))) {
     return res.status(400).json({ message: 'An earlier department has not verified yet' })
   }
+  if (isManagerOk(task, departments[index])) {
+    return res.status(400).json({ message: 'Already sent to the task origin for approval' })
+  }
+  if (departments[index].assignee && !departments[index].submitted) {
+    return res.status(400).json({ message: 'The team member has not sent this for QC yet' })
+  }
   task.departments = departments.map((d, i) =>
-    i === index ? { name: d.name, verifiedBy: req.user.name, verifiedWork: workKeys(task) } : d)
+    i === index ? { ...d, verifiedBy: req.user.name, verifiedWork: workKeys(task), originOk: false, decision: '' } : d)
   task.status = deriveStatus(task)
   await task.save()
   await task.populate('assignedTo members', PEOPLE_FIELDS)
@@ -736,7 +888,8 @@ router.post(
       req.user.role === 'admin' ||
       idOf(task.assignedTo) === uid ||
       (task.createdBy && idOf(task.createdBy) === uid)
-    if (owner ? owner !== uid : !isLead) {
+    if (inQc(task)) throw bad('This task is in QC. Wait for the answer before changing the output.')
+    if (owner ? owner !== uid : !(isLead || sameDept(deptOf(req.user), currentDept(task)) || stepAssignee(task) === uid)) {
       return res.status(403).json({ message: 'Only the owner of this deliverable can upload attachments' })
     }
 
@@ -793,6 +946,9 @@ router.post(
     if (!validId(req.params.id)) return res.status(404).json({ message: 'Task not found' })
     const task = await Task.findOne({ _id: req.params.id, ...visibleTo(req.user) })
     if (!task) return res.status(404).json({ message: 'Task not found' })
+    if (!canEditBrief(task, req.user)) {
+      return res.status(403).json({ message: 'Only the task creator or Client Servicing can change task details' })
+    }
     if (!req.file) throw bad('Choose a file to upload')
 
     const original = readableName(req.file.originalname)
@@ -839,6 +995,9 @@ router.post(
     if (!validId(req.params.id)) return res.status(404).json({ message: 'Task not found' })
     const task = await Task.findOne({ _id: req.params.id, ...visibleTo(req.user) })
     if (!task) return res.status(404).json({ message: 'Task not found' })
+    if (!canEditBrief(task, req.user)) {
+      return res.status(403).json({ message: 'Only the task creator or Client Servicing can change task details' })
+    }
     if (!req.file) throw bad('Choose a file to upload')
 
     const original = readableName(req.file.originalname)
@@ -924,6 +1083,9 @@ function resetForStage(task, to) {
     task.submissions = []
   } else if (to === 'completed') {
     task.submissions = clearReviews(task.submissions)
+    // Reopen QC: the task's own answer, or the last department's origin approval.
+    task.qc = null
+    task.departments = (task.departments || []).map((d, i, all) => (i === all.length - 1 ? { ...d, originOk: false } : d))
   }
 }
 
@@ -955,7 +1117,7 @@ router.post('/:id/move', async (req, res) => {
         throw bad('Attach work to every deliverable before moving this task to Completed.')
       }
       if (RANK[to] > RANK[reached]) {
-        throw bad('QC, Management and the Client must approve every attachment before this task can be Approved.')
+        throw bad('QC must approve the work before this task can be Approved.')
       }
       task.status = to
     }

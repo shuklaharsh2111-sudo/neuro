@@ -2377,3 +2377,8 @@ html[data-theme='dark'] .company-logo__count { --ring-gap: #1b1d22; }
 html[data-theme='dark'] .health-legend { color: #9098a5; }
 
 @media (prefers-reduced-motion: reduce) { .company-logo__ring--critical { animation: none; } }
+
+/* New, WIP, Pending Approval, Deployment, Approved */
+@media (min-width: 1100px) {
+  .company-toast__boxes .stats-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}

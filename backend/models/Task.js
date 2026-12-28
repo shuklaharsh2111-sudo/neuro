@@ -11,6 +11,8 @@ const taskSchema = new mongoose.Schema(
     // Departments that verify the task, in order: { name, verifiedBy, verifiedWork }.
     // Copied from the Scope of Work by the server.
     departments: { type: [mongoose.Schema.Types.Mixed], default: [] },
+    // QC answer for a task without departments: { verdict, work, by }.
+    qc: { type: mongoose.Schema.Types.Mixed, default: null },
     objective: { type: String, default: '' },
     description: { type: String, default: '' },
     // Files and links attached to the description (the client's brief). Same shape as `references`.

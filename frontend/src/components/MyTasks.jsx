@@ -4,13 +4,13 @@ import StageChart from './StageChart'
 import NewTaskModal from './NewTaskModal'
 import TaskCards from './TaskCards'
 import { canCreateTask } from '../utils/roles'
-import { isMine } from '../utils/myTasks'
+import { isMine, boxOf } from '../utils/myTasks'
 import '../styles/taskboard.css'
 
 // [label, color, task status in the database]. A stage without a status is not recorded by the app yet.
 const GROUPS = [
-  { title: 'Task Pipeline', stages: [['New', '#64748b', 'new'], ['WIP', '#0284c7', 'in_progress'], ['QC', '#7c3aed', 'completed']] },
-  { title: 'Task Status', stages: [['Approval Pending', '#f97316'], ['Revision', '#f59e0b'], ['Rejected', '#ef4444'], ['Approved', '#10b981', 'approved']] },
+  { title: 'Task Pipeline', stages: [['New', '#64748b', 'new'], ['WIP', '#0284c7', 'in_progress'], ['QC', '#7c3aed', 'completed'], ['Pending Approval', '#f97316', 'pending']] },
+  { title: 'Task Status', stages: [['Revision', '#f59e0b', 'revision'], ['Rejected', '#ef4444', 'rejected'], ['Approved', '#10b981', 'approved']] },
   { title: 'Published & Finished', stages: [['Published', '#4f46e5'], ['Finished', '#0d9488']] },
 ]
 
@@ -26,7 +26,7 @@ export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved 
       <header className="tb-head"><h1>My Tasks</h1><span className="muted">{mine.length} tasks</span></header>
       {GROUPS.map(group => {
         const stages = group.stages.map(([label, color, status]) => (
-          { label, color, tasks: status ? mine.filter(t => t.status === status) : [] }))
+          { label, color, tasks: status ? mine.filter(t => boxOf(t) === status) : [] }))
         const total = stages.reduce((n, st) => n + st.tasks.length, 0)
         return (
           <div key={group.title} className="mt-group">

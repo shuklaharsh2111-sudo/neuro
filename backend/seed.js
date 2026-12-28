@@ -1,5 +1,6 @@
 import 'dotenv/config'
 import mongoose from 'mongoose'
+import { writeFileSync } from 'node:fs'
 import connectDB from './config/db.js'
 import User from './models/User.js'
 import Task from './models/Task.js'
@@ -13,6 +14,16 @@ const daysFromNow = (d) => {
 }
 
 await connectDB()
+
+// `node seed.js --clear-tasks` only removes every task (after saving a backup), then stops.
+if (process.argv.includes('--clear-tasks')) {
+  const backup = `tasks-backup-${Date.now()}.json`
+  writeFileSync(backup, JSON.stringify(await Task.collection.find().toArray()))
+  const { deletedCount } = await Task.deleteMany({})
+  console.log(`Deleted ${deletedCount} tasks from ${mongoose.connection.name}. Backup: ${backup}`)
+  await mongoose.disconnect()
+  process.exit(0)
+}
 
 await Task.deleteMany({})
 await User.deleteMany({ email: { $in: ['demo@neuro.com', 'manager@neuro.com', 'admin@neuro.com', 'hr@neuro.com', 'client@neuro.com'] } })
@@ -72,7 +83,7 @@ for (const name of brandNames) {
 await User.updateOne({ email: 'client@neuro.com' }, { $set: { 'responsibilities.assignedBrands': brands.map((b) => b.name).slice(0, 5) } })
 
 // [title, status, days from today, brand index]
-/*const rows = [
+const rows = [
   ['Review patient intake form', 'new', 2, 0],
   ['Update MRI report template', 'new', 4, 1],
   ['Schedule team sync', 'new', 1, 2],
@@ -85,7 +96,7 @@ await User.updateOne({ email: 'client@neuro.com' }, { $set: { 'responsibilities.
   ['Audit access permissions', 'completed', -5, 4],
   ['Sign off clinic SOP', 'approved', -4, 0],
   ['Approve vendor contract', 'approved', -1, 1],
-]*/
+]
 
 const allApproved = { qc: 'approved', mgmt: 'approved', client: 'approved' }
 const link = 'https://example.com/deliverable'

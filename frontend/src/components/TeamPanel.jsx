@@ -10,15 +10,11 @@ const SECTIONS = [
   { title: 'Team Task Status', stages: [['pending', 'Approval Pending', '#f97316'], ['approved', 'Approved', '#059669'], ['revision', 'Revision', '#d97706'], ['rejection', 'Rejection', '#dc2626']] },
 ]
 
-// Which column a task belongs to. A rejection or revision on any current attachment wins over its status.
+// Which column a task belongs to. A QC rejection or revision wins over its status.
 const stageOf = (task) => {
-  if (task.status === 'approved') return 'approved'
-  const verdicts = (task.submissions || []).flatMap((s) =>
-    [...(s?.files || []).map((n) => `f:${n}`), ...(s?.links || []).map((u) => `l:${u}`)]
-      .flatMap((key) => Object.values(s.reviews?.[key] || {})))
-  if (verdicts.includes('rejected')) return 'rejection'
-  if (verdicts.includes('revision')) return 'revision'
-  return { new: 'new', in_progress: 'wip', completed: 'completed' }[task.status]
+  if (task.verdict === 'reject') return 'rejection'
+  if (task.verdict === 'revision') return 'revision'
+  return { new: 'new', in_progress: 'wip', completed: 'completed', approved: 'approved' }[task.status]
 }
 
 const initials = (name = '') => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase()
@@ -55,7 +51,7 @@ export default function TeamPanel({ user, companies = [], onTaskSaved }) {
   if (error) return <p className="muted">{error}</p>
   if (!data) return <p className="muted">Loading team…</p>
 
-  if (!data.members.length && !data.queue?.length) return <p className="muted">No members are assigned to you yet. Ask an admin to assign them.</p>
+  if (!data.members.length) return <p className="muted">No members are assigned to you yet. Ask an admin to assign them.</p>
 
   // A task counts for a person when they are listed on it.
   const isOn = (task, id) => (task.people || []).some((p) => String(p.id) === id)
@@ -78,19 +74,6 @@ export default function TeamPanel({ user, companies = [], onTaskSaved }) {
           ))}
         </div>
       </div>
-
-      <section className="tp-section">
-        <header>
-          <h2>Waiting for your department</h2>
-          <span>{data.queue?.length || 0} items</span>
-        </header>
-        <div className="tp-card tp-list">
-          {(data.queue || []).map((task) => (
-            <TaskCards key={task.id} tasks={[task]} brand={companies.find((c) => c.id === task.company) || {}} onOpen={setOpen} />
-          ))}
-          {!data.queue?.length && <p className="muted">No tasks</p>}
-        </div>
-      </section>
 
       {SECTIONS.map((section) => {
         const columns = section.stages.map(([id, label, color]) => (
