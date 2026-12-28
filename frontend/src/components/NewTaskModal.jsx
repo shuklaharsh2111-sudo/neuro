@@ -105,9 +105,8 @@ function reviewSummary(value = {}) {
 }
 // Management and the Client can only act once QC has approved the attachment.
 const needsQc = (role) => role === 'mgmt' || role === 'client'
-function ReviewBar({ value = {}, onChange, myRole, canReview = true }) {
+function ReviewBar({ value = {}, onChange, myRoles = [], canReview = true }) {
   const summary = reviewSummary(value)
-  const waitingForQc = needsQc(myRole) && value.qc !== 'approved'
   const statusText = { approved: 'Approved', rejected: 'Rejected', revision: 'Revision', pending: 'Pending' }
   return (
     <div className="review">
@@ -120,7 +119,8 @@ function ReviewBar({ value = {}, onChange, myRole, canReview = true }) {
       <div className="review__people">
         {REVIEWERS.map((r) => {
           const state = value[r.id] || 'pending'
-          const mine = r.id === myRole && canReview
+          const mine = myRoles.includes(r.id) && canReview
+          const waitingForQc = needsQc(r.id) && value.qc !== 'approved'
           return (
             <div
               key={r.id}
@@ -186,7 +186,7 @@ function AttachBox({
   fileLabel,
   reviews,
   setReviews,
-  myRole,
+  myRoles,
   canUpload = true,
   canReview = true,
   taskId = null,
@@ -351,7 +351,7 @@ function AttachBox({
                   </div>
                   {setReviews && (
                     <ReviewBar
-                      myRole={myRole}
+                      myRoles={myRoles}
                       canReview={canReview}
                       value={(reviews || {})[item.key]}
                       onChange={(who, status) =>
@@ -629,10 +629,18 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
     ? teamMembers.filter((m) => deptManagers.includes(m) || (leadsStep && m.manager === user.id) ||
         members.some((x) => x.id === m.id))
     : teamMembers
+  // Only the creator, Client Servicing and admins change task details.
+  const isAdmin = ['admin', 'superadmin'].includes(user?.role)
+  const canEdit = !task || isAdmin || myDept === 'client servicing' || String(task.createdBy) === String(user?.id)
   // Whose turn it is, and whether Client Servicing QC is still locked.
   const turn = flow.find((d) => !d.verified)?.name || ''
   const qcLocked = flow.length > 0 &&
-    (Boolean(turn) || !(['admin', 'superadmin'].includes(user?.role) || myDept === 'client servicing'))
+    (Boolean(turn) || !(isAdmin || myDept === 'client servicing'))
+  const myRoles = [
+    !qcLocked && 'qc',
+    user?.role === 'admin' && 'mgmt',
+    (!flow.length || isAdmin || myDept === 'client servicing') && 'client',
+  ].filter(Boolean)
   // Attachments on the description (client's brief): upload button + preview, like the reference files.
   const desc = useBriefFiles({
     route: 'description-files',
@@ -645,13 +653,6 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
   const [descriptionLinks, setDescriptionLinks] = useState(init.descriptionLinks)
   // Work submission: attachments and links per deliverable (keyed by deliverable index)
   const [submissions, setSubmissions] = useState(init.submissions)
-  // Which role the person using this window reviews as (QC, Management or Client)
-  // Management is the super admin only.
-  const reviewerOptions = REVIEWERS.filter((r) => r.id !== 'mgmt' || user?.role === 'admin')
-  const [myRole, setMyRole] = useState(() => {
-    if (reviewerOptions.some((r) => r.id === user?.reviewerRole)) return user?.reviewerRole
-    return user?.role === 'admin' ? 'mgmt' : 'qc'
-  })
   // Comments
   const [comments, setComments] = useState(init.comments)
   const [commentText, setCommentText] = useState('')
@@ -1096,6 +1097,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
 
             <div className="brief">
               <div className="brief__col">
+                <fieldset disabled={!canEdit} style={{ display: 'contents' }}>
                 {/* 1. Task title */}
                 <label className="field">
                   <input
@@ -1169,6 +1171,8 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                   </p>
                 )}
 
+                </fieldset>
+
                 {taskType && (
                   <div className="field">
                     <span>Workflow</span>
@@ -1200,6 +1204,12 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                 )}
 
 
+                {/* Members are picked when the task is created. Later, only a department manager in the
+                    flow can change them, to hand the work to their own team. */}
+                {taskId && !leadsStep ? (
+                  <p className="field__hint">Members: {members.map((m) => m.name).join(', ') || 'None'}</p>
+                ) : (
+                  <>
                 {/* Assigned members */}
                 <div className="brief__line">
                   <button
@@ -1230,7 +1240,8 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                           key={m.id}
                           className={`member-option${checked ? ' member-option--on' : ''}${m.special ? ' member-option--special' : ''}`}
                         >
-                          <input type="checkbox" checked={checked} onChange={() => toggleMember(m)} />
+                          <input type="checkbox" checked={checked} onChange={() => toggleMember(m)}
+                            disabled={!canEdit && !(leadsStep && m.manager === user.id)} />
                           <b>{m.special ? <Crown size={13} /> : initials(m.name)}</b>
                           <span>{m.name}</span>
                           {m.special && <em className="member-badge">Super Admin</em>}
@@ -1241,6 +1252,10 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                   </div>
                 )}
 
+                  </>
+                )}
+
+                <fieldset disabled={!canEdit} style={{ display: 'contents' }}>
                 {/* Objective */}
                 <label className="field">
                   <span>Objective{isEdit ? '' : ' *'}</span>
@@ -1266,6 +1281,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                   />
                   {errors.description && <em className="field__error">{errors.description}</em>}
                 </label>
+                </fieldset>
                 {/* 4b. Description attachments */}
                 <div className="field">
                   <span>
@@ -1283,6 +1299,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                     uploadError={desc.status.error}
                     onPreview={openDescriptionPreview}
                     fileLabel="Attach description files"
+                    canUpload={canEdit}
                   />
                 </div>
                 {/* 5. Reference (attachment) */}
@@ -1302,9 +1319,11 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                     uploadError={refStatus.error}
                     onPreview={openReferencePreview}
                     fileLabel="Attach reference files"
+                    canUpload={canEdit}
                   />
                 </div>
 
+                <fieldset disabled={!canEdit} style={{ display: 'contents' }}>
                 {/* 6. List of deliverables */}
                 <div className="field">
                   <span>List of deliverables *</span>
@@ -1318,10 +1337,12 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                   />
                   {errors.deliverables && <em className="field__error">{errors.deliverables}</em>}
                 </div>
+                </fieldset>
 
               </div>
             </div>
 
+            {(canEdit || leadsStep) && (
             <button
               type="button"
               className={`btn-start${!isEdit && started ? ' btn-start--done' : ''}`}
@@ -1344,6 +1365,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                 </>
               )}
             </button>
+            )}
             {savedNote && <p className="form-note">{savedNote}</p>}
             {saveError && (
               <p className="form-error" role="alert">
@@ -1364,16 +1386,6 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                     <p className="work-lock__note">Start the task to begin submitting work.</p>
                   )}
                   <fieldset className="work-lock" disabled={status === 'new'}>
-                    <label className="field role-picker">
-                      <span>Reviewing as</span>
-                      <select value={myRole} onChange={(e) => setMyRole(e.target.value)}>
-                        {reviewerOptions.map((r) => (
-                          <option key={r.id} value={r.id}>
-                            {r.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
                     <div className="deliverable-subs">
                       {deliverables.map((d, i) => {
                         const sub = getSub(i)
@@ -1434,9 +1446,9 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                               setLinks={setSubField(i, 'links')}
                               reviews={sub.reviews}
                               setReviews={setSubField(i, 'reviews')}
-                              myRole={myRole}
+                              myRoles={myRoles}
                               canUpload={canUpload}
-                              canReview={canReview && !(myRole === 'qc' && qcLocked)}
+                              canReview={canReview}
                               taskId={taskId}
                               fileMeta={sub.fileMeta || {}}
                               onUploadFiles={(picked) => uploadFiles(i, picked)}

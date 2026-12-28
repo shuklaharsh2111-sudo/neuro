@@ -12,7 +12,7 @@ import { protect } from '../middleware/auth.js'
 import { superAdminConfig } from '../utils/superAdmin.js'
 import { isManager, canJoinTeam } from '../utils/managers.js'
 import { scopeOf } from '../utils/scope.js'
-import { isBrandRestricted, assignedBrandKeys, brandKey } from '../utils/clientServicing.js'
+import { isBrandRestricted, assignedBrandKeys, brandKey, MAX_CS_BRANDS, isClientServicingDept } from '../utils/clientServicing.js'
 
 const router = Router()
 router.use(protect)
@@ -222,6 +222,23 @@ async function cleanMembers(v) {
 
 // Turns a request body into fields to save. Only keys that were sent are included,
 // so PATCH can update one thing without wiping the rest.
+// Anyone put on a task gets its brand, so the brand shows in their Task Management.
+// Client Servicing keeps its brand limit: someone already at it is left unchanged.
+async function giveBrandToAssignees(task) {
+  const brand = await Company.findById(task.company).select('name')
+  if (!brand) return
+  const ids = [task.assignedTo, ...(task.members || []),
+    ...(task.deliverableMeta || []).flatMap((m) => [m?.owner, m?.intern])].filter(Boolean).map(idOf).filter(validId)
+  const users = await User.find({ _id: { $in: ids }, role: { $nin: ['admin', 'superadmin'] } })
+    .select('employment.department responsibilities.assignedBrands')
+  for (const user of users) {
+    const keys = assignedBrandKeys(user)
+    if (keys.includes(brandKey(brand.name))) continue
+    if (isClientServicingDept(user.employment?.department) && keys.length >= MAX_CS_BRANDS) continue
+    await User.updateOne({ _id: user._id }, { $addToSet: { 'responsibilities.assignedBrands': brand.name } })
+  }
+}
+
 // A brand with a Scope of Work needs a task type from it.
 async function checkTaskType(companyId, type) {
   const scope = scopeOf(await Company.findById(companyId).select('accounts'))
@@ -242,6 +259,13 @@ const isVerified = (task, d) => {
   const now = new Set(workKeys(task))
   return d.verifiedWork.every((key) => now.has(key))
 }
+// Task details belong to whoever created the task, Client Servicing and admins.
+const canEditBrief = (task, user) =>
+  ['admin', 'superadmin'].includes(user.role) || sameDept(deptOf(user), 'Client Servicing') ||
+  String(task.createdBy?._id ?? task.createdBy ?? '') === String(user._id)
+const BRIEF_FIELDS = ['title', 'taskType', 'departments', 'objective', 'description', 'dueDate', 'dueTime',
+  'reminder', 'company', 'superAdmin', 'priority', 'references', 'descriptionFiles', 'deliverables',
+  'deliverableMeta', 'members']
 // The department the task is waiting on ('' once all have verified).
 const currentDept = (task) => (task.departments || []).find((d) => !isVerified(task, d))?.name || ''
 
@@ -358,7 +382,10 @@ function applySubmissionRules(task, next, meta, user) {
         // With a department flow, QC belongs to Client Servicing, after every department has verified.
         const qcClosed = role === 'qc' && task.departments?.length &&
           (currentDept(task) || !(isAdmin || sameDept(deptOf(user), 'Client Servicing')))
-        const mayChange = canReview && !qcClosed && (role !== 'mgmt' || isAdmin)
+        // In a department flow, the Client's answer is recorded by Client Servicing too.
+        const notClientRole = role === 'client' && task.departments?.length &&
+          !(isAdmin || sameDept(deptOf(user), 'Client Servicing'))
+        const mayChange = canReview && !qcClosed && !notClientRole && (role !== 'mgmt' || isAdmin)
         const value = mayChange ? sent[role] : before[role]
         if (value) row[role] = value
       }
@@ -565,6 +592,7 @@ router.post('/', async (req, res) => {
     assignedTo: req.user._id,
     createdBy: req.user._id,
   })
+  await giveBrandToAssignees(task)
   await task.populate('assignedTo members', PEOPLE_FIELDS)
   res.status(201).json(serializeTask(task))
 })
@@ -576,8 +604,23 @@ router.patch('/:id', async (req, res) => {
 
   const body = req.body || {}
   const fields = await readFields(body)
+  const editor = canEditBrief(task, req.user)
+  if (!editor) {
+    // Others may send the whole form, but only work and comments are taken from it. A department
+    // manager may also add or remove people of their own team.
+    const wanted = fields.members?.map(String)
+    for (const key of BRIEF_FIELDS) delete fields[key]
+    const inFlow = isManager(req.user) && (task.departments || []).some((d) => sameDept(d.name, deptOf(req.user)))
+    if (wanted && inFlow) {
+      const team = new Set((await User.find({
+        $or: [{ 'employment.reportingManager': req.user._id }, { manager: req.user._id }],
+      }).select('_id')).map((u) => String(u._id)))
+      const others = (task.members || []).map(idOf).filter((id) => !team.has(id))
+      fields.members = [...new Set([...others, ...wanted.filter((id) => team.has(id))])]
+    }
+  }
   // Saving the whole Brief again must keep it complete (autosaves of work and comments don't touch it).
-  if (['title', 'description', 'dueDate', 'members', 'deliverables'].every((k) => k in body)) requireBrief(fields)
+  if (editor && ['title', 'description', 'dueDate', 'members', 'deliverables'].every((k) => k in body)) requireBrief(fields)
 
   // A changed task type must be in the brand's scope. An unchanged one stays, even if the scope was edited.
   const typeChanged = fields.taskType &&
@@ -632,6 +675,7 @@ router.patch('/:id', async (req, res) => {
   // Attachments / deliverables changed: let the workflow move the task if needed.
   if ('submissions' in body || 'deliverables' in body) task.status = deriveStatus(task)
   await task.save()
+  if (fields.members || fields.deliverableMeta || fields.company) await giveBrandToAssignees(task)
   if (fields.submissions || fields.references || fields.descriptionFiles) await removeUnreferenced(task._id, filesBefore, task)
   await task.populate('assignedTo members', PEOPLE_FIELDS)
   res.json(serializeTask(task))
@@ -710,7 +754,7 @@ router.post(
       req.user.role === 'admin' ||
       idOf(task.assignedTo) === uid ||
       (task.createdBy && idOf(task.createdBy) === uid)
-    if (owner ? owner !== uid : !isLead) {
+    if (owner ? owner !== uid : !(isLead || sameDept(deptOf(req.user), currentDept(task)))) {
       return res.status(403).json({ message: 'Only the owner of this deliverable can upload attachments' })
     }
 
@@ -767,6 +811,9 @@ router.post(
     if (!validId(req.params.id)) return res.status(404).json({ message: 'Task not found' })
     const task = await Task.findOne({ _id: req.params.id, ...visibleTo(req.user) })
     if (!task) return res.status(404).json({ message: 'Task not found' })
+    if (!canEditBrief(task, req.user)) {
+      return res.status(403).json({ message: 'Only the task creator or Client Servicing can change task details' })
+    }
     if (!req.file) throw bad('Choose a file to upload')
 
     const original = readableName(req.file.originalname)
@@ -813,6 +860,9 @@ router.post(
     if (!validId(req.params.id)) return res.status(404).json({ message: 'Task not found' })
     const task = await Task.findOne({ _id: req.params.id, ...visibleTo(req.user) })
     if (!task) return res.status(404).json({ message: 'Task not found' })
+    if (!canEditBrief(task, req.user)) {
+      return res.status(403).json({ message: 'Only the task creator or Client Servicing can change task details' })
+    }
     if (!req.file) throw bad('Choose a file to upload')
 
     const original = readableName(req.file.originalname)
