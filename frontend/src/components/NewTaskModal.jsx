@@ -1,24 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import axios from 'axios'
-import {
-  X,
-  RotateCcw,
-  FileText,
-  Upload,
-  MessageSquare,
-  Plus,
-  Paperclip,
-  UserPlus,
-  Check,
-  ChevronDown,
-  Link2,
-  Play,
-  Eye,
-  EyeOff,
-  Maximize2,
-  Download,
-  Crown,
-} from 'lucide-react'
+import { X, RotateCcw, FileText, Upload, MessageSquare, Plus, Paperclip, UserPlus, Check, ChevronDown, Link2, Play, Eye, EyeOff, Maximize2, Download, Crown, } from 'lucide-react'
 import { alignMeta } from './DeliverablesTable'
 import FilePreview, { InlinePreview, fileUrl, fmtSize, previewKind } from './FilePreview'
 import { getAutoPriority, daysRemaining } from '../data/dashboardData'

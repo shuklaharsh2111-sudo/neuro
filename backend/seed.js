@@ -72,7 +72,7 @@ for (const name of brandNames) {
 await User.updateOne({ email: 'client@neuro.com' }, { $set: { 'responsibilities.assignedBrands': brands.map((b) => b.name).slice(0, 5) } })
 
 // [title, status, days from today, brand index]
-const rows = [
+/*const rows = [
   ['Review patient intake form', 'new', 2, 0],
   ['Update MRI report template', 'new', 4, 1],
   ['Schedule team sync', 'new', 1, 2],
@@ -85,7 +85,7 @@ const rows = [
   ['Audit access permissions', 'completed', -5, 4],
   ['Sign off clinic SOP', 'approved', -4, 0],
   ['Approve vendor contract', 'approved', -1, 1],
-]
+]*/
 
 const allApproved = { qc: 'approved', mgmt: 'approved', client: 'approved' }
 const link = 'https://example.com/deliverable'
