@@ -12,7 +12,7 @@ copy .env.example .env      (macOS/Linux: cp .env.example .env)
 ```
 Edit `.env` and set `MONGO_URI` and `JWT_SECRET`, then:
 ```
-npm run seed     # creates demo user, manager and tasks
+npm run seed     # WIPES all users and tasks (creates nothing)
 npm run dev      # http://localhost:5000
 ```
 
@@ -23,19 +23,19 @@ npm install
 npm run dev      # http://localhost:5173
 ```
 
-The frontend proxies `/api` to the backend. In development the dashboard
-uses the seeded demo user (demo@neuro.com / demo1234) until a login page exists.
+The frontend proxies `/api` to the backend.
+
+No accounts are created by default. Set `SUPER_ADMIN_EMAIL` and `SUPER_ADMIN_PASSWORD` in `.env`,
+sign in at `/superadmin`, and add the first admin.
 
 ## Admin panel
-
-`npm run seed` also creates an admin: **admin@neuro.com / admin1234** (change it after first login).
 
 1. Open http://localhost:5173/login and sign in as the admin.
 2. You land on `/admin`. Admins also get an **Admin Panel** link in the dashboard sidebar.
 3. From the panel you can add users (name, email, password, role, reporting manager), edit them,
    reset passwords, deactivate/reactivate, and delete (this also deletes their tasks).
 
-Already have a database and don't want to re-seed (seeding wipes all tasks)? Promote an existing user in Mongo:
+Already have a database and don't want to re-seed (seeding wipes all users and tasks)? Promote an existing user in Mongo:
 ```
 db.users.updateOne({ email: "you@company.com" }, { $set: { role: "admin" } })
 ```
@@ -90,9 +90,5 @@ personal details, employment, responsibilities, payroll, statutory, documents, v
 
 **What admins do now:** the Users page manages *accounts* (name, email, role, reporting manager, password reset,
 activate/deactivate, delete) with a compact form. Payroll, documents and other employee details are edited in the HR panel.
-
-`npm run seed` also creates **hr@neuro.com / hr123456** (change it after first login).
-
-`npm run seed` also creates a Client Servicing user, **client@neuro.com / client123** (change it after first login). Client Servicing employees can create tasks, like admins.
 
 HR API (HR or admin): `GET /api/hr/dashboard`, `GET|POST /api/hr/users`, `PATCH /api/hr/users/:id`, `POST /api/hr/upload`.
