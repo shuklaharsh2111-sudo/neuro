@@ -613,21 +613,34 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
     return () => { cancelled = true }
   }, [isEdit, apiBase, userId])
   useEffect(() => {
-    if (isEdit) return undefined
+    if (isEdit) return
+    const employmentType = form.employment?.type
+    if (!employmentType) {
+      setForm(prev => ({ ...prev, employeeId: '' }))
+      return
+    }
     let cancelled = false
-    axios
-      .get(`${apiBase}/next-employee-id`, { withCredentials: true })
-      .then(({ data }) => {
+    const fetchEmployeeId = async () => {
+      try {
+        const { data } = await axios.get(`${apiBase}/next-employee-id`, {
+          params: { employmentType },
+          withCredentials: true,
+        })
         if (!cancelled) {
-          setForm(prev => ({
-            ...prev,
-            employeeId: prev.employeeId || data.employeeId,
-          }))
+          setForm(prev => ({ ...prev, employeeId: data.employeeId }))
         }
-      })
-      .catch(() => { })
-    return () => { cancelled = true }
-  }, [isEdit, apiBase])
+      } catch (error) {
+        if (!cancelled) {
+          console.error('Failed to generate employee code:', error)
+          setForm(prev => ({ ...prev, employeeId: '' }))
+        }
+      }
+    }
+    fetchEmployeeId()
+    return () => {
+      cancelled = true
+    }
+  }, [isEdit, apiBase, form.employment?.type])
   const isLocked = path =>
     Boolean(
       isEdit && original &&
@@ -1119,7 +1132,7 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
   const reportingOptions = isManager(form.employment)
     ? employeeOptions
     : employeeOptions.filter(item => isManager(item.employment) && item.accountStatus !== 'deleted' &&
-        norm(item.employment?.department) === norm(department))
+      norm(item.employment?.department) === norm(department))
   const savedManagerId = form.employment.reportingManager
   // A saved manager from outside the list stays visible, so it is not mistaken for empty.
   const savedOutsider = employeeOptions.find(item =>

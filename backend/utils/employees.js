@@ -19,16 +19,40 @@ export const PROFILE_SECTIONS = [
   'systemAccess',
   'hrNotes',
 ]
-export const generateEmployeeId = async () => {
-  const year = new Date().getFullYear()
-  const prefix = `NEU-${year}-`
-  const lastEmployee = await User.findOne({
-    employeeId: { $regex: `^${prefix}` },
-  }).sort({ employeeId: -1 })
-  const lastNumber = lastEmployee?.employeeId
-    ? Number(lastEmployee.employeeId.split('-').pop())
-    : 0
-  return `${prefix}${String(lastNumber + 1).padStart(4, '0')}`
+export const generateEmployeeId = async (employmentType) => {
+  const prefix = employmentType === 'Internship'
+    ? 'INT'
+    : employmentType === 'Full-time'
+      ? 'EMP'
+      : null
+  if (!prefix) {
+    throw Object.assign(new Error('Select a valid employment type: Full-time or Internship'), { status: 400 })
+  }
+  const existing = await User.find({
+    employeeId: { $regex: `^${prefix}\\d+$`, $options: 'i' },
+  }).select('employeeId').lean()
+  const used = new Set(
+    existing.map(user => Number(user.employeeId.slice(prefix.length)))
+      .filter(number => Number.isInteger(number) && number > 0)
+  )
+  let next = 1
+  while (used.has(next)) next++
+  return `${prefix}${String(next).padStart(3, '0')}`
+}
+export const createUserWithEmployeeId = async (doc) => {
+  const employmentType = doc.employment?.type
+  for (let attempt = 0; attempt < 10; attempt++) {
+    doc.employeeId = await generateEmployeeId(employmentType)
+    try {
+      return await User.create(doc)
+    } catch (error) {
+      if (error?.code === 11000 && (error?.keyPattern?.employeeId || error?.keyValue?.employeeId)) {
+        continue
+      }
+      throw error
+    }
+  }
+  throw Object.assign(new Error('Could not generate a unique employee code. Please try again.'), { status: 409 })
 }
 export const serialize = (u) => ({
   id: u._id,
@@ -45,9 +69,9 @@ export const serialize = (u) => ({
   purgeAt: u.accountStatus === 'deleted' ? purgeDate(u.deletedAt) : null,
   manager: u.manager
     ? {
-        id: u.manager._id ?? u.manager,
-        name: u.manager.name || '',
-      }
+      id: u.manager._id ?? u.manager,
+      name: u.manager.name || '',
+    }
     : null,
   personal: u.personal || {},
   employment: u.employment || {},

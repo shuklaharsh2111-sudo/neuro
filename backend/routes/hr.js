@@ -13,15 +13,7 @@ import { halfDayAfter, lateAfter, localParts, monthDays, windowFor } from '../ut
 import { isWeeklyOff } from '../utils/weeklyOff.js'
 import { submitActionRequest, withPendingActions } from '../utils/actionRequests.js'
 import { loadHistory, lockFilledDetails, recordEdit, snapshotUser, stampDocuments, stampNewDocuments } from '../utils/editHistory.js'
-import {
-  EMAIL_RE,
-  PROFILE_SECTIONS,
-  generateEmployeeId,
-  populateUser,
-  populatedUsers,
-  serialize,
-  validId,
-} from '../utils/employees.js'
+import { EMAIL_RE, PROFILE_SECTIONS, generateEmployeeId, populateUser, populatedUsers, serialize, validId, createUserWithEmployeeId } from '../utils/employees.js'
 // HR panel API, mounted at /api/hr.
 //
 // HR owns employee records: onboarding, profile, payroll, documents, probation.
@@ -239,13 +231,16 @@ router.get('/users', async (req, res, next) => {
     next(error)
   }
 })
+
 router.get('/next-employee-id', async (req, res, next) => {
   try {
-    res.json({ employeeId: await generateEmployeeId() })
+    const employmentType = req.query.employmentType
+    res.json({ employeeId: await generateEmployeeId(employmentType) })
   } catch (error) {
     next(error)
   }
 })
+
 router.post('/users/:id/action-request', async (req, res, next) => {
   try {
     const { action, reason } = req.body || {}
@@ -282,12 +277,11 @@ router.post('/users', async (req, res, next) => {
     }
     // Whitelist: never spread the request body into the document.
     const doc = {
-      name: String(name).trim(),
+      name: name.trim(),
       email: normalizedEmail,
       password,
-      role: 'user',
+      role,
       manager: manager || null,
-      employeeId: String(body.employeeId || '').trim() || (await generateEmployeeId()),
     }
     if (body.avatar !== undefined) doc.avatar = body.avatar
     for (const key of PROFILE_SECTIONS) {
@@ -295,7 +289,7 @@ router.post('/users', async (req, res, next) => {
     }
     if (doc.responsibilities) doc.responsibilities = { ...doc.responsibilities, assignedBrands: [] }
     if (doc.documents) doc.documents = stampNewDocuments(doc.documents, req.user)
-    const user = await User.create(doc)
+    const user = await createUserWithEmployeeId(doc)
     await populateUser(user)
     res.status(201).json(serialize(user))
   } catch (error) {

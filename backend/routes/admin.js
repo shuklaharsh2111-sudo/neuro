@@ -15,16 +15,7 @@ import { submitActionRequest, withPendingActions } from '../utils/actionRequests
 import upload from '../middleware/upload.js'
 import uploadToCloudinary from '../utils/uploadToCloudinary.js'
 import { loadHistory, lockFilledDetails, recordEdit, snapshotUser, stampDocuments, stampNewDocuments } from '../utils/editHistory.js'
-import {
-  EMAIL_RE,
-  PROFILE_SECTIONS,
-  escapeRegex,
-  generateEmployeeId,
-  populateUser,
-  populatedUsers,
-  serialize,
-  validId,
-} from '../utils/employees.js'
+import { EMAIL_RE, PROFILE_SECTIONS, escapeRegex, generateEmployeeId, populateUser, populatedUsers, serialize, validId, createUserWithEmployeeId } from '../utils/employees.js'
 
 const router = Router()
 
@@ -69,13 +60,16 @@ router.get('/users', async (req, res, next) => {
   }
 })
 
+
 router.get('/next-employee-id', async (req, res, next) => {
   try {
-    res.json({ employeeId: await generateEmployeeId() })
+    const employmentType = req.query.employmentType
+    res.json({ employeeId: await generateEmployeeId(employmentType) })
   } catch (error) {
     next(error)
   }
 })
+
 
 router.get('/users/:id/edit-history', async (req, res, next) => {
   try {
@@ -141,7 +135,7 @@ router.post('/users', async (req, res, next) => {
       })
     }
 
-    const employeeId = String(hrData.employeeId || '').trim() || await generateEmployeeId()
+    // const employeeId = String(hrData.employeeId || '').trim() || await generateEmployeeId()
 
     const doc = {
       name: name.trim(),
@@ -149,7 +143,6 @@ router.post('/users', async (req, res, next) => {
       password,
       role,
       manager: manager || null,
-      employeeId,
     }
     if (hrData.avatar !== undefined) doc.avatar = hrData.avatar
     for (const key of PROFILE_SECTIONS) {
@@ -158,7 +151,7 @@ router.post('/users', async (req, res, next) => {
     if (doc.responsibilities) doc.responsibilities = { ...doc.responsibilities, assignedBrands: [] }
     if (doc.documents) doc.documents = stampNewDocuments(doc.documents, req.user)
 
-    const user = await User.create(doc)
+    const user = await createUserWithEmployeeId(doc)
 
     await populateUser(user)
     res.status(201).json(serialize(user))
