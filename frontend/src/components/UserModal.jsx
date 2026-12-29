@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import axios from 'axios'
 import '../styles/usermodal.css'
 import { ROLES, getId, roleLabel } from './admin/users/userHelpers'
-import { X, Plus, Trash2, UserRound, BriefcaseBusiness, Wallet, FileText, Laptop, ClipboardList, Eye, EyeOff } from 'lucide-react'
+import { X, Plus, Trash2, UserRound, BriefcaseBusiness, Wallet, FileText, Laptop, ClipboardList, Eye, EyeOff, Check } from 'lucide-react'
 import { designationsFor } from '../utils/designations'
 import { isManager } from '../utils/roles'
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -391,116 +391,118 @@ function Textarea({ label, value, onChange, rows = 3, locked, trail }) {
     </Field>
   )
 }
-function MultiSelect({ label, options, value = [], onChange, locked, trail }) {
-  const [customValue, setCustomValue] = useState('')
-  const [customOptions, setCustomOptions] = useState([])
-  const allOptions = [
-    ...options.filter(option => option !== 'Other'),
-    ...customOptions,
-    'Other',
-  ]
-  const addCustomOption = () => {
-    const newOption = customValue.trim()
-    if (!newOption || newOption === 'Other') return
-    const existing = allOptions.find(
-      option => option.toLowerCase() === newOption.toLowerCase()
-    )
-    if (existing) {
-      if (!value.includes(existing)) {
-        onChange([...value, existing])
-      }
-    } else {
-      setCustomOptions(prev => [...prev, newOption])
-      onChange([...value, newOption])
-    }
-    setCustomValue('')
+// A comma, semicolon or new line starts a new badge. The comma in a number like 10,000 does not.
+const SEPARATOR = /[;\n]|,(?!\d{3}(?!\d))/
+// Like the HR Base Skills page: type and press Enter to make a badge. Pasting several lines makes
+// one badge per line.
+function BadgeInput({ items, onAdd, placeholder }) {
+  const [draft, setDraft] = useState('')
+  const commit = (text = draft) => {
+    setDraft('')
+    const seen = new Set(items.map(item => item.toLowerCase()))
+    const fresh = String(text)
+      .split(SEPARATOR)
+      .map(part => part.replace(/^\s*(?:[•●▪*-]|\d+[.)])\s+/, '').trim())
+      .filter(part => part && !seen.has(part.toLowerCase()) && seen.add(part.toLowerCase()))
+    if (fresh.length) onAdd(fresh)
   }
   return (
+    <input
+      className="um-badge-input"
+      value={draft}
+      placeholder={placeholder}
+      onChange={e => setDraft(e.target.value)}
+      onKeyDown={e => {
+        if (e.key === 'Enter' || (e.key === ',' && !/\d$/.test(draft))) {
+          e.preventDefault()
+          commit()
+        }
+      }}
+      onPaste={e => {
+        const text = e.clipboardData.getData('text')
+        if (SEPARATOR.test(text)) {
+          e.preventDefault()
+          commit(draft + text)
+        }
+      }}
+      onBlur={() => commit()}
+    />
+  )
+}
+function MultiSelect({ label, options, value = [], onChange, locked, trail }) {
+  // Ready-made choices first, then anything extra that was typed in.
+  const pool = options.filter(option => option !== 'Other')
+  value.forEach(item => {
+    if (!pool.some(option => option.toLowerCase() === item.toLowerCase())) pool.push(item)
+  })
+  const chosen = new Set(value.map(item => item.toLowerCase()))
+  const toggle = option => onChange(
+    chosen.has(option.toLowerCase())
+      ? value.filter(item => item.toLowerCase() !== option.toLowerCase())
+      : [...value, option]
+  )
+  // A typed name that matches a ready-made choice selects that choice.
+  const add = names => onChange([
+    ...value,
+    ...names
+      .map(name => pool.find(option => option.toLowerCase() === name.toLowerCase()) || name),
+  ])
+  return (
     <Field label={label} as="div" locked={locked} trail={trail}>
-      <div className="hr-checkbox-list">
-        {allOptions.map(option => (
-          <label className="hr-checkbox" key={option}>
-            <input
-              type="checkbox"
-              checked={value.includes(option)}
+      <div className="um-chips" role="group" aria-label={label}>
+        {pool.map(option => {
+          const on = chosen.has(option.toLowerCase())
+          return (
+            <button
+              key={option}
+              type="button"
+              className={`um-chip${on ? ' on' : ''}`}
+              aria-pressed={on}
               disabled={locked}
-              onChange={e => {
-                onChange(
-                  e.target.checked
-                    ? [...value, option]
-                    : value.filter(item => item !== option)
-                )
-              }}
-            />
-            {option}
-          </label>
-        ))}
+              onClick={() => toggle(option)}
+            >
+              {on && <Check size={12} strokeWidth={3} />}{option}
+            </button>
+          )
+        })}
       </div>
-      {value.includes('Other') && (
-        <input
-          type="text"
-          value={customValue}
-          disabled={locked}
-          placeholder={`Enter custom ${label.toLowerCase()} and press Enter`}
-          onChange={e => setCustomValue(e.target.value)}
-          onKeyDown={e => {
-            if (e.key === 'Enter') {
-              e.preventDefault()
-              addCustomOption()
-            }
-          }}
-          style={{
-            width: '100%',
-            marginTop: 10,
-            padding: '10px 12px',
-            borderRadius: 8,
-          }}
-        />
+      {!locked && (
+        <div className="um-badge-box">
+          <BadgeInput
+            items={value}
+            onAdd={add}
+            placeholder={`Not listed? Type or paste ${label.toLowerCase()} and press Enter`}
+          />
+        </div>
       )}
     </Field>
   )
 }
 function ArrayEditor({ label, value = [], onChange, placeholder, locked, trail }) {
-  const [text, setText] = useState('')
-  const add = () => {
-    const item = text.trim()
-    if (!item) return
-    onChange([...value, item])
-    setText('')
-  }
   return (
     <Field label={label} as="div" locked={locked} trail={trail}>
-      <div className="hr-array-editor">
-        {!locked && <div className="hr-array-input">
-          <input
-            value={text}
-            onChange={e => setText(e.target.value)}
-            placeholder={placeholder || `Add ${label.toLowerCase()}`}
-            onKeyDown={e => {
-              if (e.key === 'Enter') {
-                e.preventDefault()
-                add()
-              }
-            }}
+      <div className="um-badge-box">
+        {value.map((item, index) => (
+          <span className="um-badge" key={`${item}-${index}`}>
+            {item}
+            {!locked && (
+              <button
+                type="button"
+                onClick={() => onChange(value.filter((_, i) => i !== index))}
+                aria-label={`Remove ${item}`}
+              >
+                <X size={11} />
+              </button>
+            )}
+          </span>
+        ))}
+        {!locked && (
+          <BadgeInput
+            items={value}
+            onAdd={fresh => onChange([...value, ...fresh])}
+            placeholder={placeholder || `Type or paste ${label} and press Enter`}
           />
-          <button type="button" onClick={add}><Plus size={16} /> Add</button>
-        </div>}
-        <div className="hr-array-items">
-          {value.map((item, index) => (
-            <div className="hr-array-item" key={`${item}-${index}`}>
-              <span>{item}</span>
-              {!locked && (
-                <button
-                  type="button"
-                  onClick={() => onChange(value.filter((_, i) => i !== index))}
-                  aria-label="Remove item"
-                >
-                  <X size={14} />
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
+        )}
       </div>
     </Field>
   )
@@ -974,6 +976,14 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
       resourceType: uploaded.resource_type || uploaded.resourceType || '',
     })
   }
+  // GST is 18% of the basic rent. A GST amount already saved on an existing asset is kept.
+  const rentFor = (asset, index) => {
+    const basic = Number(asset.basicRent) || 0
+    const gst = isAssetLocked(index, 'gstAmount')
+      ? Number(asset.gstAmount)
+      : Math.round(basic * 18) / 100
+    return { gst, total: Math.round((basic + gst) * 100) / 100 }
+  }
   const addAsset = () => {
     setForm(prev => ({
       ...prev,
@@ -1066,8 +1076,16 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
     }
     const payload = {
       ...form,
+      assets: form.assets.map((asset, index) => {
+        if (asset.ownershipType !== 'Rented') return asset
+        const { gst, total } = rentFor(asset, index)
+        return { ...asset, gstAmount: gst, totalRent: total }
+      }),
       name: form.name.trim(),
-      email: form.email.trim().toLowerCase() || `${form.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '')}@neuro.local`,
+      // Login email: the one already saved, else the Official Email, else one made from the name.
+      email: form.email.trim().toLowerCase() ||
+        form.systemAccess.officialEmail.trim().toLowerCase() ||
+        `${form.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '')}@getunstoppable.co.in`,
       manager: form.manager || null,
       personal: {
         ...form.personal,
@@ -1909,8 +1927,8 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                     {asset.ownershipType === 'Rented' && (
                       <>
                         <Input label="Basic Rent (₹)" type="number" value={asset.basicRent} onChange={value => updateAsset(index, 'basicRent', value)} {...lkAsset(index, 'basicRent')} placeholder="Rent excluding GST" />
-                        <Input label="GST Amount (₹)" type="number" value={asset.gstAmount} onChange={value => updateAsset(index, 'gstAmount', value)} {...lkAsset(index, 'gstAmount')} placeholder="Enter GST amount" />
-                        <Input label="Total Rent Amount (₹)" type="number" value={(Number(asset.basicRent) || 0) + (Number(asset.gstAmount) || 0)} readOnly />
+                        <Input label="GST 18% (₹)" type="number" value={rentFor(asset, index).gst} readOnly />
+                        <Input label="Total Rent Amount (₹)" type="number" value={rentFor(asset, index).total} readOnly />
                       </>
                     )}
                     <Field label="Asset Image">

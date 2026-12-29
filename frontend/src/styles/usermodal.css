@@ -451,3 +451,18 @@
 .hr-password input::-ms-reveal { display: none; }
 .hr-password button { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); display: grid; place-items: center; width: 32px; height: 30px; padding: 0; color: var(--text, #475569); background: none; border: 0; border-radius: 7px; cursor: pointer; }
 .hr-password button:focus-visible { outline: 2px solid #6259c5; }
+
+/* Skills, tools, KRAs and KPIs: chips and badges like the HR Base Skills page */
+.hr-form-grid > .hr-field:has(.um-chips), .hr-form-grid > .hr-field:has(.um-badge-box) { grid-column: 1 / -1; }
+.um-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.um-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 6px 12px; font-family: inherit; font-size: 12px; font-weight: 500; text-align: left; overflow-wrap: anywhere; color: var(--text, #475569); background: transparent; border: 1px solid #e0e3ea; border-radius: 999px; cursor: pointer; }
+.um-chip.on { color: #fff; background: #6259c5; border-color: #6259c5; }
+.um-chip:disabled { opacity: .65; cursor: not-allowed; }
+.um-badge-box { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 48px; padding: 8px; border: 1px solid #e0e3ea; border-radius: 9px; }
+.um-badge-box:focus-within { border-color: #6259c5; box-shadow: 0 0 0 3px rgba(98, 89, 197, .14); }
+.um-badge { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 6px 4px 11px; font-size: 12px; overflow-wrap: anywhere; color: #fff; background: #6259c5; border-radius: 14px; }
+.um-badge button { display: grid; place-items: center; width: 18px; height: 18px; flex-shrink: 0; padding: 0; color: inherit; background: transparent; border: 0; border-radius: 50%; cursor: pointer; }
+.um-badge button:hover { background: rgba(255, 255, 255, .2); }
+.hr-field .um-badge-box input.um-badge-input { flex: 1; width: auto; min-width: 220px; min-height: 30px; padding: 4px 6px; background: transparent; border: 0; box-shadow: none; }
+[data-theme="dark"] .um-chip:not(.on), [data-theme="dark"] .um-badge-box { border-color: rgba(255, 255, 255, .16); }
+[data-theme="dark"] .hr-field .um-badge-box input.um-badge-input { background: transparent; }
