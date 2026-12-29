@@ -976,6 +976,14 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
       resourceType: uploaded.resource_type || uploaded.resourceType || '',
     })
   }
+  // GST is 18% of the basic rent. A GST amount already saved on an existing asset is kept.
+  const rentFor = (asset, index) => {
+    const basic = Number(asset.basicRent) || 0
+    const gst = isAssetLocked(index, 'gstAmount')
+      ? Number(asset.gstAmount)
+      : Math.round(basic * 18) / 100
+    return { gst, total: Math.round((basic + gst) * 100) / 100 }
+  }
   const addAsset = () => {
     setForm(prev => ({
       ...prev,
@@ -1068,8 +1076,16 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
     }
     const payload = {
       ...form,
+      assets: form.assets.map((asset, index) => {
+        if (asset.ownershipType !== 'Rented') return asset
+        const { gst, total } = rentFor(asset, index)
+        return { ...asset, gstAmount: gst, totalRent: total }
+      }),
       name: form.name.trim(),
-      email: form.email.trim().toLowerCase() || `${form.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '')}@neuro.local`,
+      // Login email: the one already saved, else the Official Email, else one made from the name.
+      email: form.email.trim().toLowerCase() ||
+        form.systemAccess.officialEmail.trim().toLowerCase() ||
+        `${form.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.+|\.+$/g, '')}@getunstoppable.co.in`,
       manager: form.manager || null,
       personal: {
         ...form.personal,
@@ -1911,8 +1927,8 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
                     {asset.ownershipType === 'Rented' && (
                       <>
                         <Input label="Basic Rent (₹)" type="number" value={asset.basicRent} onChange={value => updateAsset(index, 'basicRent', value)} {...lkAsset(index, 'basicRent')} placeholder="Rent excluding GST" />
-                        <Input label="GST Amount (₹)" type="number" value={asset.gstAmount} onChange={value => updateAsset(index, 'gstAmount', value)} {...lkAsset(index, 'gstAmount')} placeholder="Enter GST amount" />
-                        <Input label="Total Rent Amount (₹)" type="number" value={(Number(asset.basicRent) || 0) + (Number(asset.gstAmount) || 0)} readOnly />
+                        <Input label="GST 18% (₹)" type="number" value={rentFor(asset, index).gst} readOnly />
+                        <Input label="Total Rent Amount (₹)" type="number" value={rentFor(asset, index).total} readOnly />
                       </>
                     )}
                     <Field label="Asset Image">
