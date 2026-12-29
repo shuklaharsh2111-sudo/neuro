@@ -138,7 +138,9 @@ export default function UsersList({
                           <strong>{u.name}</strong>
                           {isMe && <span className="au-you">You</span>}
                         </div>
-                        <span className="au-emp-email">{u.email}</span>
+                        <span className="au-emp-email">
+                          {u.systemAccess?.officialEmail || u.officialEmail || u.email || '—'}
+                        </span>
                       </div>
                     </div>
                   </td>
