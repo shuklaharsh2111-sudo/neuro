@@ -1,12 +1,9 @@
 import { useSyncExternalStore } from 'react'
-
 const KEY = 'neuro-theme'
 const listeners = new Set()
-
 function systemTheme() {
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
-
 function readTheme() {
   try {
     const saved = localStorage.getItem(KEY)
@@ -16,15 +13,11 @@ function readTheme() {
   }
   return systemTheme()
 }
-
 let current = readTheme()
-
 function apply(theme) {
   document.documentElement.setAttribute('data-theme', theme)
 }
-
 apply(current)
-
 export function setTheme(theme) {
   current = theme
   apply(theme)
@@ -35,12 +28,9 @@ export function setTheme(theme) {
   }
   listeners.forEach((fn) => fn())
 }
-
 export const toggleTheme = () => setTheme(current === 'dark' ? 'light' : 'dark')
-
 const subscribe = (fn) => {
   listeners.add(fn)
   return () => listeners.delete(fn)
 }
-
 export const useTheme = () => useSyncExternalStore(subscribe, () => current)
