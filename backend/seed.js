@@ -1,4 +1,4 @@
-// Clean reset: removes ALL users and tasks, plus the records that belong to users. Creates nothing.
+// Clean reset: removes ALL users and tasks, plus the records that belong to users. Then creates one admin.
 // Also deletes the unused project files listed in UNUSED_FILES below.
 // Brands, holidays, weekly offs, role skills and candidates are kept.
 // Run from the backend folder:  npm run seed
@@ -13,6 +13,7 @@ import Leave from './models/Leave.js'
 import Announcement from './models/Announcement.js'
 import EmployeeActionRequest from './models/EmployeeActionRequest.js'
 import UserEditHistory from './models/UserEditHistory.js'
+import { generateEmployeeId } from './utils/employees.js'
 
 const MODELS = [User, Task, Session, Leave, Announcement, EmployeeActionRequest, UserEditHistory]
 // Paths are from the project root. Only these exact files are deleted.
@@ -60,6 +61,14 @@ for (const file of UNUSED_FILES) {
 }
 console.log('Unused files removed')
 
+await User.create({
+  name: 'Neuro Admin',
+  email: 'admin@neuro.com',
+  employeeId: await generateEmployeeId(),
+  password: 'admin1234',
+  role: 'admin',
+})
+
 console.log(`Database "${mongoose.connection.name}" is clean. Backup: backend/${folder}`)
-console.log('Sign in at /superadmin (login from .env) to add the first admin.')
+console.log('Admin login: admin@neuro.com / admin1234')
 await mongoose.disconnect()

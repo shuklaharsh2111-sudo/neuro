@@ -444,3 +444,10 @@
 .brand-limit--over { color: #e5484d; font-weight: 600; }
 .hr-checkbox--blocked { opacity: 0.45; cursor: not-allowed; }
 .hr-checkbox--blocked input { cursor: not-allowed; }
+
+/* Show / hide password button inside the field */
+.hr-password { position: relative; }
+.hr-password input:not([type='checkbox']):not([type='file']) { padding-right: 42px; }
+.hr-password input::-ms-reveal { display: none; }
+.hr-password button { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); display: grid; place-items: center; width: 32px; height: 30px; padding: 0; color: var(--text, #475569); background: none; border: 0; border-radius: 7px; cursor: pointer; }
+.hr-password button:focus-visible { outline: 2px solid #6259c5; }
