@@ -459,7 +459,9 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
   const [flow, setFlow] = useState(task?.departments || [])
   const [savedType, setSavedType] = useState(init.taskType)
   const [qc, setQc] = useState(task?.qc || '') // QC answer on a task without departments
+  const [stage, setStage] = useState(task?.stage || '')
   const sync = (saved) => {
+    setStage(saved.stage || '')
     setQc(saved.qc || '')
     setStatus(saved.status)
     setSavedType(saved.taskType?.service ? `${saved.taskType.service}|${saved.taskType.platform || ''}` : '')
@@ -1430,6 +1432,25 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                       </div>
                     )
                   })()}
+                  {status === 'approved' && taskId && (
+                    <div className="step-actions" role="group" aria-label="Finish or deploy">
+                      <p className="field__hint">
+                        {stage === 'finished' ? 'Task finished.' : stage === 'published' ? 'Task deployed.' : 'Task approved.'}
+                      </p>
+                      {canEdit && !readOnly && stage !== 'finished' && (
+                        <>
+                          <button type="button" className="btn" onClick={() => stepAction('close', { stage: 'finished' })}>
+                            Finish task
+                          </button>
+                          {stage !== 'published' && (
+                            <button type="button" className="btn" onClick={() => stepAction('close', { stage: 'published' })}>
+                              Deploy
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )}
                 </section>
                 {/* ---------------- Comments ---------------- */}
                 <section className="modal-box">

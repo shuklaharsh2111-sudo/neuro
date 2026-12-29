@@ -27,6 +27,9 @@ const taskSchema = new mongoose.Schema(
       default: 'new',
     },
 
+    // Set with the Deploy / Finish task buttons, on approved tasks only.
+    stage: { type: String, enum: ['', 'published', 'finished'], default: '' },
+
     dueDate: { type: Date },
     dueTime: { type: String, default: '' },
     reminder: {
@@ -65,5 +68,10 @@ const taskSchema = new mongoose.Schema(
   },
   { timestamps: true }
 )
+
+// A task that is no longer approved (its work changed) leaves Publish / Finished.
+taskSchema.pre('save', function () {
+  if (this.status !== 'approved') this.stage = ''
+})
 
 export default mongoose.model('Task', taskSchema)
