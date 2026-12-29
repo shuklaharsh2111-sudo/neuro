@@ -14,7 +14,7 @@ const STAGES = [
   ['new', 'New', 'new'], ['wip', 'WIP', 'in_progress'], ['overdue', 'Overdue'], ['qc', 'QC', 'completed'],
   ['pending', 'Pending Approval', 'pending'], ['approved', 'Approved', 'approved'], ['rejected', 'Rejected', 'rejected'], ['revision', 'Revision', 'revision'],
 ]
-const END = [['publish', 'Publish'], ['finished', 'Finished']]
+const END = [['publish', 'Publish', 'published'], ['finished', 'Finished', 'finished']]
 
 export default function TaskBoard({ user, companies = [], tasks = [], onTaskSaved }) {
   const [stage, setStage] = useState('')

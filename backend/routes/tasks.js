@@ -477,6 +477,7 @@ export const serializeTask = (t) => ({
   }),
   description: t.description || '',
   status: t.status,
+  stage: t.status === 'approved' ? t.stage || '' : '',
   dueDate: iso(t.dueDate),
   dueTime: t.dueTime || '',
   reminder: t.reminder || { preset: 'none' },
@@ -734,6 +735,26 @@ router.post('/:id/start', async (req, res) => {
     task.status = deriveStatus(task)
     await task.save()
   }
+  await task.populate('assignedTo members', PEOPLE_FIELDS)
+  res.json(serializeTask(task))
+})
+
+// After approval: 'published' (the Deploy button), then 'finished' (the Finish task button).
+router.post('/:id/close', async (req, res) => {
+  if (!validId(req.params.id)) return res.status(404).json({ message: 'Task not found' })
+  const isAdmin = ['admin', 'superadmin'].includes(req.user.role)
+  const task = await Task.findOne({ _id: req.params.id, ...(isAdmin ? {} : visibleTo(req.user)) })
+  if (!task) return res.status(404).json({ message: 'Task not found' })
+  if (!isAdmin && !canEditBrief(task, req.user)) {
+    return res.status(403).json({ message: 'Only the task creator or Client Servicing can do this' })
+  }
+  const stage = req.body?.stage
+  if (!['published', 'finished'].includes(stage)) throw bad('Unknown action')
+  if (task.status !== 'approved') throw bad('The task must be approved first')
+  if (task.stage === 'finished') throw bad('This task is already finished')
+
+  task.stage = stage
+  await task.save()
   await task.populate('assignedTo members', PEOPLE_FIELDS)
   res.json(serializeTask(task))
 })

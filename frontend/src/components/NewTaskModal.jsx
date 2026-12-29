@@ -459,12 +459,15 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
   const [flow, setFlow] = useState(task?.departments || [])
   const [savedType, setSavedType] = useState(init.taskType)
   const [qc, setQc] = useState(task?.qc || '') // QC answer on a task without departments
+  const [stage, setStage] = useState(task?.stage || '')
   const sync = (saved) => {
+    setStage(saved.stage || '')
     setQc(saved.qc || '')
     setStatus(saved.status)
     setSavedType(saved.taskType?.service ? `${saved.taskType.service}|${saved.taskType.platform || ''}` : '')
     setFlow(saved.departments || [])
   }
+  const [dueDate, setDueDate] = useState(init.dueDate)
   // TAT: how many days this type of task usually takes (set in the brand's Scope of Work).
   const tat = (scope || []).find((s) => `${s.service}|${s.platform}` === taskType)?.tat || 0
   // Days allowed: counted from today for a new task, from its creation day for a saved one.
@@ -475,7 +478,6 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
     d.setDate(d.getDate() + startDay + tat)
     return d.toLocaleDateString('en-CA') // local YYYY-MM-DD
   }
-  const [dueDate, setDueDate] = useState(init.dueDate)
   const [panel, setPanel] = useState(null) // 'due' | 'members' | null: one open at a time
   const [members, setMembers] = useState(init.members)
   const [description, setDescription] = useState(init.description)
@@ -1394,7 +1396,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                             : <p className="field__hint">Upload your output for every deliverable, then send it.</p>
                         )}
                         {leadsNow && !step.managerOk && readyToSend && (!step.assignee || step.submitted) && (
-                          <button type="button" className="btn" onClick={() => stepAction('verify', { department: step.name })}>QC approve</button>
+                          <button type="button" className="btn" onClick={() => stepAction('verify', { department: step.name })}>Send to Client Servicing</button>
                         )}
                         {leadsNow && !step.managerOk && step.submitted && (
                           <button type="button" className="btn" onClick={() => stepAction('step', { action: 'return' })}>Send back</button>
@@ -1405,7 +1407,16 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                     // Department tasks reach QC once the manager passes them; others once the work is complete.
                     const waiting = flow.length ? Boolean(step?.managerOk) : status === 'completed' && !qc
                     const answer = flow.length ? '' : status === 'approved' ? 'approve' : qc
-                    if (!waiting && !answer) return null
+                    if (!waiting && !answer) {
+                      // Say why Approve / Revision / Reject are not showing yet.
+                      if (!step || !canEdit || readOnly) return null
+                      return (
+                        <p className="field__hint">
+                          Waiting for {step.name}. Approve, Revision and Reject appear after the {step.name} manager
+                          clicks “Send to Client Servicing”.
+                        </p>
+                      )
+                    }
                     return (
                       <div className="step-actions" role="group" aria-label="QC">
                         <p className="field__hint">
@@ -1421,6 +1432,25 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                       </div>
                     )
                   })()}
+                  {status === 'approved' && taskId && (
+                    <div className="step-actions" role="group" aria-label="Finish or deploy">
+                      <p className="field__hint">
+                        {stage === 'finished' ? 'Task finished.' : stage === 'published' ? 'Task deployed.' : 'Task approved.'}
+                      </p>
+                      {canEdit && !readOnly && stage !== 'finished' && (
+                        <>
+                          <button type="button" className="btn" onClick={() => stepAction('close', { stage: 'finished' })}>
+                            Finish task
+                          </button>
+                          {stage !== 'published' && (
+                            <button type="button" className="btn" onClick={() => stepAction('close', { stage: 'published' })}>
+                              Deploy
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )}
                 </section>
                 {/* ---------------- Comments ---------------- */}
                 <section className="modal-box">

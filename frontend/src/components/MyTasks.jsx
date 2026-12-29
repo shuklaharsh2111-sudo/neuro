@@ -11,7 +11,7 @@ import '../styles/taskboard.css'
 const GROUPS = [
   { title: 'Task Pipeline', stages: [['New', '#64748b', 'new'], ['WIP', '#0284c7', 'in_progress'], ['QC', '#7c3aed', 'completed'], ['Pending Approval', '#f97316', 'pending']] },
   { title: 'Task Status', stages: [['Revision', '#f59e0b', 'revision'], ['Rejected', '#ef4444', 'rejected'], ['Approved', '#10b981', 'approved']] },
-  { title: 'Published & Finished', stages: [['Published', '#4f46e5'], ['Finished', '#0d9488']] },
+  { title: 'Published & Finished', stages: [['Published', '#4f46e5', 'published'], ['Finished', '#0d9488', 'finished']] },
 ]
 
 export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved }) {

@@ -8,7 +8,7 @@ const getUserId = value => {
 
 // The box a task sits in: a QC rejection or revision takes it out of its normal status box.
 export const boxOf = (task) => ({ reject: 'rejected', revision: 'revision' })[task.verdict] ||
-  (awaitsManager(task) ? 'pending' : task.status)
+  (awaitsManager(task) ? 'pending' : task.stage || task.status)
 
 // A team member has sent their work and the department manager has not approved it yet.
 export const awaitsManager = (task) => {
