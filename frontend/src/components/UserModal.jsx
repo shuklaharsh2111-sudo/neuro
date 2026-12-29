@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import axios from 'axios'
 import '../styles/usermodal.css'
 import { ROLES, getId, roleLabel } from './admin/users/userHelpers'
-import { X, Plus, Trash2, UserRound, BriefcaseBusiness, Wallet, FileText, Laptop, ClipboardList } from 'lucide-react'
+import { X, Plus, Trash2, UserRound, BriefcaseBusiness, Wallet, FileText, Laptop, ClipboardList, Eye, EyeOff } from 'lucide-react'
 import { designationsFor } from '../utils/designations'
 import { isManager } from '../utils/roles'
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -331,23 +331,39 @@ function Input({
   validationKey,
   onErrorClear,
 }) {
+  const [showPassword, setShowPassword] = useState(false)
+  const isPassword = type === 'password'
+  const input = (
+    <input
+      type={isPassword && showPassword ? 'text' : type}
+      value={value ?? ''}
+      data-validation-field={validationKey}
+      className={error ? 'hr-input-error' : ''}
+      onChange={e => {
+        onChange?.(e.target.value)
+        if (validationKey) onErrorClear?.(validationKey)
+      }}
+      onBlur={onBlur}
+      required={required}
+      placeholder={placeholder || ''}
+      readOnly={readOnly || locked}
+      maxLength={maxLength}
+    />
+  )
   return (
     <Field label={label} required={required} locked={locked} trail={trail}>
-      <input
-        type={type}
-        value={value ?? ''}
-        data-validation-field={validationKey}
-        className={error ? 'hr-input-error' : ''}
-        onChange={e => {
-          onChange?.(e.target.value)
-          if (validationKey) onErrorClear?.(validationKey)
-        }}
-        onBlur={onBlur}
-        required={required}
-        placeholder={placeholder || ''}
-        readOnly={readOnly || locked}
-        maxLength={maxLength}
-      />
+      {isPassword ? (
+        <div className="hr-password">
+          {input}
+          <button
+            type="button"
+            onClick={() => setShowPassword(v => !v)}
+            aria-label={showPassword ? 'Hide password' : 'Show password'}
+          >
+            {showPassword ? <Eye size={16} /> : <EyeOff size={16} />}
+          </button>
+        </div>
+      ) : input}
       {error && (
         <small className="hr-validation-error" role="alert">
           {error}
@@ -613,34 +629,21 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
     return () => { cancelled = true }
   }, [isEdit, apiBase, userId])
   useEffect(() => {
-    if (isEdit) return
-    const employmentType = form.employment?.type
-    if (!employmentType) {
-      setForm(prev => ({ ...prev, employeeId: '' }))
-      return
-    }
+    if (isEdit) return undefined
     let cancelled = false
-    const fetchEmployeeId = async () => {
-      try {
-        const { data } = await axios.get(`${apiBase}/next-employee-id`, {
-          params: { employmentType },
-          withCredentials: true,
-        })
+    axios
+      .get(`${apiBase}/next-employee-id`, { withCredentials: true })
+      .then(({ data }) => {
         if (!cancelled) {
-          setForm(prev => ({ ...prev, employeeId: data.employeeId }))
+          setForm(prev => ({
+            ...prev,
+            employeeId: prev.employeeId || data.employeeId,
+          }))
         }
-      } catch (error) {
-        if (!cancelled) {
-          console.error('Failed to generate employee code:', error)
-          setForm(prev => ({ ...prev, employeeId: '' }))
-        }
-      }
-    }
-    fetchEmployeeId()
-    return () => {
-      cancelled = true
-    }
-  }, [isEdit, apiBase, form.employment?.type])
+      })
+      .catch(() => { })
+    return () => { cancelled = true }
+  }, [isEdit, apiBase])
   const isLocked = path =>
     Boolean(
       isEdit && original &&
@@ -1132,7 +1135,7 @@ export default function UserModal({ user, users = [], me = null, mode = 'hr', on
   const reportingOptions = isManager(form.employment)
     ? employeeOptions
     : employeeOptions.filter(item => isManager(item.employment) && item.accountStatus !== 'deleted' &&
-      norm(item.employment?.department) === norm(department))
+        norm(item.employment?.department) === norm(department))
   const savedManagerId = form.employment.reportingManager
   // A saved manager from outside the list stays visible, so it is not mistaken for empty.
   const savedOutsider = employeeOptions.find(item =>
