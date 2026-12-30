@@ -30,6 +30,7 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = ''
     navigate('/login', { replace: true })
   }
   const adminItems = [
+    { label: 'Dashboard'},
     { id: 'users', label: 'Workforce', icon: Users },
     { id: 'brands', label: 'Brands', icon: BriefcaseBusiness },
     { id: 'active-brands', label: 'Active Brands', icon: Activity },

@@ -1,14 +1,15 @@
 import {
-  Building2,
+  LayoutDashboard,
+  Users,
   CalendarCheck,
-  Megaphone,
-  Users
+  Building2,
+  Megaphone
 } from 'lucide-react'
 import PanelSidebar from './PanelSidebar'
 
-// HR has its own panel (/hr), so it is not listed here.
 const NAV = [
-  { to: '/admin', label: 'Workforce', icon: Users, end: true },
+  { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/admin/workforce', label: 'Workforce', icon: Users },
   { to: '/admin/attendance', label: 'Attendance', icon: CalendarCheck },
   { to: '/admin/companies', label: 'Brands', icon: Building2 },
   { to: '/admin/announcements', label: 'Announcements', icon: Megaphone }
