@@ -12,6 +12,8 @@ import './App.css'
 import './styles/dark.generated.css'
 import TopNavbar from './components/TopNavbar'
 import './styles/theme.css'
+import TaskBoard from './components/TaskBoard'
+
 
 function App() {
   const navigate = useNavigate()
@@ -133,6 +135,15 @@ function App() {
           <main className="content">
             {activeSection === 'dashboard' && (
               <CommonDashboard me={user} />
+            )}
+
+            {activeSection === 'task-management' && (
+              <TaskBoard
+                user={user}
+                companies={companies}
+                tasks={tasks}
+                onTaskSaved={load}
+              />
             )}
 
             {activeSection === 'my-tasks' && (

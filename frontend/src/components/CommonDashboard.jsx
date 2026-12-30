@@ -15,6 +15,18 @@ const getGreeting = () => {
 
 const getUserName = (user) => user?.name?.trim()?.split(' ')[0] || 'there'
 const getTaskTitle = (task) => task?.title || 'Untitled task'
+const getDisplayValue = (value, fallback = '') => {
+  if (value == null || value === '') return fallback
+  if (typeof value === 'string' || typeof value === 'number') return value
+  if (Array.isArray(value)) return value.map(item => getDisplayValue(item)).filter(Boolean).join(', ')
+  if (typeof value === 'object') {
+    return [value.service, value.platform]
+      .filter(Boolean)
+      .map(item => getDisplayValue(item))
+      .join(' · ') || fallback
+  }
+  return fallback
+}
 const getTaskStatus = (task) => String(task?.status || '').toLowerCase()
 const getId = (value) => typeof value === 'object' && value !== null ? String(value._id || value.id || '') : String(value || '')
 
@@ -225,7 +237,7 @@ export default function CommonDashboard({ me }) {
                 <Circle size={16} />
                 <span className="cd-row-content">
                   <strong>{getTaskTitle(task)}</strong>
-                  <small>{task.priority || task.taskType || 'Task'}</small>
+                  <small>{getDisplayValue(task.priority || task.taskType, 'Task')}</small>
                 </span>
                 {formatDate(task.dueDate) && <span className="cd-date">{formatDate(task.dueDate)}</span>}
               </div>
