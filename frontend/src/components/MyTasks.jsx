@@ -26,7 +26,7 @@ export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved 
       <header className="tb-head"><h1>My Tasks</h1><span className="muted">{mine.length} tasks</span></header>
       {GROUPS.map(group => {
         const stages = group.stages.map(([label, color, status]) => (
-          { label, color, tasks: status ? mine.filter(t => boxOf(t) === status) : [] }))
+          { label, color, tasks: status ? mine.filter(t => boxOf(t, user) === status) : [] }))
         const total = stages.reduce((n, st) => n + st.tasks.length, 0)
         return (
           <div key={group.title} className="mt-group">

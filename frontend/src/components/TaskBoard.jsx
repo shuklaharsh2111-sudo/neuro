@@ -26,7 +26,7 @@ export default function TaskBoard({ user, companies = [], tasks = [], onTaskSave
   const brandIds = new Set(companies.map(c => c.id))
   const mine = tasks.filter(t => brandIds.has(t.company))
   const overdue = companies.flatMap(c => getCompanyOverdueTasks(mine, c.id))
-  const inStage = ([id, , status]) => (id === 'overdue' ? overdue : mine.filter(t => status && boxOf(t) === status))
+  const inStage = ([id, , status]) => (id === 'overdue' ? overdue : mine.filter(t => status && boxOf(t, user) === status))
 
   const q = query.trim().toLowerCase()
   const matches = t => (t.title || '').toLowerCase().includes(q)

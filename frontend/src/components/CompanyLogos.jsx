@@ -7,10 +7,11 @@ import ConfirmMoveModal from './ConfirmMoveModal'
 import axios from 'axios'
 import { getTaskStats, getCompanyOverdueTasks, getBrandHealth, HEALTH_META } from '../data/dashboardData'
 import { canCreateTask } from '../utils/roles'
-import { awaitsManager } from '../utils/myTasks'
+import { awaitsApproval, isApprover } from '../utils/myTasks'
 
-// Work waiting for a manager or Client Servicing is shown as Pending Approval.
-const columnOf = (task) => (awaitsManager(task) ? 'completed' : task.status)
+// Pending Approval holds only work this user is not the approver of. Work to approve ('qc') is not listed here.
+const columnOf = (task, user) =>
+  awaitsApproval(task) ? (isApprover(task, user) ? 'qc' : 'completed') : task.status
 
 const STATUS_COLUMNS = [
   { status: 'new', stat: 'new', label: 'New', icon: CirclePlus },
@@ -141,8 +142,8 @@ export default function CompanyLogos({ user, companies = [], tasks = [], onTaskS
 
   const summary = stats && [
     { label: 'New Tasks', value: stats.new },
-    { label: 'Work in Progress', value: companyTasks.filter((t) => columnOf(t) === 'in_progress').length },
-    { label: 'Pending Approval', value: companyTasks.filter((t) => columnOf(t) === 'completed').length },
+    { label: 'Work in Progress', value: companyTasks.filter((t) => columnOf(t, user) === 'in_progress').length },
+    { label: 'Pending Approval', value: companyTasks.filter((t) => columnOf(t, user) === 'completed').length },
     { label: 'Approved', value: stats.approved },
     { label: 'Overdue', value: stats.overdue },
   ]
@@ -282,13 +283,13 @@ export default function CompanyLogos({ user, companies = [], tasks = [], onTaskS
                     >
                       <StatCard
                         label={col.label}
-                        value={companyTasks.filter((t) => columnOf(t) === col.status).length}
+                        value={companyTasks.filter((t) => columnOf(t, user) === col.status).length}
                         icon={col.icon}
                         onAction={col.status === 'new' && canCreateTask(user) ? () => setShowNewTask(true) : undefined}
                         actionLabel={col.status === 'new' && canCreateTask(user) ? 'Add new task' : undefined}
                       />
                       <TaskCards
-                        tasks={companyTasks.filter((t) => columnOf(t) === col.status)}
+                        tasks={companyTasks.filter((t) => columnOf(t, user) === col.status)}
                         onOpen={setOpenTask}
                         onDragStart={(t) => {
                           setMoveError('')

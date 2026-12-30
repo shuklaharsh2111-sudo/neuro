@@ -1,3 +1,5 @@
+import { isManager } from './roles'
+
 const getUserId = value => {
   if (!value) return ''
   if (typeof value === 'object') {
@@ -6,9 +8,25 @@ const getUserId = value => {
   return String(value)
 }
 
-// The box a task sits in: a QC rejection or revision takes it out of its normal status box.
-export const boxOf = (task) => ({ reject: 'rejected', revision: 'revision' })[task.verdict] ||
-  (awaitsManager(task) ? 'pending' : task.stage || task.status)
+// Work has been sent to someone and their answer is still to come.
+export const awaitsApproval = (task) => !task.verdict && (awaitsManager(task) || task.status === 'completed')
+
+// True when this user is the one the work was sent to: the department manager first,
+// then the task creator or Client Servicing.
+export const isApprover = (task, user) => {
+  const norm = v => String(v || '').trim().toLowerCase()
+  if (awaitsManager(task)) {
+    const step = task.departments.find(d => !d.verified)
+    return isManager(user) && norm(step.name) === norm(user.department)
+  }
+  const id = getUserId(user?._id || user?.id)
+  return norm(user?.department) === 'client servicing' || Boolean(id && getUserId(task.createdBy) === id)
+}
+
+// The box a task sits in for this user. Waiting work is QC for whoever has to approve it,
+// and Pending Approval for whoever sent it. A rejection or revision wins over both.
+export const boxOf = (task, user) => ({ reject: 'rejected', revision: 'revision' })[task.verdict] ||
+  (awaitsApproval(task) ? (isApprover(task, user) ? 'completed' : 'pending') : task.stage || task.status)
 
 // A team member has sent their work and the department manager has not approved it yet.
 export const awaitsManager = (task) => {
