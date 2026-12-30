@@ -30,3 +30,14 @@ html[data-theme='dark'] .tp { --tp-bg: #1b1d22; }
 .tp-columns { grid-auto-columns: minmax(190px, 1fr); }
 .tp .tp-list { grid-template-columns: minmax(0, 1fr); }
 .tp .task-cards { margin: 0; padding: 0; }
+
+/* Performance graph per team member */
+.tp-perf { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px; }
+.tp-graph { padding: 14px; }
+.tp-graph h3 { margin: 0; font-size: 14px; }
+.tp-graph p { margin: 2px 0 10px; font-size: 12px; opacity: .75; }
+.tp-late { color: #dc2626; font-weight: 700; }
+.tp-graph ul { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; list-style: none; margin: 0; padding: 0; }
+.tp-graph li { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; font-size: 11px; }
+.tp-graph li div { display: flex; align-items: flex-end; width: 100%; max-width: 26px; height: 90px; border-bottom: 1px solid rgba(128, 128, 128, .35); }
+.tp-graph li i { display: block; width: 100%; border-radius: 4px 4px 0 0; }
