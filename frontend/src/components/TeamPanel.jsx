@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import axios from 'axios'
 import TaskCards from './TaskCards'
 import NewTaskModal from './NewTaskModal'
+import TeamPerformance from './TeamPerformance'
 import { isManager } from '../utils/roles'
 import '../styles/teampanel.css'
 
@@ -74,6 +75,9 @@ export default function TeamPanel({ user, companies = [], onTaskSaved }) {
           ))}
         </div>
       </div>
+
+      <TeamPerformance members={selected ? data.members.filter((m) => m.id === selected) : data.members}
+        tasks={data.tasks} companies={companies} stageOf={stageOf} />
 
       {SECTIONS.map((section) => {
         const columns = section.stages.map(([id, label, color]) => (
