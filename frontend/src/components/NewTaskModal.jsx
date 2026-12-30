@@ -1070,14 +1070,14 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                         {steps.map((d, i) => {
                           const current = !d.verified && steps.slice(0, i).every((x) => x.verified)
                           return (
-                            <li key={d.name} className={current ? 'workflow__step workflow__step--now' : 'workflow__step'}
+                            <li key={d.name} className={`workflow__step${d.verified ? ' workflow__step--done' : current ? ' workflow__step--now' : ''}`}
                               title={d.verified ? `Verified by ${d.verifiedBy}` : 'Pending'}>
-                              {d.verified ? '✓ ' : ''}{d.name}
+                              {d.name}
                             </li>
                           )
                         })}
-                        <li className={flow.length && !turn && status !== 'approved' ? 'workflow__step workflow__step--now' : 'workflow__step'}>
-                          {status === 'approved' ? '✓ ' : ''}QC
+                        <li className={`workflow__step${status === 'approved' ? ' workflow__step--done' : flow.length && !turn ? ' workflow__step--now' : ''}`}>
+                          QC
                         </li>
                       </ol>
                     ) : (
