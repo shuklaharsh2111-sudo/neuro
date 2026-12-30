@@ -76,8 +76,8 @@ export default function TeamPanel({ user, companies = [], onTaskSaved }) {
         </div>
       </div>
 
-      <TeamPerformance members={selected ? data.members.filter((m) => m.id === selected) : data.members}
-        tasks={data.tasks} companies={companies} stageOf={stageOf} />
+      <TeamPerformance members={data.members} tasks={data.tasks} companies={companies} stageOf={stageOf}
+        selected={selected} onSelect={setSelected} />
 
       {SECTIONS.map((section) => {
         const columns = section.stages.map(([id, label, color]) => (

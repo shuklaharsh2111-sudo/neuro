@@ -1,0 +1,24 @@
+@import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&display=swap');
+
+/* Poster-style graph for each team member. Keeps its paper colours in dark mode too. */
+.tp-perf { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); gap: 10px; }
+.tg { display: flex; flex-wrap: wrap; gap: 12px; padding: 14px; border-radius: 10px; background: #f5f6f1; color: #000; font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; text-transform: uppercase; }
+.tg-chart { flex: 3 1 240px; min-width: 0; overflow-x: auto; border-bottom: 2px solid #000; }
+.tg-chart ul { display: flex; align-items: flex-end; gap: 4px; box-sizing: border-box; height: 150px; min-width: 300px; margin: 0; padding: 0 0 6px 18px; list-style: none;
+  /* tick marks down the left side */
+  background: repeating-linear-gradient(to top, transparent 0 11px, #000 7px 8px, transparent 8px 12px) left bottom / 10px 100% no-repeat; }
+.tg-chart li { flex: 1; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; padding: 4px 3px; font-weight: 800; transform-origin: bottom; animation: tg-grow .7s cubic-bezier(.2, .8, .3, 1.2) backwards; transition: translate .2s; }
+.tg-chart li span { font-size: 10px; }
+.tg-chart li b { font-size: 18px; line-height: 1; }
+.tg-side { flex: 1 1 96px; animation: tg-in .6s .3s ease-out backwards; }
+.tg-side h3 { margin: 0; font-size: 17px; font-weight: 800; line-height: .95; color: inherit; font-family: inherit; }
+.tg-side strong { display: flex; align-items: center; gap: 6px; font-size: 64px; font-weight: 800; line-height: 1; }
+.tg-side sup { display: flex; flex-direction: column; align-items: center; top: 0; font-size: 26px; line-height: .9; }
+.tg-side sup i { font-style: normal; font-size: 34px; animation: tg-bounce 1.4s ease-in-out infinite; }
+.tg-side p { margin: 0; font-size: 12px; font-weight: 600; }
+.tp-late { color: #c81e1e; font-weight: 800; }
+.tg-chart li:hover { translate: 0 -4px; }
+@keyframes tg-grow { from { transform: scaleY(0); } }
+@keyframes tg-in { from { opacity: 0; translate: 16px 0; } }
+@keyframes tg-bounce { 50% { translate: 0 -5px; } }
+@media (prefers-reduced-motion: reduce) { .tg-chart li, .tg-side, .tg-side sup i { animation: none; transition: none; } }
