@@ -1,4 +1,4 @@
-/* Common top navigation bar + the column that holds it (all panels) */
+
 .app-window > .panel-column {
   grid-column: 2;
   display: flex;
@@ -16,13 +16,11 @@
   min-height: 0;
 }
 
-/* admin / HR pages keep their roomier padding */
 .panel-column > .admin-content {
   padding: 24px 32px 36px;
   background: transparent;
 }
 
-/* the switch lives in the bar now, so headers no longer dodge a corner button */
 .panel-column .content__header,
 .panel-column .admin-header {
   padding-right: 0;
@@ -33,13 +31,21 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  height: 60px;
-  padding: 0 24px;
+  gap: 20px;
+  min-height: 90px;
+  padding: 12px 24px;
   background: var(--glass);
   border-bottom: 1px solid var(--border);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
+}
+
+.top-navbar__left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  gap: 7px;
 }
 
 .top-navbar__greeting {
@@ -52,85 +58,162 @@
   text-overflow: ellipsis;
 }
 
-.top-navbar__right {
+.top-navbar__datetime {
   display: flex;
   align-items: center;
-  gap: 14px;
-  flex: 0 0 auto;
-}
-
-.top-navbar__clock {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  line-height: 1.25;
-}
-
-.top-navbar__date {
+  flex-wrap: wrap;
+  gap: 7px;
   font-size: 12px;
   color: var(--text);
-}
-
-.top-navbar__time {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--text-h);
   font-variant-numeric: tabular-nums;
 }
 
-/* inline variant of the theme switch (sits in the bar, not the corner) */
+.top-navbar__separator {
+  opacity: 0.55;
+}
+
+.top-navbar__live-time {
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+.top-navbar__right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 auto;
+}
+
+.top-navbar__controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 9px;
+}
+
+.top-navbar__icons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.top-navbar__icon-button {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--card-bg);
+  color: var(--text-h);
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+
+.top-navbar__icon-button:hover {
+  transform: scale(1.08);
+  background: var(--hover);
+}
+
+.top-navbar__water {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.top-navbar__glasses {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.top-navbar__glass {
+  position: relative;
+  width: 17px;
+  height: 23px;
+  padding: 0;
+  overflow: hidden;
+  cursor: pointer;
+  border: 1.5px solid var(--text);
+  border-radius: 2px 2px 5px 5px;
+  background: transparent;
+  clip-path: polygon(0 0, 100% 0, 88% 100%, 12% 100%);
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.top-navbar__glass:hover {
+  transform: translateY(-3px);
+  border-color: #4285f4;
+}
+
+.top-navbar__glass-water {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 0%;
+  background: linear-gradient(180deg, #74c8ff, #2878e8);
+  transition: height 0.55s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.top-navbar__glass.is-filled .top-navbar__glass-water {
+  height: 85%;
+}
+
+.top-navbar__water-count {
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .theme-toggle.theme-toggle--inline {
   position: static;
   top: auto;
   right: auto;
 }
 
-.top-navbar__user {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding-left: 14px;
-  border-left: 1px solid var(--border);
-}
-
-.top-navbar__avatar {
-  width: 32px;
-  height: 32px;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #4c4fc9, #7b6ad8);
-  color: #fff;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.top-navbar__avatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.top-navbar__name {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--text-h);
-  white-space: nowrap;
-}
-
 @media (max-width: 900px) {
   .top-navbar {
-    padding: 0 14px;
+    padding: 12px 14px;
+    gap: 10px;
   }
-  .top-navbar__name,
-  .top-navbar__date {
-    display: none;
-  }
+
   .top-navbar__greeting {
     font-size: 16px;
   }
-  .panel-column > .admin-content {
-    padding: 20px 18px 28px;
+
+  .top-navbar__right {
+    gap: 8px;
+  }
+
+  .top-navbar__glasses {
+    gap: 5px;
+  }
+}
+
+@media (max-width: 520px) {
+  .top-navbar {
+    align-items: center;
+  }
+
+  .top-navbar__datetime {
+    gap: 4px;
+    font-size: 10px;
+  }
+
+  .top-navbar__glass {
+    width: 14px;
+    height: 20px;
+  }
+
+  .top-navbar__icons {
+    gap: 6px;
+  }
+
+  .top-navbar__water {
+    gap: 5px;
   }
 }
