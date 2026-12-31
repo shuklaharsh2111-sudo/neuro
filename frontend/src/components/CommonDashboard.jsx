@@ -225,7 +225,7 @@ export default function CommonDashboard({ me }) {
                 <Circle size={16} />
                 <span className="cd-row-content">
                   <strong>{getTaskTitle(task)}</strong>
-                  <small>{task.priority || task.taskType || 'Task'}</small>
+                  <small>{task.priority || [task.taskType?.service, task.taskType?.platform].filter(Boolean).join(' · ') || 'Task'}</small>
                 </span>
                 {formatDate(task.dueDate) && <span className="cd-date">{formatDate(task.dueDate)}</span>}
               </div>

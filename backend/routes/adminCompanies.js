@@ -4,6 +4,8 @@ import multer from 'multer'
 import mongoose from 'mongoose'
 import Company from '../models/Company.js'
 import User from '../models/User.js'
+import Task from '../models/Task.js'
+import { scopeOf } from '../utils/scope.js'
 import { snapshotUser, recordEdit } from '../utils/editHistory.js'
 import { MAX_CS_BRANDS, isClientServicingDept, brandKey } from '../utils/clientServicing.js'
 
@@ -238,6 +240,21 @@ router.patch('/:id', uploadFiles, async (req, res) => {
       await User.updateMany(
         { 'responsibilities.assignedBrands': oldName },
         { $set: { 'responsibilities.assignedBrands.$': company.name } }
+      )
+    }
+    // Open tasks that have no departments yet pick them up from the saved Scope of Work.
+    for (const { service, platform, departments } of scopeOf(company)) {
+      if (!departments.length) continue
+      await Task.updateMany(
+        {
+          company: company._id,
+          'taskType.service': service,
+          'taskType.platform': platform,
+          'departments.0': { $exists: false },
+          qc: null,
+          status: { $in: ['new', 'in_progress'] },
+        },
+        { $set: { departments: departments.map(name => ({ name })) } }
       )
     }
     res.json(serialize(company))
