@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import StageChart from './StageChart'
+import StageBars from './StageBars'
 import PerformanceZone from './PerformanceZone'
 import NewTaskModal from './NewTaskModal'
 import TaskCards from './TaskCards'
@@ -62,7 +63,7 @@ export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved,
       {GROUPS.map(base => {
         // Task Management also lists Published, beside Finished.
         const group = columnsOnly && base.title === 'Finished'
-          ? { title: 'Published & Finished', stages: [['Published', '#4f46e5', 'published'], ...base.stages] }
+          ? { title: 'Published & Finished', stages: [['Published', '#4f46e5', 'published'], ['Coordination', '#b45309'], ...base.stages] }
           : base
         const stages = group.stages.map(([label, color, status]) => (
           { label, color, tasks: status ? mine.filter(t => boxOf(t, user) === status) : [] }))
@@ -70,6 +71,7 @@ export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved,
         return (
           <div key={group.title} className="mt-group">
             <h2>{group.title} <span>{total} tasks</span></h2>
+            {columnsOnly && <section className="tb-card"><StageBars stages={stages} /></section>}
             <div className="tb-card mt">
               {stages.map(stage => (
                 <section key={stage.label} className="mt-col" style={{ '--stage': stage.color }}>
