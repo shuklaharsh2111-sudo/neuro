@@ -303,7 +303,6 @@ function CurrentView({ data }) {
       <section className="my-att-card">
         <div className="my-att-section-head">
           <div><h2>Today’s Attendance</h2><p>Your login and logout activity for today</p></div>
-          <span className={`my-att-status ${statusClass(data.status)}`}>{data.status}</span>
         </div>
         <AttendanceTable days={[data]} />
       </section>
@@ -328,16 +327,14 @@ function AttendanceTable({ days }) {
   return (
     <div className="my-att-table-wrap">
       <table className="my-att-table">
-        <thead><tr><th>Date</th><th>Status</th><th>Login</th><th>Logout</th><th>Working Hours</th><th>Sessions</th></tr></thead>
+        <thead><tr><th>Status</th><th>First Login</th><th>Last Logout</th><th>Working Hours</th></tr></thead>
         <tbody>
           {days.length === 0 ? <tr><td colSpan="6" className="my-att-empty">No attendance records found.</td></tr> : days.map((d) => (
             <tr key={d.date}>
-              <td>{formatDate(d.date)}</td>
               <td><span className={`my-att-status ${statusClass(d.status)}`}>{d.status}</span></td>
               <td>{d.loginTime}</td>
               <td>{d.logoutTime}</td>
               <td>{d.workingHours}</td>
-              <td>{d.sessions?.length || 0}</td>
             </tr>
           ))}
         </tbody>
