@@ -1,0 +1,45 @@
+.di { display: grid; gap: 16px; margin-bottom: 16px; }
+.di-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.di-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 16px; }
+.di-card {
+  min-width: 0; padding: 18px; border-radius: 17px; border: 1px solid var(--line);
+  background: linear-gradient(140deg, var(--card), color-mix(in srgb, var(--tone, #2f8fe0) 9%, var(--card)));
+  backdrop-filter: blur(14px); box-shadow: var(--cd-shadow);
+  transition: transform .2s, box-shadow .2s;
+}
+.di-card:hover { transform: translateY(-3px); box-shadow: 0 12px 28px rgba(47, 143, 224, .16); }
+.di-card h2 { margin: 0 0 14px; font-size: 14px; color: var(--ink); }
+.di-stat { display: flex; flex-direction: column; }
+.di-stat strong { font-size: 28px; color: var(--tone); }
+.di-stat span { font-size: 12px; color: var(--muted); }
+.di-donut { display: flex; align-items: center; flex-wrap: wrap; gap: 14px; }
+.di-donut .sc-legend { flex: 1; min-width: 120px; }
+
+.di .sc-donut { animation: di-spin .9s ease-out; }
+.di .sc-bars__stack { transform-origin: bottom; animation: di-up .8s ease-out; }
+.di .sc-rows__fill { transform-origin: left; animation: di-across .8s ease-out; }
+@keyframes di-spin { from { transform: rotate(-120deg) scale(.8); opacity: 0; } }
+@keyframes di-up { from { transform: scaleY(0); } }
+@keyframes di-across { from { transform: scaleX(0); } }
+
+@media (max-width: 620px) { .di-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .di * { animation: none !important; transition: none !important; } }
+
+/* one-screen overview */
+.common-dashboard { padding: 14px 18px; }
+.common-dashboard .cd-header { margin-bottom: 12px; }
+.common-dashboard .cd-header-side { flex-direction: row-reverse; align-items: center; }
+.common-dashboard .cd-eyebrow { display: none; }
+.di { gap: 10px; margin-bottom: 10px; }
+.di-stats, .di-charts, .common-dashboard .cd-grid { gap: 10px; }
+.di-card, .common-dashboard .cd-card { padding: 12px 14px; }
+.di-stat { flex-direction: row; align-items: baseline; gap: 10px; }
+.di-stat strong { font-size: 24px; }
+.di-card h2 { margin-bottom: 8px; }
+.di .sc-bars { height: 132px; }
+@media (min-width: 1100px) {
+  .common-dashboard .cd-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .common-dashboard .cd-grid > * { grid-column: auto; grid-row: auto; }
+  .common-dashboard :is(.cd-list, .cd-brand-list) { max-height: max(150px, calc(100vh - 560px)); overflow-y: auto; }
+}
+@media (max-width: 620px) { .common-dashboard .cd-header-side { flex-wrap: wrap; } }
