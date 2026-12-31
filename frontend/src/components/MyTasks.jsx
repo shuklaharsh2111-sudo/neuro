@@ -22,7 +22,7 @@ const BADGES = [
   [['Pending Approval', 'pending', 'pending'], ['Approved', 'approved', 'approved'], ['Revision', 'revision', 'revision'], ['Rejected', 'rejected', 'rejected'], ['Vendor Management', 'qc']],
 ]
 
-export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved }) {
+export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved, columnsOnly = false }) {
   const [open, setOpen] = useState(null)
   const [picking, setPicking] = useState(false)
   const [newFor, setNewFor] = useState(null)
@@ -38,6 +38,7 @@ export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved 
   return (
     <div className="tb">
       <header className="tb-head"><h1>My Tasks</h1><span className="muted">{mine.length} tasks</span></header>
+      {!columnsOnly && <>
       <section className="tb-card" style={{ display: 'grid', gap: 6, overflowX: 'auto' }}>
         {BADGES.map(row => (
           <div key={row[0][0]} style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(110px, 1fr))', gap: 6 }}>
@@ -57,7 +58,12 @@ export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved 
         </section>
         <PerformanceZone zoneOnly user={user} companies={companies} tasks={tasks} onTaskSaved={onTaskSaved} />
       </div>
-      {GROUPS.map(group => {
+      </>}
+      {GROUPS.map(base => {
+        // Task Management also lists Published, beside Finished.
+        const group = columnsOnly && base.title === 'Finished'
+          ? { title: 'Published & Finished', stages: [['Published', '#4f46e5', 'published'], ...base.stages] }
+          : base
         const stages = group.stages.map(([label, color, status]) => (
           { label, color, tasks: status ? mine.filter(t => boxOf(t, user) === status) : [] }))
         const total = stages.reduce((n, st) => n + st.tasks.length, 0)

@@ -29,7 +29,7 @@ function Logo({ company }) {
     : <span className="pz-logo" style={{ background: company.color }}>{company.initials}</span>
 }
 
-export default function PerformanceZone({ user, companies, tasks, onTaskSaved, zoneOnly = false }) {
+export default function PerformanceZone({ user, companies, tasks, onTaskSaved, zoneOnly = false, allOverdue = false }) {
   const [open, setOpen] = useState(null) // { task, company }
   const [trail, setTrail] = useState(readTrail) // brand id -> { from, to }
   // Only the signed-in person's tasks count here, not the whole company's.
@@ -39,7 +39,7 @@ export default function PerformanceZone({ user, companies, tasks, onTaskSaved, z
   const zone = ZONES.findIndex(z => z.key === health.key)
   const people = zone >= 0 ? [{ id, health, zone }] : [] // no tasks -> no badge
   const overdue = companies
-    .flatMap(company => getCompanyOverdueTasks(own, company.id).map(task => ({ task, company })))
+    .flatMap(company => getCompanyOverdueTasks(allOverdue ? tasks : own, company.id).map(task => ({ task, company })))
     .sort((a, b) => b.task.daysLate - a.task.daysLate)
 
   // Reload from the backend so profiles move when the data changes.
