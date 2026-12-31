@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import axios from 'axios'
 import Sidebar from './components/Sidebar'
-import { homeFor, isManager } from './utils/roles'
 import CommonDashboard from './components/CommonDashboard'
 import MyTasks from './components/MyTasks'
 import TeamPanel from './components/TeamPanel'
@@ -13,6 +12,8 @@ import './styles/dark.generated.css'
 import TopNavbar from './components/TopNavbar'
 import './styles/theme.css'
 import TaskBoard from './components/TaskBoard'
+import ClientServicingDashboard from './components/client-servicing/ClientServicingDashboard'
+import { homeFor, isManager, isClientServicingDept } from './utils/roles'
 
 
 function App() {
@@ -65,41 +66,27 @@ function App() {
   }, [navigate, location.pathname])
 
   const load = useCallback(async () => {
-    const results = await Promise.allSettled([
-      axios.get('/api/tasks', { withCredentials: true }),
-      axios.get('/api/companies', { withCredentials: true }),
-    ])
+    try {
+      const [companyResult, taskResult] = await Promise.all([
+        axios.get('/api/companies', { withCredentials: true }),
+        axios.get('/api/tasks', { withCredentials: true }),
+      ])
 
-    const unauthorized = results.some(
-      (result) =>
-        result.status === 'rejected' &&
-        result.reason?.response?.status === 401
-    )
+      const companyData = companyResult.data
+      const taskData = taskResult.data
 
-    if (unauthorized) {
-      navigate('/login', {
-        replace: true,
-        state: { from: location.pathname },
-      })
-      return
-    }
-
-    const [taskResult, companyResult] = results
-
-    if (taskResult.status === 'fulfilled') {
-      const response = taskResult.value.data
-      setTasks(
-        Array.isArray(response) ? response : response?.tasks || []
-      )
-    }
-
-    if (companyResult.status === 'fulfilled') {
-      const response = companyResult.value.data
       setRawCompanies(
-        Array.isArray(response) ? response : response?.companies || []
+        (Array.isArray(companyData) ? companyData : companyData?.companies || [])
+          .map(decorateCompany)
       )
+
+      setTasks(
+        Array.isArray(taskData) ? taskData : taskData?.tasks || []
+      )
+    } catch (error) {
+      console.error('Dashboard data fetch failed:', error)
     }
-  }, [navigate, location.pathname])
+  }, [])
 
   useEffect(() => {
     if (user) load()
@@ -134,7 +121,16 @@ function App() {
 
           <main className="content">
             {activeSection === 'dashboard' && (
-              <CommonDashboard me={user} />
+              isClientServicingDept(user.department) ? (
+                <ClientServicingDashboard
+                  me={user}
+                  companies={companies}
+                  tasks={tasks}
+                  onTaskSaved={load}
+                />
+              ) : (
+                <CommonDashboard me={user} />
+              )
             )}
 
             {activeSection === 'task-management' && (
