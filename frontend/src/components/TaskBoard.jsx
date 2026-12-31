@@ -12,7 +12,7 @@ import '../styles/taskboard.css'
 
 // [id, label, task status in the database]. A null status is a stage the app does not record yet.
 const STAGES = [
-  ['new', 'New', 'new'], ['wip', 'WIP', 'in_progress'], ['overdue', 'Overdue'], ['qc', 'QC', 'completed'],
+  ['new', 'New', 'new'], ['wip', 'WIP', 'in_progress'],['qc', 'QC', 'completed'], ['overdue', 'Overdue'], 
   ['pending', 'Pending Approval', 'pending'], ['approved', 'Approved', 'approved'], ['rejected', 'Rejected', 'rejected'], ['revision', 'Revision', 'revision'],
 ]
 const END = [['publish', 'Publish', 'published'], ['finished', 'Finished', 'finished']]
