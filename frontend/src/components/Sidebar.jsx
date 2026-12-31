@@ -57,7 +57,9 @@ const employeeItems = [
   { id: 'dashboard', label: 'Dashboard / Overview', icon: LayoutDashboard },
   { id: 'task-management', label: 'Task Management', icon: ListChecks },
   { id: 'my-tasks', label: 'My Tasks', icon: ClipboardList },
-  ...(isManager(user) ? [{ id: 'team', label: 'My Team', icon: Users }] : []),
+  ...(isManager(user) && String(user?.department || '').trim().toLowerCase() !== 'client servicing'
+  ? [{ id: 'team', label: 'My Team', icon: Users }]
+  : []),
   { id: 'attendance', label: 'Attendance', icon: CalendarDays }
 ]
 
