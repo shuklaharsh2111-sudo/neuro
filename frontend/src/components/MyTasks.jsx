@@ -9,9 +9,9 @@ import '../styles/taskboard.css'
 
 // [label, color, task status in the database]. A stage without a status is not recorded by the app yet.
 const GROUPS = [
-  { title: 'Task Pipeline', stages: [['New', '#64748b', 'new'], ['WIP', '#0284c7', 'in_progress'], ['QC', '#7c3aed', 'completed'], ['Pending Approval', '#f97316', 'pending']] },
-  { title: 'Task Status', stages: [['Revision', '#f59e0b', 'revision'], ['Rejected', '#ef4444', 'rejected'], ['Approved', '#10b981', 'approved']] },
-  { title: 'Published & Finished', stages: [['Published', '#4f46e5', 'published'], ['Finished', '#0d9488', 'finished']] },
+  { title: 'Task Pipeline', stages: [['New', '#64748b', 'new'], ['WIP', '#0284c7', 'in_progress'], ['QC', '#7c3aed', 'completed'], ['Vendor Management', '#db2777']] },
+  { title: 'Task Status', stages: [['Pending Approval', '#f97316', 'pending'], ['Revision', '#f59e0b', 'revision'], ['Rejected', '#ef4444', 'rejected'], ['Approved', '#10b981', 'approved']] },
+  { title: 'Finished', stages: [['Finished', '#0d9488', 'finished']] },
 ]
 
 export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved }) {
