@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Plus, Search } from 'lucide-react'
 import CompanyLogos from './CompanyLogos'
-import MyTasks from './MyTasks'
 import BrandColumns from './BrandColumns'
 import NewTaskModal from './NewTaskModal'
 import PerformanceZone from './PerformanceZone'
@@ -17,7 +16,8 @@ const STAGES = [
 ]
 const END = [['publish', 'Publish', 'published'], ['finished', 'Finished', 'finished']]
 
-function BrandBoard({ user, companies = [], tasks = [], onTaskSaved }) {
+// Task Management: the brand board. Personal tasks are on the My Tasks page.
+export default function TaskBoard({ user, companies = [], tasks = [], onTaskSaved }) {
   const [stage, setStage] = useState('')
   const [query, setQuery] = useState('')
   const [picking, setPicking] = useState(false)
@@ -106,16 +106,6 @@ function BrandBoard({ user, companies = [], tasks = [], onTaskSaved }) {
       {newFor && (
         <NewTaskModal user={user} company={newFor} onClose={() => setNewFor(null)} onSaved={onTaskSaved} />
       )}
-    </div>
-  )
-}
-
-// Task Management: the brand board, then the signed-in person's own tasks below it.
-export default function TaskBoard(props) {
-  return (
-    <div className="tb">
-      <BrandBoard {...props} />
-      <MyTasks {...props} />
     </div>
   )
 }

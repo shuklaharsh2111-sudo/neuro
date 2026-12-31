@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import StageChart from './StageChart'
+import PerformanceZone from './PerformanceZone'
 import NewTaskModal from './NewTaskModal'
 import TaskCards from './TaskCards'
 import { canCreateTask } from '../utils/roles'
 import { isMine, boxOf } from '../utils/myTasks'
+import { getCompanyOverdueTasks } from '../data/dashboardData'
 import '../styles/taskboard.css'
 
 // [label, color, task status in the database]. A stage without a status is not recorded by the app yet.
@@ -14,16 +16,47 @@ const GROUPS = [
   { title: 'Finished', stages: [['Finished', '#0d9488', 'finished']] },
 ]
 
+// Count badges, one array per row: [label, chip style, task status in the database].
+const BADGES = [
+  [['Total', 'new', 'total'], ['New', 'new', 'new'], ['WIP', 'wip', 'in_progress'], ['QC', 'qc', 'completed'], ['Overdue', 'overdue', 'overdue']],
+  [['Pending Approval', 'pending', 'pending'], ['Approved', 'approved', 'approved'], ['Revision', 'revision', 'revision'], ['Rejected', 'rejected', 'rejected'], ['Vendor Management', 'qc']],
+]
+
 export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved }) {
   const [open, setOpen] = useState(null)
   const [picking, setPicking] = useState(false)
   const [newFor, setNewFor] = useState(null)
   const mine = tasks.filter(t => isMine(t, user))
   const brandOf = task => companies.find(c => c.id === task.company)
+  const overdue = companies.flatMap(c => getCompanyOverdueTasks(mine, c.id))
+  const count = status => {
+    if (status === 'total') return mine.length
+    if (status === 'overdue') return overdue.length
+    return status ? mine.filter(t => boxOf(t, user) === status).length : 0
+  }
 
   return (
     <div className="tb">
       <header className="tb-head"><h1>My Tasks</h1><span className="muted">{mine.length} tasks</span></header>
+      <section className="tb-card" style={{ display: 'grid', gap: 6, overflowX: 'auto' }}>
+        {BADGES.map(row => (
+          <div key={row[0][0]} style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(110px, 1fr))', gap: 6 }}>
+            {row.map(([label, tone, status]) => (
+              <div key={label} className={`tb-chip tb-chip--${tone}`} style={{ cursor: 'default' }}>
+                {label} <b>{count(status)}</b>
+              </div>
+            ))}
+          </div>
+        ))}
+      </section>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 420px), 1fr))', gap: 14 }}>
+        <section className="tb-card">
+          <h2>TASKS BY STAGE</h2>
+          <StageChart stages={GROUPS.flatMap(group => group.stages.map(([label, color, status]) => (
+            { label, color, tasks: status ? mine.filter(t => boxOf(t, user) === status) : [] })))} />
+        </section>
+        <PerformanceZone zoneOnly user={user} companies={companies} tasks={tasks} onTaskSaved={onTaskSaved} />
+      </div>
       {GROUPS.map(group => {
         const stages = group.stages.map(([label, color, status]) => (
           { label, color, tasks: status ? mine.filter(t => boxOf(t, user) === status) : [] }))
@@ -31,7 +64,6 @@ export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved 
         return (
           <div key={group.title} className="mt-group">
             <h2>{group.title} <span>{total} tasks</span></h2>
-            <section className="tb-card"><StageChart stages={stages} /></section>
             <div className="tb-card mt">
               {stages.map(stage => (
                 <section key={stage.label} className="mt-col" style={{ '--stage': stage.color }}>
