@@ -1,9 +1,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import axios from 'axios'
-import { Megaphone, ListChecks, Activity, Building2, RefreshCw, Clock3, CheckCircle2, Circle, ArrowUpRight, Paperclip } from 'lucide-react'
+import { Megaphone, ListChecks, Building2, RefreshCw, Clock3, CheckCircle2, Circle, ArrowUpRight, Paperclip } from 'lucide-react'
 import AnnouncementModal from './AnnouncementModal'
 import WaterWidget from './WaterWidget'
+import DashInsights from './DashInsights'
 import '../styles/commondashboard.css'
 
 const WATER_GOAL = 8
@@ -127,10 +128,9 @@ export default function CommonDashboard({ me }) {
     })
   }, [tasks, me])
 
-  const completedTasks = myTasks.filter((task) => ['completed', 'done', 'closed'].includes(getTaskStatus(task)))
-  const pendingTasks = myTasks.filter((task) => !['completed', 'done', 'closed'].includes(getTaskStatus(task)))
+  const completedTasks = myTasks.filter((task) => ['completed', 'approved', 'done', 'closed'].includes(getTaskStatus(task)))
+  const pendingTasks = myTasks.filter((task) => !['completed', 'approved', 'done', 'closed'].includes(getTaskStatus(task)))
   const unreadCount = announcements.filter((item) => !item.isRead).length
-  const taskProgress = myTasks.length ? Math.round((completedTasks.length / myTasks.length) * 100) : 0
 
   const handleOpenAnnouncement = async (announcement) => {
     const announcementId = announcement.id || announcement._id
@@ -173,6 +173,8 @@ export default function CommonDashboard({ me }) {
       {error && <div className="cd-error">{error}</div>}
       {loadErrors.length > 0 && loadErrors.length < 3 && <div className="cd-error">Unable to load: {loadErrors.join(', ')}. Other dashboard sections are available.</div>}
 
+      <DashInsights tasks={myTasks} brands={brands} />
+
       <section className="cd-grid">
         <article className="cd-card cd-announcements">
           <div className="cd-card-heading">
@@ -213,11 +215,6 @@ export default function CommonDashboard({ me }) {
             </div>
             <span className="cd-count">{pendingTasks.length} pending</span>
           </div>
-          <div className="cd-task-stats">
-            <div><strong>{myTasks.length}</strong><small>Total tasks</small></div>
-            <div><strong>{completedTasks.length}</strong><small>Completed</small></div>
-            <div><strong>{pendingTasks.length}</strong><small>Pending</small></div>
-          </div>
           <div className="cd-list">
             {loading && tasks.length === 0 ? (
               <div className="cd-empty">Loading tasks...</div>
@@ -234,28 +231,6 @@ export default function CommonDashboard({ me }) {
               </div>
             ))}
           </div>
-        </article>
-
-        <article className="cd-card">
-          <div className="cd-card-heading">
-            <div className="cd-heading-icon green"><Activity size={19} /></div>
-            <div>
-              <h2>My Zone</h2>
-              <p>Your personal work overview</p>
-            </div>
-          </div>
-          <div className="cd-zone-content">
-            <div className="cd-zone-progress">
-              <div className="cd-zone-ring" style={{ '--progress': `${taskProgress}%` }}>
-                <div><strong>{taskProgress}%</strong><small>Completed</small></div>
-              </div>
-            </div>
-            <div className="cd-zone-details">
-              <div><CheckCircle2 size={16} /><span>Completed</span><strong>{completedTasks.length}</strong></div>
-              <div><Clock3 size={16} /><span>Remaining</span><strong>{pendingTasks.length}</strong></div>
-            </div>
-          </div>
-          <p className="cd-zone-note">Based on your assigned tasks and their current status.</p>
         </article>
 
         <article className="cd-card cd-brands">
