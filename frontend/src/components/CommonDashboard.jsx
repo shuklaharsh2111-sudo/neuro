@@ -1,8 +1,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import axios from 'axios'
-import { Megaphone, ListChecks, Activity, Droplets, Building2, RefreshCw, Clock3, CheckCircle2, Circle, ArrowUpRight, Paperclip, Plus, Minus } from 'lucide-react'
+import { Megaphone, ListChecks, Activity, Building2, RefreshCw, Clock3, CheckCircle2, Circle, ArrowUpRight, Paperclip } from 'lucide-react'
 import AnnouncementModal from './AnnouncementModal'
+import WaterWidget from './WaterWidget'
 import '../styles/commondashboard.css'
 
 const WATER_GOAL = 8
@@ -129,7 +130,6 @@ export default function CommonDashboard({ me }) {
   const completedTasks = myTasks.filter((task) => ['completed', 'done', 'closed'].includes(getTaskStatus(task)))
   const pendingTasks = myTasks.filter((task) => !['completed', 'done', 'closed'].includes(getTaskStatus(task)))
   const unreadCount = announcements.filter((item) => !item.isRead).length
-  const waterProgress = Math.min(100, (waterCount / WATER_GOAL) * 100)
   const taskProgress = myTasks.length ? Math.round((completedTasks.length / myTasks.length) * 100) : 0
 
   const handleOpenAnnouncement = async (announcement) => {
@@ -161,10 +161,13 @@ export default function CommonDashboard({ me }) {
           <h1>{getGreeting()}, {getUserName(me)} 👋</h1>
           <p>Here's what's happening in your workspace today.</p>
         </div>
-        <button type="button" className="cd-refresh" onClick={loadDashboard} disabled={loading}>
-          <RefreshCw size={15} className={loading ? 'cd-spin' : ''} />
-          {loading ? 'Refreshing...' : 'Refresh'}
-        </button>
+        <div className="cd-header-side">
+          <WaterWidget count={waterCount} goal={WATER_GOAL} onChange={updateWater} />
+          <button type="button" className="cd-refresh" onClick={loadDashboard} disabled={loading}>
+            <RefreshCw size={15} className={loading ? 'cd-spin' : ''} />
+            {loading ? 'Refreshing...' : 'Refresh'}
+          </button>
+        </div>
       </header>
 
       {error && <div className="cd-error">{error}</div>}
@@ -253,25 +256,6 @@ export default function CommonDashboard({ me }) {
             </div>
           </div>
           <p className="cd-zone-note">Based on your assigned tasks and their current status.</p>
-        </article>
-
-        <article className="cd-card cd-water-card">
-          <div className="cd-card-heading">
-            <div className="cd-heading-icon cyan"><Droplets size={19} /></div>
-            <div>
-              <h2>Water Reminder</h2>
-              <p>Track your daily water intake</p>
-            </div>
-          </div>
-          <div className="cd-water-body">
-            <div className="cd-water-value"><strong>{waterCount}</strong><span>/ {WATER_GOAL} glasses</span></div>
-            <div className="cd-water-track"><div style={{ width: `${waterProgress}%` }} /></div>
-            <div className="cd-water-actions">
-              <button type="button" onClick={() => updateWater(-1)} disabled={waterCount === 0} aria-label="Remove one glass"><Minus size={16} /></button>
-              <span>{waterCount >= WATER_GOAL ? 'Daily goal reached!' : 'Glasses recorded today'}</span>
-              <button type="button" onClick={() => updateWater(1)} disabled={waterCount >= 30} aria-label="Add one glass"><Plus size={16} /></button>
-            </div>
-          </div>
         </article>
 
         <article className="cd-card cd-brands">
