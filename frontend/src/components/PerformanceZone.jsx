@@ -29,7 +29,7 @@ function Logo({ company }) {
     : <span className="pz-logo" style={{ background: company.color }}>{company.initials}</span>
 }
 
-export default function PerformanceZone({ user, companies, tasks, onTaskSaved }) {
+export default function PerformanceZone({ user, companies, tasks, onTaskSaved, zoneOnly = false, allOverdue = false }) {
   const [open, setOpen] = useState(null) // { task, company }
   const [trail, setTrail] = useState(readTrail) // brand id -> { from, to }
   // Only the signed-in person's tasks count here, not the whole company's.
@@ -39,7 +39,7 @@ export default function PerformanceZone({ user, companies, tasks, onTaskSaved })
   const zone = ZONES.findIndex(z => z.key === health.key)
   const people = zone >= 0 ? [{ id, health, zone }] : [] // no tasks -> no badge
   const overdue = companies
-    .flatMap(company => getCompanyOverdueTasks(own, company.id).map(task => ({ task, company })))
+    .flatMap(company => getCompanyOverdueTasks(allOverdue ? tasks : own, company.id).map(task => ({ task, company })))
     .sort((a, b) => b.task.daysLate - a.task.daysLate)
 
   // Reload from the backend so profiles move when the data changes.
@@ -68,7 +68,7 @@ export default function PerformanceZone({ user, companies, tasks, onTaskSaved })
   const height = Math.max(rows.length * ROW, 200)
 
   return (
-    <div className="pz">
+    <div className="pz" style={zoneOnly ? { gridTemplateColumns: 'minmax(0, 1fr)' } : undefined}>
       <div className="pz-col">
         <header className="pz-title">
           <h2>My Performance Zone</h2>
@@ -115,7 +115,7 @@ export default function PerformanceZone({ user, companies, tasks, onTaskSaved })
         </section>
       </div>
 
-      <div className="pz-col">
+      {!zoneOnly && <div className="pz-col">
         <header className="pz-title"><h2>Overdue</h2></header>
         <section className="pz-overdue">
           <h3>OVERDUE <b>{overdue.length}</b></h3>
@@ -129,7 +129,7 @@ export default function PerformanceZone({ user, companies, tasks, onTaskSaved })
             {!overdue.length && <p className="muted">Nothing overdue.</p>}
           </div>
         </section>
-      </div>
+      </div>}
 
       {open && (
         <NewTaskModal key={open.task.id} user={user} company={open.company} task={open.task}

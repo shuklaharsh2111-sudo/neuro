@@ -97,7 +97,7 @@ function BrandBoard({ user, companies = [], tasks = [], onTaskSaved }) {
         </section>
       )}
 
-      <PerformanceZone user={user} companies={companies} tasks={mine} onTaskSaved={onTaskSaved} />
+      <PerformanceZone allOverdue user={user} companies={companies} tasks={mine} onTaskSaved={onTaskSaved} />
 
       {openTask && (
         <NewTaskModal key={openTask.task.id} user={user} task={openTask.task} company={openTask.company}
@@ -110,12 +110,12 @@ function BrandBoard({ user, companies = [], tasks = [], onTaskSaved }) {
   )
 }
 
-// Task Management: the brand board, then the signed-in person's own tasks below it.
+// Task Management: the brand board, then only the My Tasks columns.
 export default function TaskBoard(props) {
   return (
     <div className="tb">
       <BrandBoard {...props} />
-      <MyTasks {...props} />
+      <MyTasks {...props} columnsOnly />
     </div>
   )
 }
