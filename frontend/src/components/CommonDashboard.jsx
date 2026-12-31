@@ -4,11 +4,10 @@ import axios from 'axios'
 import { Megaphone, ListChecks, Building2, RefreshCw, Clock3, CheckCircle2, Circle, ArrowUpRight, Paperclip } from 'lucide-react'
 import AnnouncementModal from './AnnouncementModal'
 import WaterWidget from './WaterWidget'
+import { useWater, WATER_GOAL } from '../utils/water'
 import DashInsights from './DashInsights'
 import '../styles/commondashboard.css'
 
-const WATER_GOAL = 8
-const WATER_KEY = 'neuro.waterReminder'
 
 const getGreeting = () => {
   const hour = new Date().getHours()
@@ -26,15 +25,6 @@ const formatDate = (value) => {
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })
 }
 
-const readWater = () => {
-  try {
-    const saved = JSON.parse(localStorage.getItem(WATER_KEY) || '{}')
-    return saved.date === new Date().toDateString() ? Math.max(0, Number(saved.count) || 0) : 0
-  } catch {
-    return 0
-  }
-}
-
 const getList = (data, keys = []) => {
   if (Array.isArray(data)) return data
   for (const key of keys) {
@@ -48,7 +38,7 @@ export default function CommonDashboard({ me }) {
   const [tasks, setTasks] = useState([])
   const [brands, setBrands] = useState([])
   const [selectedAnnouncement, setSelectedAnnouncement] = useState(null)
-  const [waterCount, setWaterCount] = useState(readWater)
+  const [waterCount, setWaterCount] = useWater()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [loadErrors, setLoadErrors] = useState([])
@@ -97,26 +87,6 @@ export default function CommonDashboard({ me }) {
     loadDashboard()
   }, [loadDashboard])
 
-  useEffect(() => {
-    const today = new Date().toDateString()
-    try {
-      const saved = JSON.parse(localStorage.getItem(WATER_KEY) || '{}')
-      if (saved.date !== today) {
-        localStorage.setItem(WATER_KEY, JSON.stringify({ date: today, count: 0 }))
-        setWaterCount(0)
-      }
-    } catch {
-      localStorage.setItem(WATER_KEY, JSON.stringify({ date: today, count: 0 }))
-      setWaterCount(0)
-    }
-  }, [])
-
-  const updateWater = (change) => {
-    const next = Math.max(0, Math.min(30, waterCount + change))
-    setWaterCount(next)
-    localStorage.setItem(WATER_KEY, JSON.stringify({ date: new Date().toDateString(), count: next }))
-  }
-
   const myTasks = useMemo(() => {
     const userId = getId(me?._id || me?.id)
     if (!userId) return []
@@ -162,7 +132,7 @@ export default function CommonDashboard({ me }) {
           <p>Here's what's happening in your workspace today.</p>
         </div>
         <div className="cd-header-side">
-          <WaterWidget count={waterCount} goal={WATER_GOAL} onChange={updateWater} />
+          <WaterWidget count={waterCount} goal={WATER_GOAL} onChange={(by) => setWaterCount(waterCount + by)} />
           <button type="button" className="cd-refresh" onClick={loadDashboard} disabled={loading}>
             <RefreshCw size={15} className={loading ? 'cd-spin' : ''} />
             {loading ? 'Refreshing...' : 'Refresh'}
