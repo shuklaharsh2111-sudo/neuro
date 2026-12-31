@@ -10,7 +10,8 @@ import {
   LayoutDashboard,
   CalendarDays,
   ListChecks,
-  ClipboardList
+  ClipboardList,
+  BookOpen
 } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -54,13 +55,14 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = 'd
   ]
 
 const employeeItems = [
-  { id: 'dashboard', label: 'Dashboard / Overview', icon: LayoutDashboard },
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'task-management', label: 'Task Management', icon: ListChecks },
   { id: 'my-tasks', label: 'My Tasks', icon: ClipboardList },
   ...(isManager(user) && String(user?.department || '').trim().toLowerCase() !== 'client servicing'
   ? [{ id: 'team', label: 'My Team', icon: Users }]
   : []),
-  { id: 'attendance', label: 'Attendance', icon: CalendarDays }
+  { id: 'attendance', label: 'HR', icon: CalendarDays },
+  { id: 'playbook', label: 'Playbook', icon: BookOpen }
 ]
 
   return (

@@ -164,6 +164,8 @@ function App() {
             )}
 
             {activeSection === 'attendance' && <MyAttendance />}
+
+            {activeSection === 'playbook' && <h1>Playbook</h1>}
           </main>
         </div>
       </div>
