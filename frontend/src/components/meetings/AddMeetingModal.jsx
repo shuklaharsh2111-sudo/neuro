@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Plus } from 'lucide-react';
 import api from './api';
-import { errMsg, todayStr } from './meetingUtils';
+import { errMsg, todayStr, MEETING_TYPES } from './meetingUtils';
 import '../../styles/meetings.css';
 
 const emptyAttendee = () => ({ name: '', designation: '' });
@@ -15,13 +15,14 @@ const nowHHmm = () => {
 
 // Returns { subject, company, date, time, link, attendees: [{ name, designation }] } error messages ('' = fine).
 const validate = (form, attendees) => {
-  const e = { subject: '', company: '', date: '', time: '', link: '', attendees: attendees.map(() => ({ name: '', designation: '' })), attendeesGeneral: '' };
+  const e = { subject: '', company: '', type: '', date: '', time: '', link: '', attendees: attendees.map(() => ({ name: '', designation: '' })), attendeesGeneral: '' };
 
   const subject = form.subject.trim();
   if (!subject) e.subject = 'Subject is required';
   else if (subject.length < 3) e.subject = 'Subject must be at least 3 characters';
 
   if (!form.company) e.company = 'Please select a company';
+  if (!form.type) e.type = 'Please select a meeting type';
 
   if (!form.date) e.date = 'Date is required';
   else if (form.date < todayStr()) e.date = 'Date cannot be in the past';
@@ -41,10 +42,10 @@ const validate = (form, attendees) => {
 };
 
 const hasErrors = (e) =>
-  Boolean(e.subject || e.company || e.date || e.time || e.link || e.attendees.some((a) => a.name || a.designation));
+  Boolean(e.subject || e.company || e.type || e.date || e.time || e.link || e.attendees.some((a) => a.name || a.designation));
 
 export default function AddMeetingModal({ companies, onSaved, onClose }) {
-  const [form, setForm] = useState({ subject: '', company: '', date: '', time: '', link: '' });
+  const [form, setForm] = useState({ subject: '', company: '', type: '', date: '', time: '', link: '' });
   const [attendees, setAttendees] = useState([emptyAttendee()]);
   const [touched, setTouched] = useState({}); // field key -> true once the user has left it
   const [submitted, setSubmitted] = useState(false);
@@ -132,6 +133,15 @@ export default function AddMeetingModal({ companies, onSaved, onClose }) {
               ))}
             </select>
             {show('company') && <small className="field-error">{errors.company}</small>}
+          </label>
+
+          <label className={`x-field ${cls(show('type'))}`}>
+            <span>Meeting Type <em className="req">*</em></span>
+            <select value={form.type} onChange={setField('type')} onBlur={touch('type')}>
+              <option value="">Select Meeting Type</option>
+              {MEETING_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
+            {show('type') && <small className="field-error">{errors.type}</small>}
           </label>
 
           <div className="meeting-form-row">
