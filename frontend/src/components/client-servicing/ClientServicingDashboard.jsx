@@ -7,6 +7,7 @@ import MeetingList from '../meetings/MeetingList'
 import { useMeetings } from '../meetings/meetingUtils'
 import TaskCards from '../TaskCards'
 import DepartmentLoad from './DepartmentLoad'
+import BrandHealth from './BrandHealth'
 import NewTaskModal from '../NewTaskModal'
 import {
     isMine,
@@ -771,6 +772,8 @@ export default function ClientServicingDashboard({
                     )}
                 </div>
             </section>
+            <BrandHealth companies={companies} tasks={healthTasks} />
+
             {openTask && (
                 <NewTaskModal
                     key={getId(openTask.task)}

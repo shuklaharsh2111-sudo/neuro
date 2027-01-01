@@ -1,21 +1,31 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import axios from 'axios'
-import * as echarts from 'echarts/core'
-import { LineChart } from 'echarts/charts'
-import { GridComponent, TooltipComponent } from 'echarts/components'
-import { CanvasRenderer } from 'echarts/renderers'
 
-echarts.use([LineChart, GridComponent, TooltipComponent, CanvasRenderer])
+const STAGES = [['new', 'New'], ['in_progress', 'WIP'], ['completed', 'In review']]
+const COLORS = ['#6366f1', '#0891b2', '#059669', '#d97706', '#db2777', '#7c3aed', '#dc2626', '#0d9488']
 
-const escape = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+// A smooth mountain through one point per stage, starting and ending on the ground.
+// `max` is shared by all departments, so their heights can be compared.
+function Mountain({ values, max, color }) {
+  const points = [0, ...values, 0].map((v, i) => [i * 75, 100 - (v / max) * 85])
+  const line = points.slice(1).reduce((d, [x, y], i) => {
+    const [px, py] = points[i]
+    const mid = (px + x) / 2
+    return `${d} C ${mid} ${py}, ${mid} ${y}, ${x} ${y}`
+  }, `M ${points[0][0]} ${points[0][1]}`)
 
-// "My Team": open tasks per department as a mountain (area) graph, with each one's share of the workload.
+  return (
+    <svg viewBox="0 0 300 102" preserveAspectRatio="none" aria-hidden="true">
+      <path d={`${line} Z`} fill={color} fillOpacity="0.22" />
+      <path d={line} fill="none" stroke={color} strokeWidth="2" vectorEffect="non-scaling-stroke" />
+    </svg>
+  )
+}
+
+// "My Team": one mountain graph for each department's open tasks, with its share of the workload.
 export default function DepartmentLoad({ brandId, tasks }) {
   const [rows, setRows] = useState([])
   const [error, setError] = useState('')
-  const box = useRef(null)
-  const chart = useRef(null)
-
   // `tasks` is a dependency so the graph reloads after a task is saved.
   useEffect(() => {
     let live = true
@@ -27,43 +37,8 @@ export default function DepartmentLoad({ brandId, tasks }) {
 
   const total = rows.reduce((n, r) => n + r.tasks, 0)
   const share = (n) => (total ? Math.round((n / total) * 100) : 0)
-
-  useEffect(() => {
-    chart.current = echarts.init(box.current)
-    const resize = new ResizeObserver(() => chart.current?.resize())
-    resize.observe(box.current)
-    return () => { resize.disconnect(); chart.current.dispose(); chart.current = null }
-  }, [])
-
-  useEffect(() => {
-    const sum = rows.reduce((n, r) => n + r.tasks, 0)
-    const pct = (n) => (sum ? Math.round((n / sum) * 100) : 0)
-    chart.current.setOption({
-      grid: { left: 40, right: 40, top: 46, bottom: 44 },
-      tooltip: {
-        trigger: 'axis',
-        formatter: ([p]) => `${escape(p.name)}<br/><b>${p.value}</b> open tasks (${pct(p.value)}%)`,
-      },
-      xAxis: {
-        type: 'category', boundaryGap: false, data: rows.map((r) => r.department),
-        axisTick: { show: false },
-        axisLabel: { interval: 0, width: 90, overflow: 'break', color: '#64748b' },
-      },
-      yAxis: { type: 'value', minInterval: 1, splitLine: { lineStyle: { color: 'rgba(148,163,184,.2)' } } },
-      series: [{
-        type: 'line', smooth: 0.4, smoothMonotone: 'x', symbolSize: 8,
-        data: rows.map((r) => r.tasks),
-        color: '#6366f1',
-        areaStyle: {
-          color: {
-            type: 'linear', x: 0, y: 0, x2: 0, y2: 1,
-            colorStops: [{ offset: 0, color: 'rgba(99,102,241,.55)' }, { offset: 1, color: 'rgba(99,102,241,.04)' }],
-          },
-        },
-        label: { show: true, position: 'top', color: '#6366f1', fontWeight: 700, formatter: (p) => `${p.value} · ${pct(p.value)}%` },
-      }],
-    }, true)
-  }, [rows])
+  const countsOf = (r) => STAGES.map(([key]) => r.stages?.[key] || 0)
+  const max = Math.max(1, ...rows.flatMap(countsOf))
 
   return (
     <section className="cs-task-box cs-team">
@@ -76,13 +51,39 @@ export default function DepartmentLoad({ brandId, tasks }) {
       </div>
       {error && <div className="cs-box-empty">{error}</div>}
       {!error && !rows.length && <div className="cs-box-empty">No department tasks yet.</div>}
-      {/* Kept in the page so the chart always has its element. */}
-      <div ref={box} className="cs-team-chart" style={{ display: rows.length ? 'block' : 'none' }} role="img" aria-label="Open tasks per department" />
-      <ul className="cs-team-list">
-        {rows.map((r) => (
-          <li key={r.department}>{r.department}: <strong>{r.tasks}</strong> ({share(r.tasks)}%)</li>
+      <div className="cs-team-grid">
+        {rows.map((r, i) => (
+          <article key={r.department} className="cs-team-card">
+            <header>
+              <h4>{r.department}</h4>
+              <span>{r.tasks} {r.tasks === 1 ? 'task' : 'tasks'} · {share(r.tasks)}%</span>
+            </header>
+            <div className="cs-team-plot" style={{ '--tone': COLORS[i % COLORS.length] }}>
+              <Mountain values={countsOf(r)} max={max} color={COLORS[i % COLORS.length]} />
+              {STAGES.map(([key, label], n) => {
+                const count = countsOf(r)[n]
+                const part = r.tasks ? Math.round((count / r.tasks) * 100) : 0
+                // One hover area per peak; `tabIndex` lets a tap or the keyboard open it too.
+                return (
+                  <div key={key} className="cs-team-hit" style={{ left: `${12.5 + n * 25}%` }} tabIndex={0}
+                    aria-label={`${r.department}, ${label}: ${count} open tasks`}>
+                    <i style={{ top: `${((100 - (count / max) * 85) / 102) * 100}%` }} />
+                    <span role="tooltip">
+                      <strong>{r.department} · {label}</strong>
+                      {count} {count === 1 ? 'task' : 'tasks'} ({part}% of this department)
+                    </span>
+                  </div>
+                )
+              })}
+            </div>
+            <div className="cs-team-stages">
+              {STAGES.map(([key, label]) => (
+                <span key={key}>{label} <b>{r.stages?.[key] || 0}</b></span>
+              ))}
+            </div>
+          </article>
         ))}
-      </ul>
+      </div>
     </section>
   )
 }
