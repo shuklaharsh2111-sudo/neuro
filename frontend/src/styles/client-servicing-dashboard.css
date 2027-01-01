@@ -389,3 +389,25 @@ html[data-theme='dark'] .cs-meetings-empty-icon {
     background: var(--hover, #262b35);
     color: var(--text-h, #eef0f4);
 }
+/* Company health indicator around brand logos */
+
+.cs-brand-health {
+    position: relative;
+    border: 3px solid var(--health-color, #9ca3af) !important;
+    box-shadow: 0 0 0 3px var(--card-bg, #ffffff);
+    transition: border-color .25s ease, box-shadow .25s ease;
+}
+
+.cs-brand-button:hover .cs-brand-health {
+    box-shadow: 0 0 0 3px var(--card-bg, #ffffff),
+                0 0 10px color-mix(in srgb, var(--health-color) 35%, transparent);
+}
+
+html[data-theme='dark'] .cs-brand-health {
+    box-shadow: 0 0 0 3px var(--card-bg, #1b1f27);
+}
+
+html[data-theme='dark'] .cs-brand-button:hover .cs-brand-health {
+    box-shadow: 0 0 0 3px var(--card-bg, #1b1f27),
+                0 0 10px color-mix(in srgb, var(--health-color) 35%, transparent);
+}

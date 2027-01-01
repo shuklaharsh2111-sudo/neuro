@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import TaskCards from '../TaskCards'
 import NewTaskModal from '../NewTaskModal'
 import '../../styles/client-servicing-dashboard.css'
+import { getBrandHealth } from '../../data/dashboardData'
 
 const BRAND_SLOTS = 7
 
@@ -111,6 +112,13 @@ export default function ClientServicingDashboard({
                         const brandId = getId(brand)
                         const isSelected = selectedBrandId === brandId
 
+                        const healthTasks = tasks.map(task => ({
+                            ...task,
+                            company: getId(task.company),
+                        }))
+
+                        const health = getBrandHealth(healthTasks, brandId)
+
                         return (
                             <button
                                 type="button"
@@ -120,7 +128,10 @@ export default function ClientServicingDashboard({
                                 title={`Show ${name} tasks`}
                             >
                                 <div className="cs-brand-identity">
-                                    <div className="cs-brand-circle">
+                                    <div className="cs-brand-circle cs-brand-health"
+                                        style={{ '--health-color': health.color }}
+                                        title={`${health.label}${health.detail ? ` — ${health.detail}` : ''}`}
+                                    >
                                         {logo ? (
                                             <img src={logo} alt={`${name} logo`} />
                                         ) : (
