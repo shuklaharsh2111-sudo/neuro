@@ -13,8 +13,8 @@ import '../styles/taskboard.css'
 
 // [label, color, task status in the database]. A stage without a status is not recorded by the app yet.
 const GROUPS = [
-  { title: 'Task Pipeline', stages: [['New', '#64748b', 'new'], ['WIP', '#0284c7', 'in_progress'], ['QC', '#7c3aed', 'completed'], ['Pending Approval', '#f97316', 'pending']] },
-  { title: 'Task Status', stages: [['Approved', '#10b981', 'approved'], ['Rejected', '#ef4444', 'rejected'], ['Revision', '#f59e0b', 'revision']] },
+  { title: 'My Tasks', stages: [['New', '#64748b', 'new'], ['WIP', '#0284c7', 'in_progress'], ['QC', '#7c3aed', 'completed'], ['Pending Approval', '#f97316', 'pending']] },
+  { title: 'My Tasks', stages: [['Approved', '#10b981', 'approved'], ['Rejected', '#ef4444', 'rejected'], ['Revision', '#f59e0b', 'revision']] },
   { title: 'Published & Finished', stages: [['Published', '#4f46e5', 'published'], ['Vendor Management', '#db2777', 'coordination'], ['Finished', '#0d9488', 'finished']] },
 ]
 
@@ -73,7 +73,7 @@ export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved,
       </>}
       {!columnsOnly && (
         <section className="tb-card mt-overdue">
-          <h2>OVERDUE <b>{overdueList.length}</b></h2>
+          <h2>OVERDUE Tasks<b>{overdueList.length}</b></h2>
           <div className="mt-overdue__row">
             {overdueList.map(task => (
               <TaskCards key={task.id} tasks={[task]} brand={brandOf(task) || {}} onOpen={setOpen} />
