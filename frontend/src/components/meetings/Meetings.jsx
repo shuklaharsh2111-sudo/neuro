@@ -32,7 +32,7 @@ export default function Meetings({ companies = [], reviewer = false }) {
         : <p>No meetings scheduled.</p>)}
       {tab === 'records' && (records.length ? records.map((m) => (
         <details key={m.id} className="mtg-record">
-          <summary>{m.subject} · {m.company.name} · {fmtDay(m.date)}</summary>
+          <summary>{m.subject} · {m.type && `${m.type} · `}{m.company.name} · {fmtDay(m.date)}</summary>
           <MomDetails mom={m.mom} />
         </details>
       )) : <p>No approved minutes yet.</p>)}

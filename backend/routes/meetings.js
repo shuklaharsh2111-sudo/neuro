@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { isValidObjectId } from 'mongoose'
-import Meeting from '../models/Meeting.js'
+import Meeting, { MEETING_TYPES } from '../models/Meeting.js'
 import { momView, buildMom, generateMeetingLink } from '../utils/momHelpers.js'
 import Company from '../models/Company.js'
 import { protect } from '../middleware/auth.js'
@@ -19,6 +19,7 @@ const view = (m, user) => ({
   mom: momView(m.mom),
   id: String(m._id),
   company: { id: String(m.company?._id || ''), name: m.company?.name || 'Removed brand' },
+  type: m.type || '',
   subject: m.subject, date: m.date, time: m.time, priority: m.priority, link: m.link,
   attendees: m.attendees.map((a) => ({ name: a.name, designation: a.designation })),
 })
@@ -38,7 +39,10 @@ router.post('/', async (req, res) => {
   if (!brand || !canUseBrand(req.user, brand)) return res.status(400).json({ message: 'Choose a brand' })
   const attendees = Array.isArray(req.body.attendees) ? req.body.attendees.slice(0, 50) : []
   if (!attendees.length) return res.status(400).json({ message: 'Add at least one attendee' })
+  const { type } = req.body
+  if (!MEETING_TYPES.includes(type)) return res.status(400).json({ message: 'Select a meeting type' })
   const meeting = new Meeting({
+    type,
     company: brand._id, subject, date, time, priority, attendees,
     link: String(link || '').trim() || generateMeetingLink(subject),
     createdBy: req.user._id,
@@ -123,7 +127,7 @@ router.put('/:id/mom/review', async (req, res) => {
   if (status === 'approved' && meeting.company) {
     const next = meeting.mom.nextMeeting
     await Meeting.create({
-      company: meeting.company._id, subject: next.agenda.slice(0, 200), date: next.date, time: next.time,
+      company: meeting.company._id, type: meeting.type, subject: next.agenda.slice(0, 200), date: next.date, time: next.time,
       priority: next.priority, link: generateMeetingLink(next.agenda),
       attendees: meeting.attendees, createdBy: meeting.createdBy,
     })

@@ -30,3 +30,5 @@ export function useMeetings() {
 export const todayStr = () => new Date().toLocaleDateString('en-CA')
 // The user's local 'YYYY-MM-DDTHH:mm', to compare with a meeting's date and time.
 export const nowStamp = () => `${todayStr()}T${new Date().toTimeString().slice(0, 5)}`
+
+export const MEETING_TYPES = ['Weekly JSR', 'Monthly Review', 'Escalation', 'Brainstorming', 'Approvals', 'Daily Sprints']

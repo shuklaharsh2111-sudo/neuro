@@ -645,20 +645,24 @@ html[data-theme='dark'] .cs-meetings-empty-icon {
   margin-top: 22px;
 }
 
-.cs-team-chart {
-  width: 100%;
-  height: 300px;
+.cs-team-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
 }
 
-.cs-team-list {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 22px;
-  margin: 10px 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: 13px;
+.cs-team-card {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 12px;
 }
+
+.cs-team-card header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.cs-team-card h4 { margin: 0; font-size: 13px; }
+.cs-team-card header span { font-size: 12px; white-space: nowrap; }
+.cs-team-card svg { display: block; width: 100%; height: 100px; }
+.cs-team-stages { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; font-size: 11px; }
 
 /* Attendance and Performance Zone row */
 .cs-dashboard-attendance-performance {
@@ -1022,6 +1026,7 @@ html[data-theme='dark'] .cs-upcoming-brands {
         grid-template-columns: 1fr;
     }
 }
+<<<<<<< HEAD
 .cs-task-header-actions {
     display: flex;
     align-items: center;
@@ -1094,3 +1099,19 @@ html[data-theme='dark'] .cs-upcoming-brands {
         border-color 0.25s ease,
         box-shadow 0.25s ease;
 }
+=======
+.cs-brand-health-box { margin-top: 22px; }
+.cs-health-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; text-align: left; }
+.cs-health-col { min-width: 0; padding: 12px; border-radius: 12px; border: 1px solid var(--border, #e5e7eb); border-top: 3px solid var(--tone); }
+.cs-health-col h4 { display: flex; justify-content: space-between; margin: 0 0 8px; color: var(--tone); font-size: 13px; }
+.cs-health-col ul { display: grid; gap: 8px; max-height: 220px; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.cs-health-col li { display: grid; font-size: 13px; }
+.cs-health-col small { color: var(--text, #8b90a5); font-size: 11px; }
+
+.cs-team-plot { position: relative; }
+.cs-team-hit { position: absolute; top: 0; bottom: 0; width: 25%; outline: none; }
+.cs-team-hit i { position: absolute; left: 50%; width: 9px; height: 9px; border: 2px solid #fff; border-radius: 50%; background: var(--tone); transform: translate(-50%, -50%); opacity: 0; }
+.cs-team-hit span { position: absolute; bottom: calc(100% + 4px); left: 50%; z-index: 5; display: grid; width: max-content; max-width: 190px; padding: 6px 10px; border-radius: 8px; background: #0f172a; color: #fff; font-size: 11px; text-align: left; transform: translateX(-50%); visibility: hidden; pointer-events: none; }
+.cs-team-hit:hover i, .cs-team-hit:focus i { opacity: 1; }
+.cs-team-hit:hover span, .cs-team-hit:focus span { visibility: visible; }
+>>>>>>> 8277e803cf47c3f2b9a1bf8ea177d65ae7c3b049

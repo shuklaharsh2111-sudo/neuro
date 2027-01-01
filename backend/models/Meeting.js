@@ -6,6 +6,8 @@ const attendee = new mongoose.Schema({
 }, { _id: false })
 
 export const PRIORITIES = ['high', 'medium', 'low']
+// Keep in sync with MEETING_TYPES in frontend/src/components/meetings/meetingUtils.js.
+export const MEETING_TYPES = ['Weekly JSR', 'Monthly Review', 'Escalation', 'Brainstorming', 'Approvals', 'Daily Sprints']
 
 // Minutes of Meeting: written by whoever scheduled it, then reviewed by an admin.
 const momSchema = new mongoose.Schema({
@@ -27,6 +29,8 @@ const meetingSchema = new mongoose.Schema({
   priority: { type: String, enum: ['', 'high', 'medium', 'low'], default: '' },
   link: { type: String, trim: true, maxlength: 500, match: /^(https?:\/\/\S+)?$/i, default: '' },
   attendees: [attendee],
+  // '' only on meetings saved before types existed.
+  type: { type: String, enum: ['', ...MEETING_TYPES], default: '' },
   mom: { type: momSchema, default: undefined },
   joinedAt: Date,
   createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },

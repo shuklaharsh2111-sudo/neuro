@@ -1,3 +1,4 @@
+
 import { useEffect, useMemo, useState } from 'react'
 import axios from 'axios'
 import PerformanceZone from '../PerformanceZone'
@@ -7,6 +8,7 @@ import MeetingList from '../meetings/MeetingList'
 import { useMeetings } from '../meetings/meetingUtils'
 import TaskCards from '../TaskCards'
 import DepartmentLoad from './DepartmentLoad'
+import BrandHealth from './BrandHealth'
 import NewTaskModal from '../NewTaskModal'
 import {
     isMine,
@@ -47,23 +49,6 @@ const getToday = () => {
     const month = String(date.getMonth() + 1).padStart(2, '0')
     const day = String(date.getDate()).padStart(2, '0')
     return `${year}-${month}-${day}`
-}
-
-const getWeekRange = (offset = 0) => {
-    const date = new Date()
-    date.setHours(12, 0, 0, 0)
-
-    const mondayOffset = (date.getDay() + 6) % 7
-    date.setDate(date.getDate() - mondayOffset + (offset * 7))
-
-    const start = getLocalDateKey(date)
-
-    date.setDate(date.getDate() + 6)
-
-    return {
-        start,
-        end: getLocalDateKey(date),
-    }
 }
 
 const getDateKey = value => {
@@ -251,8 +236,12 @@ function TaskPanel({
 function MeetingsPanel({ companies }) {
     const { meetings, error, put } = useMeetings()
     const [adding, setAdding] = useState(false)
-    // Stays here until its MOM is approved, so Join and Send MoM remain reachable.
-    const active = meetings.filter(m => m.mom?.status !== 'approved' && (m.date >= getToday() || m.mine))
+
+    const active = meetings.filter(
+        meeting =>
+            meeting.mom?.status !== 'approved' &&
+            (meeting.date >= getToday() || meeting.mine)
+    )
 
     return (
         <section className="cs-task-box cs-meetings-panel">
@@ -261,14 +250,23 @@ function MeetingsPanel({ companies }) {
                     <span className="cs-panel-eyebrow">SCHEDULE</span>
                     <h3>Meetings</h3>
                 </div>
-                <button type="button" className="mtg-add" onClick={() => setAdding(true)}>
+
+                <button
+                    type="button"
+                    className="mtg-add"
+                    onClick={() => setAdding(true)}
+                >
                     <Plus size={15} /> Add Meeting
                 </button>
             </div>
 
             {active.length ? (
                 <div className="cs-box-body">
-                    <MeetingList meetings={active} all={meetings} onChange={put} />
+                    <MeetingList
+                        meetings={active}
+                        all={meetings}
+                        onChange={put}
+                    />
                 </div>
             ) : (
                 <div className="cs-meetings-content">
@@ -280,7 +278,16 @@ function MeetingsPanel({ companies }) {
                 </div>
             )}
 
-            {adding && <AddMeetingModal companies={companies} onSaved={m => { put(m); setAdding(false) }} onClose={() => setAdding(false)} />}
+            {adding && (
+                <AddMeetingModal
+                    companies={companies}
+                    onSaved={meeting => {
+                        put(meeting)
+                        setAdding(false)
+                    }}
+                    onClose={() => setAdding(false)}
+                />
+            )}
         </section>
     )
 }
@@ -290,6 +297,23 @@ function getLocalDateKey(date) {
     const month = String(date.getMonth() + 1).padStart(2, '0')
     const day = String(date.getDate()).padStart(2, '0')
     return `${year}-${month}-${day}`
+}
+
+const getWeekRange = (offset = 0) => {
+    const date = new Date()
+    date.setHours(12, 0, 0, 0)
+
+    const mondayOffset = (date.getDay() + 6) % 7
+    date.setDate(date.getDate() - mondayOffset + (offset * 7))
+
+    const start = getLocalDateKey(date)
+
+    date.setDate(date.getDate() + 6)
+
+    return {
+        start,
+        end: getLocalDateKey(date),
+    }
 }
 
 function AttendancePanel() {
@@ -306,6 +330,7 @@ function AttendancePanel() {
                 setError('')
 
                 const today = new Date()
+
                 const dates = Array.from({ length: 7 }, (_, index) => {
                     const date = new Date(today)
                     date.setHours(12, 0, 0, 0)
@@ -314,8 +339,9 @@ function AttendancePanel() {
                 }).reverse()
 
                 const months = [...new Set(
-                    dates.map(date => getLocalDateKey(date).slice(0, 7))
-
+                    dates.map(date =>
+                        getLocalDateKey(date).slice(0, 7)
+                    )
                 )]
 
                 const responses = await Promise.all(
@@ -327,13 +353,15 @@ function AttendancePanel() {
                     )
                 )
 
-                const records = responses.flatMap(response =>
-                    response.data?.days || []
+                const records = responses.flatMap(
+                    response => response.data?.days || []
                 )
 
                 const recordMap = new Map(
                     records.map(record => [
-                        getLocalDateKey(new Date(`${record.date}T12:00:00`)),
+                        getLocalDateKey(
+                            new Date(`${record.date}T12:00:00`)
+                        ),
                         record,
                     ])
                 )
@@ -379,7 +407,9 @@ function AttendancePanel() {
 
             <div className="cs-attendance-list">
                 {loading ? (
-                    <div className="cs-box-empty">Loading attendance...</div>
+                    <div className="cs-box-empty">
+                        Loading attendance...
+                    </div>
                 ) : error ? (
                     <div className="cs-box-empty">{error}</div>
                 ) : (
@@ -393,13 +423,17 @@ function AttendancePanel() {
                         })
 
                         const status = record?.status || 'No Record'
+
                         const statusClass = status
                             .toLowerCase()
                             .replace(/[^a-z0-9]+/g, '-')
                             .replace(/^-|-$/g, '')
 
                         return (
-                            <div className="cs-attendance-row" key={date}>
+                            <div
+                                className="cs-attendance-row"
+                                key={date}
+                            >
                                 <div className="cs-attendance-date">
                                     <strong>{formattedDate}</strong>
                                     <span>
@@ -413,7 +447,10 @@ function AttendancePanel() {
                                     {record?.workingHours && (
                                         <span>{record.workingHours}</span>
                                     )}
-                                    <span className={`cs-attendance-status ${statusClass}`}>
+
+                                    <span
+                                        className={`cs-attendance-status ${statusClass}`}
+                                    >
                                         {status}
                                     </span>
                                 </div>
@@ -425,7 +462,6 @@ function AttendancePanel() {
         </section>
     )
 }
-
 
 export default function ClientServicingDashboard({
     me,
@@ -450,7 +486,8 @@ export default function ClientServicingDashboard({
                     withCredentials: true,
                 })
 
-                const data = response.data?.companies || response.data || []
+                const data =
+                    response.data?.companies || response.data || []
 
                 if (active) {
                     setUpcomingBrands(
@@ -462,7 +499,11 @@ export default function ClientServicingDashboard({
                     )
                 }
             } catch (error) {
-                console.error('Unable to load upcoming brands:', error)
+                console.error(
+                    'Unable to load upcoming brands:',
+                    error
+                )
+
                 if (active) setUpcomingBrands([])
             } finally {
                 if (active) setUpcomingLoading(false)
@@ -477,7 +518,9 @@ export default function ClientServicingDashboard({
     }, [])
 
     const assignedBrands = useMemo(
-        () => Array.isArray(companies) ? companies.slice(0, BRAND_SLOTS) : [],
+        () => Array.isArray(companies)
+            ? companies.slice(0, BRAND_SLOTS)
+            : [],
         [companies]
     )
 
@@ -511,7 +554,9 @@ export default function ClientServicingDashboard({
             const companyId = getId(task.company)
 
             if (!assignedBrandIds.includes(companyId)) return false
-            if (selectedBrandId && companyId !== selectedBrandId) return false
+            if (selectedBrandId && companyId !== selectedBrandId) {
+                return false
+            }
 
             return true
         })
@@ -526,7 +571,9 @@ export default function ClientServicingDashboard({
 
     const myTasks = useMemo(
         () => uniqueTasks(
-            visibleTasks.filter(task => isMine(task, workflowUser))
+            visibleTasks.filter(task =>
+                isMine(task, workflowUser)
+            )
         ),
         [visibleTasks, workflowUser]
     )
@@ -534,7 +581,8 @@ export default function ClientServicingDashboard({
     const executionTasks = useMemo(
         () => uniqueTasks(
             visibleTasks.filter(task =>
-                awaitsApproval(task) && isApprover(task, workflowUser)
+                awaitsApproval(task) &&
+                isApprover(task, workflowUser)
             )
         ),
         [visibleTasks, workflowUser]
@@ -576,10 +624,16 @@ export default function ClientServicingDashboard({
         return uniqueTasks(
             visibleTasks
                 .filter(task => {
-                    const status = String(task.status || '').toLowerCase()
+                    const status = String(
+                        task.status || ''
+                    ).toLowerCase()
+
                     const dueDate = getDateKey(task.dueDate)
 
-                    if (!dueDate || ['completed', 'approved'].includes(status)) {
+                    if (
+                        !dueDate ||
+                        ['completed', 'approved'].includes(status)
+                    ) {
                         return false
                     }
 
@@ -587,10 +641,15 @@ export default function ClientServicingDashboard({
                         return dueDate <= today
                     }
 
-                    return dueDate >= startDate && dueDate <= endDate
+                    return (
+                        dueDate >= startDate &&
+                        dueDate <= endDate
+                    )
                 })
                 .sort((a, b) =>
-                    getDateKey(a.dueDate).localeCompare(getDateKey(b.dueDate))
+                    getDateKey(a.dueDate).localeCompare(
+                        getDateKey(b.dueDate)
+                    )
                 )
         )
     }, [visibleTasks, today, overduePeriod])
@@ -600,7 +659,11 @@ export default function ClientServicingDashboard({
 
         return assignedBrands.find(
             brand => getId(brand) === companyId
-        ) || (typeof task.company === 'object' ? task.company : null)
+        ) || (
+            typeof task.company === 'object'
+                ? task.company
+                : null
+        )
     }
 
     const openTaskModal = task => {
@@ -610,10 +673,13 @@ export default function ClientServicingDashboard({
         })
     }
 
-    const brandSlots = Array.from({ length: BRAND_SLOTS }, (_, index) => ({
-        id: `brand-slot-${index}`,
-        brand: assignedBrands[index] || null,
-    }))
+    const brandSlots = Array.from(
+        { length: BRAND_SLOTS },
+        (_, index) => ({
+            id: `brand-slot-${index}`,
+            brand: assignedBrands[index] || null,
+        })
+    )
 
     const selectedBrand = assignedBrands.find(
         brand => getId(brand) === selectedBrandId
@@ -624,7 +690,9 @@ export default function ClientServicingDashboard({
             <section className="cs-active-brands">
                 <div className="cs-section-header">
                     <div>
-                        <span className="cs-panel-eyebrow">YOUR PORTFOLIO</span>
+                        <span className="cs-panel-eyebrow">
+                            YOUR PORTFOLIO
+                        </span>
                         <h2>Active Brands</h2>
                     </div>
 
@@ -657,34 +725,49 @@ export default function ClientServicingDashboard({
                         const logo = getBrandLogo(brand)
                         const brandId = getId(brand)
                         const isSelected = selectedBrandId === brandId
-                        const health = getBrandHealth(healthTasks, brandId)
+                        const health = getBrandHealth(
+                            healthTasks,
+                            brandId
+                        )
 
                         return (
                             <button
                                 type="button"
                                 className={`cs-brand-item cs-brand-button ${isSelected ? 'active' : ''}`}
                                 key={brandId}
-                                onClick={() => setSelectedBrandId(current =>
-                                    current === brandId ? null : brandId
-                                )}
+                                onClick={() =>
+                                    setSelectedBrandId(current =>
+                                        current === brandId
+                                            ? null
+                                            : brandId
+                                    )
+                                }
                                 title={`Filter tasks by ${name}`}
                                 aria-pressed={isSelected}
                             >
                                 <div className="cs-brand-identity">
                                     <div
                                         className="cs-brand-circle cs-brand-health"
-                                        style={{ '--health-color': health.color }}
+                                        style={{
+                                            '--health-color': health.color,
+                                        }}
                                         title={`${health.label}${health.detail ? ` — ${health.detail}` : ''}`}
                                     >
                                         {logo ? (
-                                            <img src={logo} alt={`${name} logo`} />
+                                            <img
+                                                src={logo}
+                                                alt={`${name} logo`}
+                                            />
                                         ) : (
                                             <span className="cs-brand-initials">
                                                 {brand.initials || getInitials(name)}
                                             </span>
                                         )}
                                     </div>
-                                    <span className="cs-brand-name">{name}</span>
+
+                                    <span className="cs-brand-name">
+                                        {name}
+                                    </span>
                                 </div>
                             </button>
                         )
@@ -705,7 +788,9 @@ export default function ClientServicingDashboard({
                         <select
                             className="cs-overdue-date-filter"
                             value={overduePeriod}
-                            onChange={e => setOverduePeriod(e.target.value)}
+                            onChange={event =>
+                                setOverduePeriod(event.target.value)
+                            }
                             aria-label="Filter tasks by due date"
                         >
                             <option value="all">All</option>
@@ -724,14 +809,23 @@ export default function ClientServicingDashboard({
                 <div className="cs-tasks-panel">
                     <div className="cs-panel-header">
                         <div>
-                            <span className="cs-panel-eyebrow">TASK MANAGEMENT</span>
-                            <h2>{selectedBrand ? getBrandName(selectedBrand) : 'My Tasks'}</h2>
+                            <span className="cs-panel-eyebrow">
+                                TASK MANAGEMENT
+                            </span>
+                            <h2>
+                                {selectedBrand
+                                    ? getBrandName(selectedBrand)
+                                    : 'My Tasks'}
+                            </h2>
                         </div>
                     </div>
 
                     <div className="cs-my-tasks-content">
                         <div className="cs-donut-panel">
-                            <TaskDonut tasks={myTasks} user={workflowUser} />
+                            <TaskDonut
+                                tasks={myTasks}
+                                user={workflowUser}
+                            />
                         </div>
 
                         <div className="cs-execution-panel">
@@ -759,12 +853,14 @@ export default function ClientServicingDashboard({
                     />
                 </div>
             </section>
+
             <section className="cs-department-load-full">
                 <DepartmentLoad
                     brandId={selectedBrandId}
                     tasks={tasks}
                 />
             </section>
+
             <section className="cs-dashboard-attendance-performance">
                 <div className="cs-attendance-panel">
                     <AttendancePanel />
@@ -780,12 +876,16 @@ export default function ClientServicingDashboard({
                     />
                 </div>
             </section>
+
             <section className="cs-upcoming-brands">
                 <div className="cs-section-header">
                     <div>
-                        <span className="cs-panel-eyebrow">YOUR PIPELINE</span>
+                        <span className="cs-panel-eyebrow">
+                            YOUR PIPELINE
+                        </span>
                         <h2>Upcoming Brands</h2>
                     </div>
+
                     <span className="cs-upcoming-count">
                         {upcomingBrands.length}
                     </span>
@@ -806,19 +906,31 @@ export default function ClientServicingDashboard({
                             const logo = getBrandLogo(brand)
 
                             return (
-                                <div className="cs-upcoming-card" key={getId(brand)}>
+                                <div
+                                    className="cs-upcoming-card"
+                                    key={getId(brand)}
+                                >
                                     <div className="cs-upcoming-logo">
                                         {logo ? (
-                                            <img src={logo} alt={`${name} logo`} />
+                                            <img
+                                                src={logo}
+                                                alt={`${name} logo`}
+                                            />
                                         ) : (
-                                            <span>{getInitials(name)}</span>
+                                            <span>
+                                                {getInitials(name)}
+                                            </span>
                                         )}
                                     </div>
 
                                     <div className="cs-upcoming-details">
                                         <strong>{name}</strong>
-                                        <span>{brand.industry || 'Industry not specified'}</span>
-                                        <small>{brand.sector || 'Sector not specified'}</small>
+                                        <span>
+                                            {brand.industry || 'Industry not specified'}
+                                        </span>
+                                        <small>
+                                            {brand.sector || 'Sector not specified'}
+                                        </small>
                                     </div>
 
                                     <span className="cs-upcoming-status">
@@ -830,6 +942,12 @@ export default function ClientServicingDashboard({
                     )}
                 </div>
             </section>
+
+            <BrandHealth
+                companies={companies}
+                tasks={healthTasks}
+            />
+
             {openTask && (
                 <NewTaskModal
                     key={getId(openTask.task)}
