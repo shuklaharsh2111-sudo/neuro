@@ -1,4 +1,3 @@
-
 import { useMemo, useState } from 'react'
 import { CalendarDays } from 'lucide-react'
 import TaskCards from '../TaskCards'
@@ -479,15 +478,17 @@ export default function ClientServicingDashboard({
                     </div>
                 </div>
 
-                <TaskPanel
-                    title="Sent for Approval"
-                    eyebrow="AWAITING APPROVAL"
-                    tasks={sentTasks}
-                    companies={assignedBrands}
-                    onOpen={openTaskModal}
-                    emptyText="No tasks sent for approval."
-                    className="cs-sent-panel"
-                />
+                <div className="cs-sent-column">
+                    <TaskPanel
+                        title="Sent for Approval"
+                        eyebrow="AWAITING APPROVAL"
+                        tasks={sentTasks}
+                        companies={assignedBrands}
+                        onOpen={openTaskModal}
+                        emptyText="No tasks sent for approval."
+                        className="cs-sent-panel"
+                    />
+                </div>
             </section>
 
             {openTask && (
