@@ -12,7 +12,8 @@ import { protect } from '../middleware/auth.js'
 import { superAdminConfig } from '../utils/superAdmin.js'
 import { isManager, canJoinTeam } from '../utils/managers.js'
 import { scopeOf } from '../utils/scope.js'
-import { isBrandRestricted, assignedBrandKeys, brandKey, MAX_CS_BRANDS } from '../utils/clientServicing.js'
+import { isBrandRestricted, assignedBrandKeys, brandKey } from '../utils/clientServicing.js'
+import { giveBrandToAssignees } from '../utils/giveBrand.js'
 
 const router = Router()
 router.use(protect)
@@ -234,23 +235,6 @@ const qcVerdict = (task) =>
 
 // The team member the current department step was handed to ('' when the manager does it).
 const stepAssignee = (task) => (task.departments || []).find((d) => !isVerified(task, d))?.assignee || ''
-
-// Anyone put on a task gets its brand, so the brand shows in their Task Management.
-// This applies to managers and members alike, up to 5 brands; anyone already at 5 is left unchanged.
-async function giveBrandToAssignees(task) {
-  const brand = await Company.findById(task.company).select('name')
-  if (!brand) return
-  const ids = [task.assignedTo, ...(task.members || []),
-    ...(task.deliverableMeta || []).flatMap((m) => [m?.owner, m?.intern])].filter(Boolean).map(idOf).filter(validId)
-  const users = await User.find({ _id: { $in: ids }, role: { $nin: ['admin', 'superadmin'] } })
-    .select('responsibilities.assignedBrands')
-  for (const user of users) {
-    const keys = assignedBrandKeys(user)
-    if (keys.includes(brandKey(brand.name))) continue
-    if (keys.length >= MAX_CS_BRANDS) continue
-    await User.updateOne({ _id: user._id }, { $addToSet: { 'responsibilities.assignedBrands': brand.name } })
-  }
-}
 
 // A brand with a Scope of Work needs a task type from it.
 async function checkTaskType(companyId, type) {
@@ -739,7 +723,7 @@ router.post('/:id/start', async (req, res) => {
   res.json(serializeTask(task))
 })
 
-// After approval: 'published' (the Deploy button), then 'finished' (the Finish task button).
+// After approval: 'published', 'coordination' or 'finished'. Finished is final.
 router.post('/:id/close', async (req, res) => {
   if (!validId(req.params.id)) return res.status(404).json({ message: 'Task not found' })
   const isAdmin = ['admin', 'superadmin'].includes(req.user.role)
@@ -749,7 +733,7 @@ router.post('/:id/close', async (req, res) => {
     return res.status(403).json({ message: 'Only the task creator or Client Servicing can do this' })
   }
   const stage = req.body?.stage
-  if (!['published', 'finished'].includes(stage)) throw bad('Unknown action')
+  if (!['published', 'coordination', 'finished'].includes(stage)) throw bad('Unknown action')
   if (task.status !== 'approved') throw bad('The task must be approved first')
   if (task.stage === 'finished') throw bad('This task is already finished')
 
