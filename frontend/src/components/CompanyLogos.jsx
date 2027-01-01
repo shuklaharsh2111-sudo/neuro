@@ -44,7 +44,7 @@ const formatDue = (iso) =>
     timeZone: 'UTC',
   })
 
-function CompanyLogo({ company }) {
+export function CompanyLogo({ company }) {
   return company.logo ? (
     <img className="company-logo__img" src={company.logo} alt={company.name} />
   ) : (

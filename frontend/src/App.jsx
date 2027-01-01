@@ -5,6 +5,7 @@ import Sidebar from './components/Sidebar'
 import CommonDashboard from './components/CommonDashboard'
 import MyTasks from './components/MyTasks'
 import TeamPanel from './components/TeamPanel'
+import Playbook from './components/Playbook'
 import MyAttendance from './pages/MyAttendance'
 import { decorateCompany } from './data/dashboardData'
 import './App.css'
@@ -161,7 +162,7 @@ function App() {
 
             {activeSection === 'attendance' && <MyAttendance />}
 
-            {activeSection === 'playbook' && <h1>Playbook</h1>}
+            {activeSection === 'playbook' && <Playbook companies={companies} tasks={tasks} />}
           </main>
         </div>
       </div>
