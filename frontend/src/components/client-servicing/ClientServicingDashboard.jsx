@@ -274,7 +274,7 @@ function AttendancePanel() {
 
                 const months = [...new Set(
                     dates.map(date => getLocalDateKey(date).slice(0, 7))
-                    
+
                 )]
 
                 const responses = await Promise.all(
@@ -394,6 +394,45 @@ export default function ClientServicingDashboard({
 }) {
     const [selectedBrandId, setSelectedBrandId] = useState(null)
     const [openTask, setOpenTask] = useState(null)
+    const [upcomingBrands, setUpcomingBrands] = useState([])
+    const [upcomingLoading, setUpcomingLoading] = useState(true)
+
+    useEffect(() => {
+        let active = true
+
+        const loadUpcomingBrands = async () => {
+            try {
+                setUpcomingLoading(true)
+
+                const response = await axios.get('/api/companies', {
+                    withCredentials: true,
+                })
+
+                const data = response.data?.companies || response.data || []
+
+                if (active) {
+                    setUpcomingBrands(
+                        (Array.isArray(data) ? data : []).filter(company =>
+                            ['Prospect', 'Onboarding'].includes(
+                                company.ownership?.status
+                            )
+                        )
+                    )
+                }
+            } catch (error) {
+                console.error('Unable to load upcoming brands:', error)
+                if (active) setUpcomingBrands([])
+            } finally {
+                if (active) setUpcomingLoading(false)
+            }
+        }
+
+        loadUpcomingBrands()
+
+        return () => {
+            active = false
+        }
+    }, [])
 
     const assignedBrands = useMemo(
         () => Array.isArray(companies) ? companies.slice(0, BRAND_SLOTS) : [],
@@ -655,6 +694,56 @@ export default function ClientServicingDashboard({
                         onTaskSaved={onTaskSaved}
                         zoneOnly
                     />
+                </div>
+            </section>
+            <section className="cs-upcoming-brands">
+                <div className="cs-section-header">
+                    <div>
+                        <span className="cs-panel-eyebrow">YOUR PIPELINE</span>
+                        <h2>Upcoming Brands</h2>
+                    </div>
+                    <span className="cs-upcoming-count">
+                        {upcomingBrands.length}
+                    </span>
+                </div>
+
+                <div className="cs-upcoming-grid">
+                    {upcomingLoading ? (
+                        <div className="cs-upcoming-empty">
+                            Loading upcoming brands...
+                        </div>
+                    ) : upcomingBrands.length === 0 ? (
+                        <div className="cs-upcoming-empty">
+                            No upcoming brands available.
+                        </div>
+                    ) : (
+                        upcomingBrands.map(brand => {
+                            const name = getBrandName(brand)
+                            const logo = getBrandLogo(brand)
+
+                            return (
+                                <div className="cs-upcoming-card" key={getId(brand)}>
+                                    <div className="cs-upcoming-logo">
+                                        {logo ? (
+                                            <img src={logo} alt={`${name} logo`} />
+                                        ) : (
+                                            <span>{getInitials(name)}</span>
+                                        )}
+                                    </div>
+
+                                    <div className="cs-upcoming-details">
+                                        <strong>{name}</strong>
+                                        <span>{brand.industry || 'Industry not specified'}</span>
+                                        <small>{brand.sector || 'Sector not specified'}</small>
+                                    </div>
+
+                                    <span className="cs-upcoming-status">
+                                        {brand.ownership?.status}
+                                    </span>
+                                </div>
+                            )
+                        })
+                    )}
                 </div>
             </section>
             {openTask && (
