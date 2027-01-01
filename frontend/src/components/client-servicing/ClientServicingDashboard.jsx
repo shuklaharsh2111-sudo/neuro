@@ -1,23 +1,245 @@
 
 import { useMemo, useState } from 'react'
+import { CalendarDays } from 'lucide-react'
 import TaskCards from '../TaskCards'
 import NewTaskModal from '../NewTaskModal'
+import {
+    isMine,
+    awaitsApproval,
+    isApprover,
+    boxOf,
+} from '../../utils/myTasks'
 import '../../styles/client-servicing-dashboard.css'
 import { getBrandHealth } from '../../data/dashboardData'
 
 const BRAND_SLOTS = 7
 
-const getBrandName = (brand) =>
+const getBrandName = brand =>
     brand?.name || brand?.companyName || brand?.brandName || 'Unnamed Brand'
 
-const getBrandLogo = (brand) =>
+const getBrandLogo = brand =>
     brand?.logo || brand?.logoUrl || brand?.logoURL || ''
 
-const getId = (value) => {
+const getId = value => {
     if (value && typeof value === 'object') {
         return String(value._id || value.id || '')
     }
     return String(value || '')
+}
+
+const getInitials = name =>
+    String(name || '')
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map(part => part[0])
+        .join('')
+        .toUpperCase()
+
+const getToday = () => {
+    const date = new Date()
+    const year = date.getFullYear()
+    const month = String(date.getMonth() + 1).padStart(2, '0')
+    const day = String(date.getDate()).padStart(2, '0')
+    return `${year}-${month}-${day}`
+}
+
+const getDateKey = value => {
+    if (!value) return ''
+    if (typeof value === 'string') return value.slice(0, 10)
+
+    const date = new Date(value)
+    if (Number.isNaN(date.getTime())) return ''
+
+    const year = date.getFullYear()
+    const month = String(date.getMonth() + 1).padStart(2, '0')
+    const day = String(date.getDate()).padStart(2, '0')
+    return `${year}-${month}-${day}`
+}
+
+const uniqueTasks = list => {
+    const map = new Map()
+    list.forEach(task => map.set(getId(task), task))
+    return [...map.values()]
+}
+
+const STATUS_META = [
+    { key: 'new', label: 'New', color: '#64748b' },
+    { key: 'progress', label: 'In Progress', color: '#0284c7' },
+    { key: 'execution', label: 'Execution / QC', color: '#7c3aed' },
+    { key: 'sent', label: 'Sent for Approval', color: '#f97316' },
+    { key: 'revision', label: 'Revision', color: '#eab308' },
+    { key: 'rejected', label: 'Rejected', color: '#ef4444' },
+    { key: 'approved', label: 'Approved', color: '#10b981' },
+]
+
+function TaskDonut({ tasks, user }) {
+    const counts = useMemo(() => {
+        const result = {
+            new: 0,
+            progress: 0,
+            execution: 0,
+            sent: 0,
+            revision: 0,
+            rejected: 0,
+            approved: 0,
+        }
+
+        tasks.forEach(task => {
+            const status = boxOf(task, user)
+
+            if (task.verdict === 'revision' || status === 'revision') {
+                result.revision++
+            } else if (task.verdict === 'reject' || status === 'rejected') {
+                result.rejected++
+            } else if (task.status === 'approved' || status === 'approved') {
+                result.approved++
+            } else if (awaitsApproval(task)) {
+                if (isApprover(task, user)) {
+                    result.execution++
+                } else {
+                    result.sent++
+                }
+            } else if (task.status === 'new' || status === 'new') {
+                result.new++
+            } else {
+                result.progress++
+            }
+        })
+
+        return result
+    }, [tasks, user])
+
+    const total = tasks.length
+    let current = 0
+
+    const gradient = total
+        ? STATUS_META.map(item => {
+            const start = current
+            current += (counts[item.key] / total) * 100
+            return `${item.color} ${start}% ${current}%`
+        }).join(', ')
+        : 'var(--cs-donut-empty) 0% 100%'
+
+    return (
+        <div className="cs-donut-wrap">
+            <div
+                className="cs-donut"
+                style={{ '--cs-donut-gradient': `conic-gradient(${gradient})` }}
+                role="img"
+                aria-label={`${total} total tasks`}
+            >
+                <div className="cs-donut-inner">
+                    <strong>{total}</strong>
+                    <span>Total Tasks</span>
+                </div>
+            </div>
+
+            <div className="cs-donut-divider" />
+
+            <div className="cs-donut-legend">
+                {STATUS_META.map(item => (
+                    <div className="cs-legend-item" key={item.key}>
+                        <span
+                            className="cs-legend-dot"
+                            style={{ '--legend-color': item.color }}
+                        />
+                        <span className="cs-legend-label">{item.label}</span>
+                        <strong>{counts[item.key]}</strong>
+                    </div>
+                ))}
+            </div>
+        </div>
+    )
+}
+
+function TaskPanel({
+    title,
+    eyebrow,
+    tasks,
+    companies,
+    onOpen,
+    emptyText,
+    className = '',
+}) {
+    const groups = useMemo(() => {
+        const map = new Map()
+
+        tasks.forEach(task => {
+            const companyId = getId(task.company)
+            const company = companies.find(
+                item => getId(item) === companyId
+            ) || (typeof task.company === 'object' ? task.company : null)
+
+            const key = companyId || 'unassigned'
+
+            if (!map.has(key)) {
+                map.set(key, { company, tasks: [] })
+            }
+
+            map.get(key).tasks.push(task)
+        })
+
+        return [...map.values()]
+    }, [tasks, companies])
+
+    return (
+        <section className={`cs-task-box ${className}`}>
+            <div className="cs-box-header">
+                <div>
+                    <span className="cs-panel-eyebrow">{eyebrow}</span>
+                    <h3>{title}</h3>
+                </div>
+                <span className="cs-task-total">{tasks.length}</span>
+            </div>
+
+            <div className="cs-box-body">
+                {tasks.length ? (
+                    groups.map((group, index) => (
+                        <div
+                            className="cs-task-group"
+                            key={getId(group.company) || index}
+                        >
+                            {groups.length > 1 && group.company && (
+                                <div className="cs-task-group-title">
+                                    {getBrandName(group.company)}
+                                </div>
+                            )}
+
+                            <TaskCards
+                                tasks={group.tasks}
+                                brand={group.company || undefined}
+                                onOpen={onOpen}
+                            />
+                        </div>
+                    ))
+                ) : (
+                    <div className="cs-box-empty">{emptyText}</div>
+                )}
+            </div>
+        </section>
+    )
+}
+
+function MeetingsPanel() {
+    return (
+        <section className="cs-task-box cs-meetings-panel">
+            <div className="cs-box-header">
+                <div>
+                    <span className="cs-panel-eyebrow">SCHEDULE</span>
+                    <h3>Meetings</h3>
+                </div>
+            </div>
+
+            <div className="cs-meetings-content">
+                <div className="cs-meetings-empty-icon">
+                    <CalendarDays size={25} />
+                </div>
+                <h4>No meetings to display</h4>
+                <p>Your scheduled meetings will appear here.</p>
+            </div>
+        </section>
+    )
 }
 
 export default function ClientServicingDashboard({
@@ -30,68 +252,137 @@ export default function ClientServicingDashboard({
     const [openTask, setOpenTask] = useState(null)
 
     const assignedBrands = useMemo(
-        () => (Array.isArray(companies) ? companies.slice(0, BRAND_SLOTS) : []),
+        () => Array.isArray(companies) ? companies.slice(0, BRAND_SLOTS) : [],
         [companies]
     )
+
+    const allTasks = useMemo(
+        () => Array.isArray(tasks) ? tasks : [],
+        [tasks]
+    )
+
+    const workflowUser = useMemo(() => ({
+        ...me,
+        department: me?.department || me?.employment?.department || '',
+    }), [me])
+
+    const userId = getId(me?._id || me?.id)
+
+    const assignedBrandIds = useMemo(
+        () => assignedBrands.map(getId),
+        [assignedBrands]
+    )
+
+    const healthTasks = useMemo(
+        () => allTasks.map(task => ({
+            ...task,
+            company: getId(task.company),
+        })),
+        [allTasks]
+    )
+
+    const visibleTasks = useMemo(() => {
+        return allTasks.filter(task => {
+            const companyId = getId(task.company)
+
+            if (!assignedBrandIds.includes(companyId)) return false
+            if (selectedBrandId && companyId !== selectedBrandId) return false
+
+            return true
+        })
+    }, [allTasks, assignedBrandIds, selectedBrandId])
+
+    const myTasks = useMemo(
+        () => uniqueTasks(
+            visibleTasks.filter(task => isMine(task, workflowUser))
+        ),
+        [visibleTasks, workflowUser]
+    )
+
+    const executionTasks = useMemo(
+        () => uniqueTasks(
+            visibleTasks.filter(task =>
+                awaitsApproval(task) && isApprover(task, workflowUser)
+            )
+        ),
+        [visibleTasks, workflowUser]
+    )
+
+    const sentTasks = useMemo(
+        () => uniqueTasks(
+            visibleTasks.filter(task =>
+                awaitsApproval(task) &&
+                !isApprover(task, workflowUser) &&
+                getId(task.createdBy) === userId
+            )
+        ),
+        [visibleTasks, workflowUser, userId]
+    )
+
+    const today = getToday()
+
+    const overdueTasks = useMemo(
+        () => uniqueTasks(
+            visibleTasks
+                .filter(task => {
+                    const status = String(task.status || '').toLowerCase()
+                    const dueDate = getDateKey(task.dueDate)
+
+                    return (
+                        dueDate &&
+                        dueDate <= today &&
+                        !['completed', 'approved'].includes(status)
+                    )
+                })
+                .sort((a, b) =>
+                    getDateKey(a.dueDate).localeCompare(getDateKey(b.dueDate))
+                )
+        ),
+        [visibleTasks, today]
+    )
+
+    const getTaskCompany = task => {
+        const companyId = getId(task.company)
+
+        return assignedBrands.find(
+            brand => getId(brand) === companyId
+        ) || (typeof task.company === 'object' ? task.company : null)
+    }
+
+    const openTaskModal = task => {
+        setOpenTask({
+            task,
+            company: getTaskCompany(task),
+        })
+    }
 
     const brandSlots = Array.from({ length: BRAND_SLOTS }, (_, index) => ({
         id: `brand-slot-${index}`,
         brand: assignedBrands[index] || null,
     }))
 
-    const assignedBrandIds = assignedBrands.map(getId)
-
-    const visibleTasks = useMemo(() => {
-        const today = new Date()
-        today.setHours(0, 0, 0, 0)
-
-        return (Array.isArray(tasks) ? tasks : []).filter((task) => {
-            const companyId = getId(task.company)
-
-            if (!assignedBrandIds.includes(companyId)) return false
-
-            if (selectedBrandId && companyId !== selectedBrandId) return false
-
-            const status = String(task.status || '').toLowerCase()
-
-            if (['completed', 'approved', 'rejected'].includes(status)) {
-                return false
-            }
-
-            if (!task.dueDate) return false
-
-            const dueDate = new Date(task.dueDate)
-            if (Number.isNaN(dueDate.getTime())) return false
-
-            dueDate.setHours(0, 0, 0, 0)
-
-            return dueDate <= today
-        })
-    }, [tasks, selectedBrandId, companies])
-
-    const getTaskCompany = (task) => {
-        const companyId = getId(task.company)
-
-        return assignedBrands.find(
-            (brand) => getId(brand) === companyId
-        ) || (typeof task.company === 'object' ? task.company : null)
-    }
-
-    const handleBrandClick = (brand) => {
-        const brandId = getId(brand)
-
-        setSelectedBrandId((current) =>
-            current === brandId ? null : brandId
-        )
-    }
+    const selectedBrand = assignedBrands.find(
+        brand => getId(brand) === selectedBrandId
+    )
 
     return (
         <main className="cs-dashboard">
-
-            {/* Active Brands */}
             <section className="cs-active-brands">
                 <div className="cs-section-header">
-                    <h2>Active Brands</h2>
+                    <div>
+                        <span className="cs-panel-eyebrow">YOUR PORTFOLIO</span>
+                        <h2>Active Brands</h2>
+                    </div>
+
+                    {selectedBrandId && (
+                        <button
+                            type="button"
+                            className="cs-clear-filter"
+                            onClick={() => setSelectedBrandId(null)}
+                        >
+                            Show All
+                        </button>
+                    )}
                 </div>
 
                 <div className="cs-brand-slots">
@@ -101,6 +392,7 @@ export default function ClientServicingDashboard({
                                 <div
                                     className="cs-brand-item cs-brand-empty"
                                     key={id}
+                                    title="No brand assigned yet"
                                 >
                                     <div className="cs-brand-circle cs-brand-placeholder" />
                                 </div>
@@ -111,12 +403,6 @@ export default function ClientServicingDashboard({
                         const logo = getBrandLogo(brand)
                         const brandId = getId(brand)
                         const isSelected = selectedBrandId === brandId
-
-                        const healthTasks = tasks.map(task => ({
-                            ...task,
-                            company: getId(task.company),
-                        }))
-
                         const health = getBrandHealth(healthTasks, brandId)
 
                         return (
@@ -124,11 +410,15 @@ export default function ClientServicingDashboard({
                                 type="button"
                                 className={`cs-brand-item cs-brand-button ${isSelected ? 'active' : ''}`}
                                 key={brandId}
-                                onClick={() => handleBrandClick(brand)}
-                                title={`Show ${name} tasks`}
+                                onClick={() => setSelectedBrandId(current =>
+                                    current === brandId ? null : brandId
+                                )}
+                                title={`Filter tasks by ${name}`}
+                                aria-pressed={isSelected}
                             >
                                 <div className="cs-brand-identity">
-                                    <div className="cs-brand-circle cs-brand-health"
+                                    <div
+                                        className="cs-brand-circle cs-brand-health"
                                         style={{ '--health-color': health.color }}
                                         title={`${health.label}${health.detail ? ` — ${health.detail}` : ''}`}
                                     >
@@ -136,11 +426,10 @@ export default function ClientServicingDashboard({
                                             <img src={logo} alt={`${name} logo`} />
                                         ) : (
                                             <span className="cs-brand-initials">
-                                                {brand.initials || name.slice(0, 2).toUpperCase()}
+                                                {brand.initials || getInitials(name)}
                                             </span>
                                         )}
                                     </div>
-
                                     <span className="cs-brand-name">{name}</span>
                                 </div>
                             </button>
@@ -149,76 +438,58 @@ export default function ClientServicingDashboard({
                 </div>
             </section>
 
-            {/* Dashboard Content */}
-            <section className="cs-dashboard-content">
+            <section className="cs-dashboard-top">
+                <TaskPanel
+                    title="Overdue & Due Today"
+                    eyebrow="TASK DEADLINES"
+                    tasks={overdueTasks}
+                    companies={assignedBrands}
+                    onOpen={openTaskModal}
+                    emptyText="No overdue or due-today tasks."
+                    className="cs-overdue-panel"
+                />
 
-                {/* Left: Tasks */}
+                <MeetingsPanel />
+            </section>
+
+            <section className="cs-dashboard-bottom">
                 <div className="cs-tasks-panel">
                     <div className="cs-panel-header">
                         <div>
                             <span className="cs-panel-eyebrow">TASK MANAGEMENT</span>
-                            <h2>
-                                {selectedBrandId
-                                    ? getBrandName(
-                                        assignedBrands.find(
-                                            brand => getId(brand) === selectedBrandId
-                                        )
-                                    )
-                                    : 'All Tasks'}
-                            </h2>
+                            <h2>{selectedBrand ? getBrandName(selectedBrand) : 'My Tasks'}</h2>
                         </div>
-
-                        {selectedBrandId && (
-                            <button
-                                type="button"
-                                className="cs-clear-filter"
-                                onClick={() => setSelectedBrandId(null)}
-                            >
-                                Show All
-                            </button>
-                        )}
                     </div>
 
-                    <div className="cs-task-list">
-                        {visibleTasks.length > 0 ? (
-                            <TaskCards
-                                tasks={visibleTasks}
-                                onOpen={(task) => {
-                                    setOpenTask({
-                                        task,
-                                        company: getTaskCompany(task),
-                                    })
-                                }}
+                    <div className="cs-my-tasks-content">
+                        <div className="cs-donut-panel">
+                            <TaskDonut tasks={myTasks} user={workflowUser} />
+                        </div>
+
+                        <div className="cs-execution-panel">
+                            <TaskPanel
+                                title="Execution"
+                                eyebrow="PENDING YOUR REVIEW"
+                                tasks={executionTasks}
+                                companies={assignedBrands}
+                                onOpen={openTaskModal}
+                                emptyText="No tasks waiting for your review."
                             />
-                        ) : (
-                            <div className="cs-empty-state">
-                                <p>No tasks available.</p>
-                            </div>
-                        )}
+                        </div>
                     </div>
                 </div>
 
-                {/* Right: Meetings */}
-                <aside className="cs-meetings-panel">
-                    <div className="cs-panel-header">
-                        <div>
-                            <span className="cs-panel-eyebrow">SCHEDULE</span>
-                            <h2>Meetings</h2>
-                        </div>
-                    </div>
-
-                    <div className="cs-meetings-content">
-                        <div className="cs-meetings-empty-icon">
-                            <span>◷</span>
-                        </div>
-                        <h3>No meetings to display</h3>
-                        <p>Your scheduled meetings will appear here.</p>
-                    </div>
-                </aside>
-
+                <TaskPanel
+                    title="Sent for Approval"
+                    eyebrow="AWAITING APPROVAL"
+                    tasks={sentTasks}
+                    companies={assignedBrands}
+                    onOpen={openTaskModal}
+                    emptyText="No tasks sent for approval."
+                    className="cs-sent-panel"
+                />
             </section>
 
-            {/* Task Modal */}
             {openTask && (
                 <NewTaskModal
                     key={getId(openTask.task)}
@@ -232,7 +503,6 @@ export default function ClientServicingDashboard({
                     }}
                 />
             )}
-
         </main>
     )
 }
