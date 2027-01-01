@@ -11,7 +11,7 @@ import {
   CalendarDays,
   ListChecks,
   ClipboardList,
-  BookOpen
+  BookOpen, Video
 } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -61,6 +61,7 @@ const employeeItems = [
   ...(isManager(user) && String(user?.department || '').trim().toLowerCase() !== 'client servicing'
   ? [{ id: 'team', label: 'My Team', icon: Users }]
   : []),
+  { id: 'meetings', label: 'Meetings', icon: Video },
   { id: 'attendance', label: 'HR', icon: CalendarDays },
   { id: 'playbook', label: 'Playbook', icon: BookOpen }
 ]
