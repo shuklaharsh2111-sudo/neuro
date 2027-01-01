@@ -192,7 +192,7 @@ export default function MyAttendance() {
 
               {balance.upcoming && (
                 <div className="my-att-bank-upcoming">
-                  <strong>After 1 year of service</strong>
+                  <strong>After Probation</strong>
                   <span>
                     From {formatDate(balance.upcoming.startsOn)} you get {balance.upcoming.paidSick} Paid Sick + {balance.upcoming.privileged} Privileged Leaves every policy year.
                   </span>
@@ -216,7 +216,7 @@ export default function MyAttendance() {
             <select value={form.leaveType} onChange={(e) => setField('leaveType', e.target.value)}>
               <option value="paid_sick">Sick Leave</option>
               <option value="privileged" disabled={!(balance?.privilegedEntitlement > 0)}>
-                Privileged Leave{balance && !(balance.privilegedEntitlement > 0) ? ' (starts after 1 year)' : ''}
+                Privileged Leave{balance && !(balance.privilegedEntitlement > 0) ? ' (starts after probation)' : ''}
               </option>
             </select>
           </label>
@@ -327,14 +327,14 @@ function AttendanceTable({ days }) {
   return (
     <div className="my-att-table-wrap">
       <table className="my-att-table">
-        <thead><tr><th>Status</th><th>First Login</th><th>Last Logout</th><th>Working Hours</th></tr></thead>
+        <thead><tr><th>First Login</th><th>Last Logout</th><th>Working Hours</th><th>Status</th></tr></thead>
         <tbody>
           {days.length === 0 ? <tr><td colSpan="6" className="my-att-empty">No attendance records found.</td></tr> : days.map((d) => (
             <tr key={d.date}>
-              <td><span className={`my-att-status ${statusClass(d.status)}`}>{d.status}</span></td>
               <td>{d.loginTime}</td>
               <td>{d.logoutTime}</td>
               <td>{d.workingHours}</td>
+              <td><span className={`my-att-status ${statusClass(d.status)}`}>{d.status}</span></td>
             </tr>
           ))}
         </tbody>

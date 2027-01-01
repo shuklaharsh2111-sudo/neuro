@@ -71,7 +71,7 @@ export default function PerformanceZone({ user, companies, tasks, onTaskSaved, z
     <div className="pz" style={zoneOnly ? { gridTemplateColumns: 'minmax(0, 1fr)' } : undefined}>
       <div className="pz-col">
         <header className="pz-title">
-          <h2>My Performance Zone</h2>
+          <h2>Performance Zone</h2>
           <span className="pz-pill">{own.length} tasks</span>
           <span className="pz-legend">
             {ZONES.map(z => <span key={z.key}><i style={{ background: z.color }} />{z.name}</span>)}
@@ -118,7 +118,7 @@ export default function PerformanceZone({ user, companies, tasks, onTaskSaved, z
       {!zoneOnly && <div className="pz-col">
         <header className="pz-title"><h2>Overdue</h2></header>
         <section className="pz-overdue">
-          <h3>OVERDUE <b>{overdue.length}</b></h3>
+          <h3>OVERDUE TASKS <b>{overdue.length}</b></h3>
           <div className="pz-scroll">
             {overdue.map(({ task, company }) => (
               <div key={task.id} className="pz-task">

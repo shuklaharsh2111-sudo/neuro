@@ -83,7 +83,7 @@ function TaskCard({ task, brand, overdue, onOpen, onDragStart, onDragEnd, draggi
           <span
             className="task-card__priority"
             style={{ '--p': priority.color }}
-            title={priority.overdue ? 'Overdue' : `${priority.days} day${priority.days === 1 ? '' : 's'} left`}
+            title={priority.overdue ? 'Overdue Tasks' : `${priority.days} day${priority.days === 1 ? '' : 's'} left`}
           >
             <i /> {priority.label}
           </span>
