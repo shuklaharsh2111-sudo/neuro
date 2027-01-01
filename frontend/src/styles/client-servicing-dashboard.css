@@ -659,3 +659,341 @@ html[data-theme='dark'] .cs-meetings-empty-icon {
   list-style: none;
   font-size: 13px;
 }
+
+/* Attendance and Performance Zone row */
+.cs-dashboard-attendance-performance {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 18px;
+    align-items: stretch;
+    border-top: 1px solid var(--border, #e5e7eb);
+    padding-top: 22px;
+    margin-top: 22px;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.cs-attendance-panel,
+.cs-performance-panel {
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+@media (max-width: 760px) {
+    .cs-dashboard-attendance-performance {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+
+/* Last 7 Days Attendance + Performance Zone */
+
+.cs-dashboard-attendance-performance {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 18px;
+    width: 100%;
+    margin-top: 22px;
+    padding-top: 22px;
+    border-top: 1px solid var(--border, #e5e7eb);
+    align-items: stretch;
+}
+
+.cs-attendance-panel,
+.cs-performance-panel {
+    min-width: 0;
+    width: 100%;
+}
+
+.cs-last-seven-attendance {
+    height: 100%;
+    min-height: 100%;
+    box-sizing: border-box;
+}
+
+.cs-attendance-list {
+    display: flex;
+    flex-direction: column;
+    max-height: 360px;
+    overflow-y: auto;
+}
+
+.cs-attendance-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 13px 14px;
+    border-bottom: 1px solid var(--border, #e5e7eb);
+}
+
+.cs-attendance-row:last-child {
+    border-bottom: none;
+}
+
+.cs-attendance-date {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.cs-attendance-date strong {
+    font-size: 13px;
+    color: var(--text-h, #20243a);
+}
+
+.cs-attendance-date span {
+    font-size: 11px;
+    color: var(--text-muted, #8790a5);
+}
+
+.cs-attendance-info {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 5px;
+    flex-shrink: 0;
+}
+
+.cs-attendance-info > span:first-child {
+    font-size: 11px;
+    color: var(--text-muted, #8790a5);
+}
+
+.cs-attendance-status {
+    padding: 4px 9px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 700;
+    white-space: nowrap;
+    background: var(--surface-soft, #f1f5f9);
+    color: var(--text-muted, #64748b);
+}
+
+.cs-attendance-status.present {
+    color: #059669;
+    background: rgba(16, 185, 129, 0.12);
+}
+
+.cs-attendance-status.late {
+    color: #d97706;
+    background: rgba(245, 158, 11, 0.12);
+}
+
+.cs-attendance-status.half-day,
+.cs-attendance-status.half-day-leave {
+    color: #d97706;
+    background: rgba(245, 158, 11, 0.12);
+}
+
+.cs-attendance-status.on-leave {
+    color: #7c3aed;
+    background: rgba(124, 58, 237, 0.12);
+}
+
+.cs-attendance-status.absent {
+    color: #dc2626;
+    background: rgba(220, 38, 38, 0.12);
+}
+
+.cs-performance-panel .pz {
+    grid-template-columns: minmax(0, 1fr);
+    height: 100%;
+}
+
+.cs-performance-panel .pz-col {
+    min-width: 0;
+}
+
+.cs-performance-panel .pz-card {
+    height: calc(100% - 45px);
+    box-sizing: border-box;
+}
+
+@media (max-width: 900px) {
+    .cs-dashboard-attendance-performance {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+
+/* Performance Zone Theme Integration */
+
+.cs-performance-panel {
+    color: var(--text-h);
+    min-width: 0;
+}
+
+.cs-performance-panel .pz-title h2,
+.cs-performance-panel .pz-title,
+.cs-performance-panel .pz-foot,
+.cs-performance-panel .pz-overdue h3,
+.cs-performance-panel .pz-zone p {
+    color: var(--text-h);
+}
+
+.cs-performance-panel .pz-card,
+.cs-performance-panel .pz-overdue {
+    background: var(--card-bg);
+    color: var(--text-h);
+    border: 1px solid var(--border);
+}
+
+.cs-performance-panel .pz-title,
+.cs-performance-panel .pz-foot {
+    border-color: var(--border);
+}
+
+.cs-performance-panel .pz-badge {
+    background: var(--card-bg);
+    color: var(--text-h);
+    border-color: var(--border);
+}
+
+.cs-performance-panel .pz-badge strong {
+    color: var(--text-h);
+}
+
+.cs-performance-panel .pz-badge small,
+.cs-performance-panel .pz-foot span,
+.cs-performance-panel .pz-zone p,
+.cs-performance-panel .muted {
+    color: var(--text);
+}
+
+.cs-performance-panel .pz-overdue .pz-task {
+    border-color: var(--border);
+}
+
+/* Dark Theme */
+html[data-theme='dark'] .cs-performance-panel .pz-card,
+html[data-theme='dark'] .cs-performance-panel .pz-overdue,
+html[data-theme='dark'] .cs-performance-panel .pz-badge {
+    background: var(--card-bg);
+    color: var(--text-h);
+    border-color: var(--border);
+}
+
+html[data-theme='dark'] .cs-performance-panel .pz-zone {
+    background: var(--hover);
+}
+
+html[data-theme='dark'] .cs-performance-panel .pz-overdue h3,
+html[data-theme='dark'] .cs-performance-panel .pz-title h2,
+html[data-theme='dark'] .cs-performance-panel .pz-badge strong {
+    color: var(--text-h);
+}
+
+html[data-theme='dark'] .cs-performance-panel .pz-zone p,
+html[data-theme='dark'] .cs-performance-panel .pz-badge small,
+html[data-theme='dark'] .cs-performance-panel .pz-foot,
+html[data-theme='dark'] .cs-performance-panel .muted {
+    color: var(--text);
+}
+.cs-upcoming-brands {
+    width: 100%;
+    margin-top: 22px;
+    padding: 20px;
+    box-sizing: border-box;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+}
+
+.cs-upcoming-count {
+    min-width: 30px;
+    height: 30px;
+    padding: 0 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50px;
+    background: rgba(57, 73, 171, 0.12);
+    color: #3949ab;
+    font-weight: 700;
+}
+
+.cs-upcoming-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 14px;
+    margin-top: 18px;
+}
+
+.cs-upcoming-card {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--card-bg);
+}
+
+.cs-upcoming-logo {
+    width: 46px;
+    height: 46px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: 50%;
+    background: rgba(57, 73, 171, 0.10);
+    color: #3949ab;
+    font-weight: 700;
+}
+
+.cs-upcoming-logo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.cs-upcoming-details {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.cs-upcoming-details strong {
+    color: var(--text-h);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.cs-upcoming-details span,
+.cs-upcoming-details small {
+    color: var(--text-muted);
+    font-size: 12px;
+}
+
+.cs-upcoming-status {
+    align-self: flex-start;
+    padding: 5px 9px;
+    border-radius: 20px;
+    background: rgba(57, 73, 171, 0.12);
+    color: #3949ab;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.cs-upcoming-empty {
+    grid-column: 1 / -1;
+    padding: 28px 12px;
+    text-align: center;
+    color: var(--text-muted);
+}
+
+html[data-theme='dark'] .cs-upcoming-brands {
+    background: var(--card-bg);
+    border-color: var(--border);
+}

@@ -11,10 +11,36 @@ const router = Router()
 // Brand list for every signed-in user (task screens). Only public fields are returned;
 // full brand details stay behind the admin routes.
 router.get('/', protect, async (req, res) => {
-  const list = await Company.find().sort({ name: 1 }).select('name logo')
-  // Non-admins only get the brands an admin assigned to them.
-  const mine = isBrandRestricted(req.user) ? new Set(assignedBrandKeys(req.user)) : null
-  res.json(list.filter((c) => !mine || mine.has(brandKey(c.name))).map((c) => ({ id: String(c._id), name: c.name, logo: c.logo || '' })))
+  try {
+    const list = await Company.find()
+      .sort({ name: 1 })
+      .select('name logo industry sector ownership.status')
+
+    const mine = isBrandRestricted(req.user)
+      ? new Set(assignedBrandKeys(req.user))
+      : null
+
+    const filtered = list.filter(
+      company => !mine || mine.has(brandKey(company.name))
+    )
+
+    res.json(
+      filtered.map(company => ({
+        id: String(company._id),
+        _id: String(company._id),
+        name: company.name,
+        logo: company.logo || '',
+        industry: company.industry || '',
+        sector: company.sector || '',
+        ownership: {
+          status: company.ownership?.status || '',
+        },
+      }))
+    )
+  } catch (error) {
+    console.error('Companies fetch error:', error)
+    res.status(500).json({ message: 'Unable to fetch companies' })
+  }
 })
 
 // The brand's Scope of Work, used as Task Types. Commercial details are never returned.
