@@ -14,7 +14,7 @@ import '../styles/taskboard.css'
 const GROUPS = [
   { title: 'Task Pipeline', stages: [['New', '#64748b', 'new'], ['WIP', '#0284c7', 'in_progress'], ['QC', '#7c3aed', 'completed'], ['Vendor Management', '#db2777']] },
   { title: 'Task Status', stages: [['Pending Approval', '#f97316', 'pending'], ['Revision', '#f59e0b', 'revision'], ['Rejected', '#ef4444', 'rejected'], ['Approved', '#10b981', 'approved']] },
-  { title: 'Finished', stages: [['Finished', '#0d9488', 'finished']] },
+  { title: 'Published & Finished', stages: [['Published', '#4f46e5', 'published'], ['Coordination', '#b45309', 'coordination'], ['Finished', '#0d9488', 'finished']] },
 ]
 
 // Count badges, one array per row: [label, chip style, task status in the database].
@@ -60,11 +60,7 @@ export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved,
         <PerformanceZone zoneOnly user={user} companies={companies} tasks={tasks} onTaskSaved={onTaskSaved} />
       </div>
       </>}
-      {GROUPS.map(base => {
-        // Task Management also lists Published, beside Finished.
-        const group = columnsOnly && base.title === 'Finished'
-          ? { title: 'Published & Finished', stages: [['Published', '#4f46e5', 'published'], ['Coordination', '#b45309'], ...base.stages] }
-          : base
+      {GROUPS.map(group => {
         const stages = group.stages.map(([label, color, status]) => (
           { label, color, tasks: status ? mine.filter(t => boxOf(t, user) === status) : [] }))
         const total = stages.reduce((n, st) => n + st.tasks.length, 0)

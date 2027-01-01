@@ -1433,22 +1433,17 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                     )
                   })()}
                   {status === 'approved' && taskId && (
-                    <div className="step-actions" role="group" aria-label="Finish or deploy">
+                    <div className="step-actions" role="group" aria-label="Finish, publish or coordinate">
                       <p className="field__hint">
-                        {stage === 'finished' ? 'Task finished.' : stage === 'published' ? 'Task deployed.' : 'Task approved.'}
+                        {{ finished: 'Task finished.', published: 'Task published.', coordination: 'Task in coordination.' }[stage] || 'Task approved.'}
                       </p>
-                      {canEdit && !readOnly && stage !== 'finished' && (
-                        <>
-                          <button type="button" className="btn" onClick={() => stepAction('close', { stage: 'finished' })}>
-                            Finish task
+                      {canEdit && !readOnly && stage !== 'finished' && [['finished', 'Finish'], ['published', 'Publish'], ['coordination', 'Coordinate']]
+                        .filter(([next]) => next !== stage)
+                        .map(([next, label]) => (
+                          <button key={next} type="button" className="btn" onClick={() => stepAction('close', { stage: next })}>
+                            {label}
                           </button>
-                          {stage !== 'published' && (
-                            <button type="button" className="btn" onClick={() => stepAction('close', { stage: 'published' })}>
-                              Deploy
-                            </button>
-                          )}
-                        </>
-                      )}
+                        ))}
                     </div>
                   )}
                 </section>

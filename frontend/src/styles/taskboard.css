@@ -30,6 +30,7 @@
 .tb-chip--rejected { --chip: #e11d48; }
 .tb-chip--revision { --chip: #ea580c; }
 .tb-chip--publish { --chip: #0891b2; }
+.tb-chip--coordination { --chip: #b45309; }
 .tb-chip--finished { --chip: #16a34a; }
 .tb-chip { transition: background .15s, border-color .15s, color .15s; }
 .tb-chip:hover, .tb-chip[aria-pressed='true'] { color: var(--chip); border-color: var(--chip); background: color-mix(in srgb, var(--chip) 9%, transparent); }

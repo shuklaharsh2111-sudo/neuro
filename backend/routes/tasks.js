@@ -739,7 +739,7 @@ router.post('/:id/start', async (req, res) => {
   res.json(serializeTask(task))
 })
 
-// After approval: 'published' (the Deploy button), then 'finished' (the Finish task button).
+// After approval: 'published', 'coordination' or 'finished'. Finished is final.
 router.post('/:id/close', async (req, res) => {
   if (!validId(req.params.id)) return res.status(404).json({ message: 'Task not found' })
   const isAdmin = ['admin', 'superadmin'].includes(req.user.role)
@@ -749,7 +749,7 @@ router.post('/:id/close', async (req, res) => {
     return res.status(403).json({ message: 'Only the task creator or Client Servicing can do this' })
   }
   const stage = req.body?.stage
-  if (!['published', 'finished'].includes(stage)) throw bad('Unknown action')
+  if (!['published', 'coordination', 'finished'].includes(stage)) throw bad('Unknown action')
   if (task.status !== 'approved') throw bad('The task must be approved first')
   if (task.stage === 'finished') throw bad('This task is already finished')
 

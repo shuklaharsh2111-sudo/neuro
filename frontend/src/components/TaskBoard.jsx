@@ -15,7 +15,7 @@ const STAGES = [
   ['new', 'New', 'new'], ['wip', 'WIP', 'in_progress'],['qc', 'QC', 'completed'], ['overdue', 'Overdue'], 
   ['pending', 'Pending Approval', 'pending'], ['approved', 'Approved', 'approved'], ['rejected', 'Rejected', 'rejected'], ['revision', 'Revision', 'revision'],
 ]
-const END = [['publish', 'Publish', 'published'], ['finished', 'Finished', 'finished']]
+const END = [['publish', 'Publish', 'published'], ['coordination', 'Coordination', 'coordination'], ['finished', 'Finished', 'finished']]
 
 function BrandBoard({ user, companies = [], tasks = [], onTaskSaved }) {
   const [stage, setStage] = useState('')
