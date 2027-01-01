@@ -607,24 +607,29 @@ router.get('/department-load', async (req, res) => {
 
   // Keyed without case, so "Design" and "design" are one department.
   const load = new Map()
-  const add = (name, n) => {
+  // status is left out for a department that only needs to appear.
+  const add = (name, status) => {
     const label = String(name || '').trim()
     if (!label) return
-    const row = load.get(label.toLowerCase()) || { department: label, tasks: 0 }
-    row.tasks += n
+    const row = load.get(label.toLowerCase())
+      || { department: label, tasks: 0, stages: { new: 0, in_progress: 0, completed: 0 } }
+    if (status) {
+      row.tasks += 1
+      row.stages[status] += 1
+    }
     load.set(label.toLowerCase(), row)
   }
   // Departments in the brands' scope of work show even when they have nothing to do.
-  brands.forEach((b) => scopeOf(b).forEach((s) => s.departments.forEach((d) => add(d, 0))))
+  brands.forEach((b) => scopeOf(b).forEach((s) => s.departments.forEach((d) => add(d))))
   for (const task of tasks) {
     if (task.status === 'approved') continue
     if (task.departments?.length) {
-      add(currentDept(task), 1)
+      add(currentDept(task), task.status)
       continue
     }
     const names = [...new Set((task.members || []).map(deptOf).filter((d) => d && !isClientServicingDept(d)))]
-    if (names.length) names.forEach((name) => add(name, 1))
-    else add('Unassigned', 1)
+    if (names.length) names.forEach((name) => add(name, task.status))
+    else add('Unassigned', task.status)
   }
   res.json([...load.values()].sort((a, b) => a.department.localeCompare(b.department)))
 })

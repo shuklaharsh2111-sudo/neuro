@@ -47,7 +47,7 @@ export default function MeetingList({ meetings, all, onChange, reviewer = false 
               <div className="mtg-date"><b>{date.getDate()}</b><span>{date.toLocaleDateString('en-IN', { month: 'short' })}</span></div>
               <button type="button" className="mtg-body" onClick={() => setOpen({ id: m.id, view: 'details' })}>
                 <span>
-                  {m.company.name}
+                  {m.company.name}{m.type && ` · ${m.type}`}
                   {m.priority && <em className={`prio-pill ${m.priority}`}> <Flag size={11} /> {m.priority}</em>}
                 </span>
                 <strong>{m.subject}</strong>

@@ -95,7 +95,7 @@ export default function MeetingDetailsModal({ meeting, onUpdated, onClose }) {
 
         <div className="modal-body meeting-form">
           <div className="md-summary">
-            <span className="meeting-company">{meeting.company.name}</span>
+            <span className="meeting-company">{meeting.company.name}{meeting.type && ` · ${meeting.type}`}</span>
             <h3 className="meeting-title">{meeting.subject}</h3>
             <div className="md-facts">
               <span><CalendarDays size={14} /> {fmtDay(meeting.date)}, {fmtClock(meeting.time)}</span>

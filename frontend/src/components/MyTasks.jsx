@@ -13,16 +13,16 @@ import '../styles/taskboard.css'
 
 // [label, color, task status in the database]. A stage without a status is not recorded by the app yet.
 const GROUPS = [
-  { title: 'My Tasks', stages: [['New', '#64748b', 'new'], ['WIP', '#0284c7', 'in_progress'], ['QC', '#7c3aed', 'completed'], ['Pending Approval', '#f97316', 'pending']] },
-  { title: 'My Tasks', stages: [['Approved', '#10b981', 'approved'], ['Rejected', '#ef4444', 'rejected'], ['Revision', '#f59e0b', 'revision']] },
-  { title: 'Published & Finished', stages: [['Published', '#4f46e5', 'published'], ['Vendor Management', '#db2777', 'coordination'], ['Finished', '#0d9488', 'finished']] },
+  { id: 'pipeline', title: 'My Tasks', stages: [['New', '#64748b', 'new'], ['WIP', '#0284c7', 'in_progress'], ['QC', '#7c3aed', 'completed'], ['Pending Approval', '#f97316', 'pending']] },
+  { id: 'status', title: 'My Tasks', stages: [['Approved', '#10b981', 'approved'], ['Rejected', '#ef4444', 'rejected'], ['Revision', '#f59e0b', 'revision']] },
+  { id: 'publishing', title: 'Published & Finished', stages: [['Published', '#4f46e5', 'published'], ['Vendor Management', '#db2777', 'coordination'], ['Finished', '#0d9488', 'finished']] },
 ]
 
 // The My Tasks page has its own layout; GROUPS above is what Task Management shows.
 const MY_GROUPS = [
-  { title: 'Task Pipeline', stages: [['New', '#64748b', 'new'], ['WIP', '#0284c7', 'in_progress'], ['QC', '#7c3aed', 'completed'], ['Vendor Management', '#db2777', 'coordination']] },
-  { title: 'Task Status', stages: [['Pending Approval', '#f97316', 'pending'], ['Approved', '#10b981', 'approved'], ['Rejected', '#ef4444', 'rejected'], ['Revision', '#f59e0b', 'revision']] },
-  { title: 'Finished', stages: [['Finished', '#0d9488', 'finished']] },
+  { id: 'pipeline', title: 'Task Pipeline', stages: [['New', '#64748b', 'new'], ['WIP', '#0284c7', 'in_progress'], ['QC', '#7c3aed', 'completed'], ['Vendor Management', '#db2777', 'coordination']] },
+  { id: 'status', title: 'Task Status', stages: [['Pending Approval', '#f97316', 'pending'], ['Approved', '#10b981', 'approved'], ['Rejected', '#ef4444', 'rejected'], ['Revision', '#f59e0b', 'revision']] },
+  { id: 'finished', title: 'Finished', stages: [['Finished', '#0d9488', 'finished']] },
 ]
 
 // Count badges, one array per row: [label, chip style, task status in the database].
@@ -87,12 +87,12 @@ export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved,
           { label, color, tasks: status ? mine.filter(t => boxOf(t, user) === status) : [] }))
         const total = stages.reduce((n, st) => n + st.tasks.length, 0)
         // On Task Management, these groups have a pie chart on the left and their columns on the right.
-        const publishing = columnsOnly && group.title === 'Published & Finished'
-        const split = publishing || (columnsOnly && group.title === 'Task Status')
+        const publishing = columnsOnly && group.id === 'publishing'
+        const split = publishing || (columnsOnly && group.id === 'status')
         // Published tasks are in the calendar there, so they get no column or slice.
         const shown = publishing ? stages.filter(st => st.label !== 'Published') : stages
         return (
-          <div key={group.title} className="mt-group">
+          <div key={group.id} className="mt-group">
             <h2>{group.title} <span>{total} tasks</span></h2>
             {publishing && <PublishWeek tasks={mine} brandOf={brandOf} onOpen={setOpen} />}
             {columnsOnly && !split && <section className="tb-card"><StageBars stages={stages} /></section>}
