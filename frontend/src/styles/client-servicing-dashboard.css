@@ -1026,7 +1026,6 @@ html[data-theme='dark'] .cs-upcoming-brands {
         grid-template-columns: 1fr;
     }
 }
-<<<<<<< HEAD
 .cs-task-header-actions {
     display: flex;
     align-items: center;
@@ -1099,7 +1098,6 @@ html[data-theme='dark'] .cs-upcoming-brands {
         border-color 0.25s ease,
         box-shadow 0.25s ease;
 }
-=======
 .cs-brand-health-box { margin-top: 22px; }
 .cs-health-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; text-align: left; }
 .cs-health-col { min-width: 0; padding: 12px; border-radius: 12px; border: 1px solid var(--border, #e5e7eb); border-top: 3px solid var(--tone); }
@@ -1114,4 +1112,3 @@ html[data-theme='dark'] .cs-upcoming-brands {
 .cs-team-hit span { position: absolute; bottom: calc(100% + 4px); left: 50%; z-index: 5; display: grid; width: max-content; max-width: 190px; padding: 6px 10px; border-radius: 8px; background: #0f172a; color: #fff; font-size: 11px; text-align: left; transform: translateX(-50%); visibility: hidden; pointer-events: none; }
 .cs-team-hit:hover i, .cs-team-hit:focus i { opacity: 1; }
 .cs-team-hit:hover span, .cs-team-hit:focus span { visibility: visible; }
->>>>>>> 8277e803cf47c3f2b9a1bf8ea177d65ae7c3b049
