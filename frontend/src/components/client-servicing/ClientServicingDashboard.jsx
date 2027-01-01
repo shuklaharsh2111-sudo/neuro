@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { CalendarDays } from 'lucide-react'
 import TaskCards from '../TaskCards'
+import DepartmentLoad from './DepartmentLoad'
 import NewTaskModal from '../NewTaskModal'
 import {
     isMine,
@@ -490,6 +491,8 @@ export default function ClientServicingDashboard({
                     />
                 </div>
             </section>
+
+            <DepartmentLoad brandId={selectedBrandId} tasks={tasks} />
 
             {openTask && (
                 <NewTaskModal

@@ -12,15 +12,15 @@ import '../styles/taskboard.css'
 
 // [label, color, task status in the database]. A stage without a status is not recorded by the app yet.
 const GROUPS = [
-  { title: 'Task Pipeline', stages: [['New', '#64748b', 'new'], ['WIP', '#0284c7', 'in_progress'], ['QC', '#7c3aed', 'completed'], ['Vendor Management', '#db2777']] },
-  { title: 'Task Status', stages: [['Pending Approval', '#f97316', 'pending'], ['Revision', '#f59e0b', 'revision'], ['Rejected', '#ef4444', 'rejected'], ['Approved', '#10b981', 'approved']] },
+  { title: 'Task Pipeline', stages: [['New', '#64748b', 'new'], ['WIP', '#0284c7', 'in_progress'], ['QC', '#7c3aed', 'completed'], ['Pending Approval', '#f97316', 'pending']] },
+  { title: 'Task Status', stages: [['Revision', '#f59e0b', 'revision'], ['Rejected', '#ef4444', 'rejected'], ['Approved', '#10b981', 'approved']] },
   { title: 'Published & Finished', stages: [['Published', '#4f46e5', 'published'], ['Coordination', '#b45309', 'coordination'], ['Finished', '#0d9488', 'finished']] },
 ]
 
 // Count badges, one array per row: [label, chip style, task status in the database].
 const BADGES = [
   [['Total', 'new', 'total'], ['New', 'new', 'new'], ['WIP', 'wip', 'in_progress'], ['QC', 'qc', 'completed'], ['Overdue', 'overdue', 'overdue']],
-  [['Pending Approval', 'pending', 'pending'], ['Approved', 'approved', 'approved'], ['Revision', 'revision', 'revision'], ['Rejected', 'rejected', 'rejected'], ['Vendor Management', 'qc']],
+  [['Approved', 'approved', 'approved'], ['Revision', 'revision', 'revision'], ['Rejected', 'rejected', 'rejected'], ['Pending Approval', 'pending', 'pending']],
 ]
 
 export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved, columnsOnly = false }) {

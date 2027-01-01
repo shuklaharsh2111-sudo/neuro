@@ -877,7 +877,7 @@
 }
 
 .company-toast .stats-grid {
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 10px;
 }
 
@@ -893,7 +893,7 @@
 }
 
 .company-toast__summary .stats-grid {
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(3, 1fr);
 }
 
 .company-toast__summary .stat-card {
