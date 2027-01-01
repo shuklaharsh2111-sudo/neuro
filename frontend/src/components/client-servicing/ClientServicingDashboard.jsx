@@ -682,12 +682,16 @@ export default function ClientServicingDashboard({
                     />
                 </div>
             </section>
+            <section className="cs-department-load-full">
+                <DepartmentLoad
+                    brandId={selectedBrandId}
+                    tasks={tasks}
+                />
+            </section>
             <section className="cs-dashboard-attendance-performance">
                 <div className="cs-attendance-panel">
                     <AttendancePanel />
                 </div>
-
-            <DepartmentLoad brandId={selectedBrandId} tasks={tasks} />
 
                 <div className="cs-performance-panel">
                     <PerformanceZone
