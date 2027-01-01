@@ -3,7 +3,7 @@ import {
   Users,
   CalendarCheck,
   Building2,
-  Megaphone
+  Megaphone, Video
 } from 'lucide-react'
 import PanelSidebar from './PanelSidebar'
 
@@ -12,7 +12,8 @@ const NAV = [
   { to: '/admin/workforce', label: 'Workforce', icon: Users },
   { to: '/admin/attendance', label: 'Attendance', icon: CalendarCheck },
   { to: '/admin/companies', label: 'Brands', icon: Building2 },
-  { to: '/admin/announcements', label: 'Announcements', icon: Megaphone }
+  { to: '/admin/announcements', label: 'Announcements', icon: Megaphone },
+  { to: '/admin/meetings', label: 'Meetings', icon: Video }
 ]
 
 export default function AdminSidebar({ me, onLogout, onMeChange }) {

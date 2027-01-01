@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import axios from 'axios'
 import PerformanceZone from '../PerformanceZone'
-import { CalendarDays } from 'lucide-react'
+import { CalendarDays, Plus } from 'lucide-react'
+import AddMeetingModal from '../meetings/AddMeetingModal'
+import MeetingList from '../meetings/MeetingList'
+import { useMeetings } from '../meetings/meetingUtils'
 import TaskCards from '../TaskCards'
 import DepartmentLoad from './DepartmentLoad'
 import NewTaskModal from '../NewTaskModal'
@@ -223,7 +226,12 @@ function TaskPanel({
     )
 }
 
-function MeetingsPanel() {
+function MeetingsPanel({ companies }) {
+    const { meetings, error, put } = useMeetings()
+    const [adding, setAdding] = useState(false)
+    // Stays here until its MOM is approved, so Join and Send MoM remain reachable.
+    const active = meetings.filter(m => m.mom?.status !== 'approved' && (m.date >= getToday() || m.mine))
+
     return (
         <section className="cs-task-box cs-meetings-panel">
             <div className="cs-box-header">
@@ -231,19 +239,29 @@ function MeetingsPanel() {
                     <span className="cs-panel-eyebrow">SCHEDULE</span>
                     <h3>Meetings</h3>
                 </div>
+                <button type="button" className="mtg-add" onClick={() => setAdding(true)}>
+                    <Plus size={15} /> Add Meeting
+                </button>
             </div>
 
-            <div className="cs-meetings-content">
-                <div className="cs-meetings-empty-icon">
-                    <CalendarDays size={25} />
+            {active.length ? (
+                <div className="cs-box-body">
+                    <MeetingList meetings={active} all={meetings} onChange={put} />
                 </div>
-                <h4>No meetings to display</h4>
-                <p>Your scheduled meetings will appear here.</p>
-            </div>
+            ) : (
+                <div className="cs-meetings-content">
+                    <div className="cs-meetings-empty-icon">
+                        <CalendarDays size={25} />
+                    </div>
+                    <h4>{error || 'No meetings to display'}</h4>
+                    <p>Your upcoming meetings will appear here.</p>
+                </div>
+            )}
+
+            {adding && <AddMeetingModal companies={companies} onSaved={m => { put(m); setAdding(false) }} onClose={() => setAdding(false)} />}
         </section>
     )
 }
-
 
 function getLocalDateKey(date) {
     const year = date.getFullYear()
@@ -640,7 +658,7 @@ export default function ClientServicingDashboard({
                     className="cs-overdue-panel"
                 />
 
-                <MeetingsPanel />
+                <MeetingsPanel companies={companies} />
             </section>
 
             <section className="cs-dashboard-bottom">
@@ -768,4 +786,4 @@ export default function ClientServicingDashboard({
             )}
         </main>
     )
-}
+}

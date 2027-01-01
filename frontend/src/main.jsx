@@ -1,3 +1,4 @@
+import Meetings from './components/meetings/Meetings'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
@@ -32,6 +33,7 @@ createRoot(document.getElementById('root')).render(
           <Route path="online" element={<Navigate to="/admin/attendance" replace />} />
           <Route path="companies" element={<AdminCompanies />} />
           <Route path="announcements" element={<AdminAnnouncements />} />
+          <Route path="meetings" element={<Meetings reviewer />} />
         </Route>
         <Route path="/superadmin/*" element={<SuperAdminPanel />} />
         <Route path="/hr" element={<HrLayout />}>
