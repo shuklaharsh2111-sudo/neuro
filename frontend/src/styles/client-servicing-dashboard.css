@@ -997,3 +997,28 @@ html[data-theme='dark'] .cs-upcoming-brands {
     background: var(--card-bg);
     border-color: var(--border);
 }
+.cs-dashboard-attendance-performance {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    width: 100%;
+    gap: 22px;
+    align-items: start;
+}
+
+.cs-attendance-panel,
+.cs-performance-panel {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+}
+
+.cs-performance-panel > * {
+    width: 100% !important;
+    max-width: 100% !important;
+}
+
+@media (max-width: 900px) {
+    .cs-dashboard-attendance-performance {
+        grid-template-columns: 1fr;
+    }
+}

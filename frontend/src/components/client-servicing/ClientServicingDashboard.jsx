@@ -513,6 +513,77 @@ export default function ClientServicingDashboard({
 
             <DepartmentLoad brandId={selectedBrandId} tasks={tasks} />
 
+            <section className="cs-department-load-full">
+                <DepartmentLoad
+                    brandId={selectedBrandId}
+                    tasks={tasks}
+                />
+            </section>
+            <section className="cs-dashboard-attendance-performance">
+                <div className="cs-attendance-panel">
+                    <AttendancePanel />
+                </div>
+
+                <div className="cs-performance-panel">
+                    <PerformanceZone
+                        user={workflowUser}
+                        companies={assignedBrands}
+                        tasks={performanceTasks}
+                        onTaskSaved={onTaskSaved}
+                        zoneOnly
+                    />
+                </div>
+            </section>
+            <section className="cs-upcoming-brands">
+                <div className="cs-section-header">
+                    <div>
+                        <span className="cs-panel-eyebrow">YOUR PIPELINE</span>
+                        <h2>Upcoming Brands</h2>
+                    </div>
+                    <span className="cs-upcoming-count">
+                        {upcomingBrands.length}
+                    </span>
+                </div>
+
+                <div className="cs-upcoming-grid">
+                    {upcomingLoading ? (
+                        <div className="cs-upcoming-empty">
+                            Loading upcoming brands...
+                        </div>
+                    ) : upcomingBrands.length === 0 ? (
+                        <div className="cs-upcoming-empty">
+                            No upcoming brands available.
+                        </div>
+                    ) : (
+                        upcomingBrands.map(brand => {
+                            const name = getBrandName(brand)
+                            const logo = getBrandLogo(brand)
+
+                            return (
+                                <div className="cs-upcoming-card" key={getId(brand)}>
+                                    <div className="cs-upcoming-logo">
+                                        {logo ? (
+                                            <img src={logo} alt={`${name} logo`} />
+                                        ) : (
+                                            <span>{getInitials(name)}</span>
+                                        )}
+                                    </div>
+
+                                    <div className="cs-upcoming-details">
+                                        <strong>{name}</strong>
+                                        <span>{brand.industry || 'Industry not specified'}</span>
+                                        <small>{brand.sector || 'Sector not specified'}</small>
+                                    </div>
+
+                                    <span className="cs-upcoming-status">
+                                        {brand.ownership?.status}
+                                    </span>
+                                </div>
+                            )
+                        })
+                    )}
+                </div>
+            </section>
             {openTask && (
                 <NewTaskModal
                     key={getId(openTask.task)}
