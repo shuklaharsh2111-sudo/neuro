@@ -3,6 +3,7 @@ import axios from 'axios'
 import PerformanceZone from '../PerformanceZone'
 import { CalendarDays } from 'lucide-react'
 import TaskCards from '../TaskCards'
+import DepartmentLoad from './DepartmentLoad'
 import NewTaskModal from '../NewTaskModal'
 import {
     isMine,
@@ -685,6 +686,8 @@ export default function ClientServicingDashboard({
                 <div className="cs-attendance-panel">
                     <AttendancePanel />
                 </div>
+
+            <DepartmentLoad brandId={selectedBrandId} tasks={tasks} />
 
                 <div className="cs-performance-panel">
                     <PerformanceZone

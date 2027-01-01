@@ -1,9 +1,10 @@
 import { Router } from 'express'
 import { isValidObjectId } from 'mongoose'
 import Company from '../models/Company.js'
+import Playbook from '../models/Playbook.js'
 import { scopeOf } from '../utils/scope.js'
 import { protect } from '../middleware/auth.js'
-import { isBrandRestricted, assignedBrandKeys, brandKey } from '../utils/clientServicing.js'
+import { isBrandRestricted, assignedBrandKeys, brandKey, isClientServicingDept } from '../utils/clientServicing.js'
 
 const router = Router()
 
@@ -48,6 +49,58 @@ router.get('/:id/scope', protect, async (req, res) => {
   const hidden = brand && isBrandRestricted(req.user) && !assignedBrandKeys(req.user).includes(brandKey(brand.name))
   if (!brand || hidden) return res.status(404).json({ message: 'Brand not found' })
   res.json(scopeOf(brand))
+})
+
+// ---------------- Playbook: the brand's Do's and Don'ts ----------------
+const LISTS = ['dos', 'donts']
+
+// The brand, if this user is allowed to see it.
+async function visibleBrand(req) {
+  const brand = isValidObjectId(req.params.id) ? await Company.findById(req.params.id).select('name') : null
+  const hidden = brand && isBrandRestricted(req.user) && !assignedBrandKeys(req.user).includes(brandKey(brand.name))
+  return hidden ? null : brand
+}
+
+// A point can be removed by whoever added it, Client Servicing and admins.
+const canRemoveAny = (user) =>
+  ['admin', 'superadmin'].includes(user.role) || isClientServicingDept(user.employment?.department)
+
+async function sendPlaybook(req, res) {
+  const book = await Playbook.findOne({ company: req.params.id }).lean()
+  const view = (list = []) => list.map((p) => ({
+    id: String(p._id),
+    text: p.text,
+    canRemove: canRemoveAny(req.user) || String(p.createdBy) === String(req.user._id),
+  }))
+  res.json({ dos: view(book?.dos), donts: view(book?.donts) })
+}
+
+router.get('/:id/playbook', protect, async (req, res) => {
+  if (!(await visibleBrand(req))) return res.status(404).json({ message: 'Brand not found' })
+  await sendPlaybook(req, res)
+})
+
+router.post('/:id/playbook', protect, async (req, res) => {
+  if (!(await visibleBrand(req))) return res.status(404).json({ message: 'Brand not found' })
+  const { list } = req.body || {}
+  const text = String(req.body?.text ?? '').trim().slice(0, 500)
+  if (!LISTS.includes(list) || !text) return res.status(400).json({ message: 'Write the point first' })
+  await Playbook.updateOne(
+    { company: req.params.id },
+    { $push: { [list]: { text, createdBy: req.user._id } } },
+    { upsert: true },
+  )
+  await sendPlaybook(req, res)
+})
+
+router.delete('/:id/playbook/:list/:pointId', protect, async (req, res) => {
+  const { list, pointId } = req.params
+  if (!(await visibleBrand(req)) || !LISTS.includes(list) || !isValidObjectId(pointId)) {
+    return res.status(404).json({ message: 'Point not found' })
+  }
+  const match = { _id: pointId, ...(canRemoveAny(req.user) ? {} : { createdBy: req.user._id }) }
+  await Playbook.updateOne({ company: req.params.id }, { $pull: { [list]: match } })
+  await sendPlaybook(req, res)
 })
 
 export default router

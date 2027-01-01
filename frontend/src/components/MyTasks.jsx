@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Plus } from 'lucide-react'
 import StageChart from './StageChart'
 import StageBars from './StageBars'
+import PublishWeek from './PublishWeek'
 import PerformanceZone from './PerformanceZone'
 import NewTaskModal from './NewTaskModal'
 import TaskCards from './TaskCards'
@@ -12,15 +13,22 @@ import '../styles/taskboard.css'
 
 // [label, color, task status in the database]. A stage without a status is not recorded by the app yet.
 const GROUPS = [
-  { title: 'Task Pipeline', stages: [['New', '#64748b', 'new'], ['WIP', '#0284c7', 'in_progress'], ['QC', '#7c3aed', 'completed'], ['Vendor Management', '#db2777']] },
-  { title: 'Task Status', stages: [['Pending Approval', '#f97316', 'pending'], ['Revision', '#f59e0b', 'revision'], ['Rejected', '#ef4444', 'rejected'], ['Approved', '#10b981', 'approved']] },
-  { title: 'Published & Finished', stages: [['Published', '#4f46e5', 'published'], ['Coordination', '#b45309', 'coordination'], ['Finished', '#0d9488', 'finished']] },
+  { title: 'Task Pipeline', stages: [['New', '#64748b', 'new'], ['WIP', '#0284c7', 'in_progress'], ['QC', '#7c3aed', 'completed'], ['Pending Approval', '#f97316', 'pending']] },
+  { title: 'Task Status', stages: [['Approved', '#10b981', 'approved'], ['Rejected', '#ef4444', 'rejected'], ['Revision', '#f59e0b', 'revision']] },
+  { title: 'Published & Finished', stages: [['Published', '#4f46e5', 'published'], ['Vendor Management', '#db2777', 'coordination'], ['Finished', '#0d9488', 'finished']] },
+]
+
+// The My Tasks page has its own layout; GROUPS above is what Task Management shows.
+const MY_GROUPS = [
+  { title: 'Task Pipeline', stages: [['New', '#64748b', 'new'], ['WIP', '#0284c7', 'in_progress'], ['QC', '#7c3aed', 'completed'], ['Vendor Management', '#db2777', 'coordination']] },
+  { title: 'Task Status', stages: [['Pending Approval', '#f97316', 'pending'], ['Approved', '#10b981', 'approved'], ['Rejected', '#ef4444', 'rejected'], ['Revision', '#f59e0b', 'revision']] },
+  { title: 'Finished', stages: [['Finished', '#0d9488', 'finished']] },
 ]
 
 // Count badges, one array per row: [label, chip style, task status in the database].
 const BADGES = [
   [['Total', 'new', 'total'], ['New', 'new', 'new'], ['WIP', 'wip', 'in_progress'], ['QC', 'qc', 'completed'], ['Overdue', 'overdue', 'overdue']],
-  [['Pending Approval', 'pending', 'pending'], ['Approved', 'approved', 'approved'], ['Revision', 'revision', 'revision'], ['Rejected', 'rejected', 'rejected'], ['Vendor Management', 'qc']],
+  [['Approved', 'approved', 'approved'], ['Revision', 'revision', 'revision'], ['Rejected', 'rejected', 'rejected'], ['Pending Approval', 'pending', 'pending']],
 ]
 
 export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved, columnsOnly = false }) {
@@ -30,6 +38,9 @@ export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved,
   const mine = tasks.filter(t => isMine(t, user))
   const brandOf = task => companies.find(c => c.id === task.company)
   const overdue = companies.flatMap(c => getCompanyOverdueTasks(mine, c.id))
+  const overdueIds = new Set(overdue.map(t => t.id))
+  const overdueList = mine.filter(t => overdueIds.has(t.id))
+  const groups = columnsOnly ? GROUPS : MY_GROUPS
   const count = status => {
     if (status === 'total') return mine.length
     if (status === 'overdue') return overdue.length
@@ -54,22 +65,41 @@ export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved,
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 420px), 1fr))', gap: 14 }}>
         <section className="tb-card">
           <h2>TASKS BY STAGE</h2>
-          <StageChart stages={GROUPS.flatMap(group => group.stages.map(([label, color, status]) => (
+          <StageChart stages={groups.flatMap(group => group.stages.map(([label, color, status]) => (
             { label, color, tasks: status ? mine.filter(t => boxOf(t, user) === status) : [] })))} />
         </section>
         <PerformanceZone zoneOnly user={user} companies={companies} tasks={tasks} onTaskSaved={onTaskSaved} />
       </div>
       </>}
-      {GROUPS.map(group => {
+      {!columnsOnly && (
+        <section className="tb-card mt-overdue">
+          <h2>OVERDUE <b>{overdueList.length}</b></h2>
+          <div className="mt-overdue__row">
+            {overdueList.map(task => (
+              <TaskCards key={task.id} tasks={[task]} brand={brandOf(task) || {}} onOpen={setOpen} />
+            ))}
+            {!overdueList.length && <p className="muted">No overdue tasks</p>}
+          </div>
+        </section>
+      )}
+      {groups.map(group => {
         const stages = group.stages.map(([label, color, status]) => (
           { label, color, tasks: status ? mine.filter(t => boxOf(t, user) === status) : [] }))
         const total = stages.reduce((n, st) => n + st.tasks.length, 0)
+        // On Task Management, these groups have a pie chart on the left and their columns on the right.
+        const publishing = columnsOnly && group.title === 'Published & Finished'
+        const split = publishing || (columnsOnly && group.title === 'Task Status')
+        // Published tasks are in the calendar there, so they get no column or slice.
+        const shown = publishing ? stages.filter(st => st.label !== 'Published') : stages
         return (
           <div key={group.title} className="mt-group">
             <h2>{group.title} <span>{total} tasks</span></h2>
-            {columnsOnly && <section className="tb-card"><StageBars stages={stages} /></section>}
+            {publishing && <PublishWeek tasks={mine} brandOf={brandOf} onOpen={setOpen} />}
+            {columnsOnly && !split && <section className="tb-card"><StageBars stages={stages} /></section>}
+            <div className={split ? 'mt-split' : undefined}>
+            {split && <section className="tb-card"><StageChart stages={shown} /></section>}
             <div className="tb-card mt">
-              {stages.map(stage => (
+              {shown.map(stage => (
                 <section key={stage.label} className="mt-col" style={{ '--stage': stage.color }}>
                   <h3>{stage.label.toUpperCase()}<b>{stage.tasks.length}</b></h3>
                   <div className="mt-list">
@@ -91,6 +121,7 @@ export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved,
                   )}
                 </section>
               ))}
+            </div>
             </div>
           </div>
         )

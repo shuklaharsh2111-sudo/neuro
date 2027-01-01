@@ -641,6 +641,24 @@ html[data-theme='dark'] .cs-meetings-empty-icon {
     transition: none;
   }
 }
+.cs-team {
+  margin-top: 22px;
+}
+
+.cs-team-chart {
+  width: 100%;
+  height: 300px;
+}
+
+.cs-team-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
 
 /* Attendance and Performance Zone row */
 .cs-dashboard-attendance-performance {

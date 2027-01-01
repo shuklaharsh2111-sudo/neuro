@@ -12,7 +12,7 @@ import { protect } from '../middleware/auth.js'
 import { superAdminConfig } from '../utils/superAdmin.js'
 import { isManager, canJoinTeam } from '../utils/managers.js'
 import { scopeOf } from '../utils/scope.js'
-import { isBrandRestricted, assignedBrandKeys, brandKey } from '../utils/clientServicing.js'
+import { isBrandRestricted, assignedBrandKeys, brandKey, isClientServicingDept } from '../utils/clientServicing.js'
 import { giveBrandToAssignees } from '../utils/giveBrand.js'
 
 const router = Router()
@@ -463,6 +463,7 @@ export const serializeTask = (t) => ({
   status: t.status,
   stage: t.status === 'approved' ? t.stage || '' : '',
   dueDate: iso(t.dueDate),
+  publishDate: iso(t.publishDate),
   dueTime: t.dueTime || '',
   reminder: t.reminder || { preset: 'none' },
   company: t.company ? String(t.company) : '',
@@ -587,6 +588,45 @@ router.get('/', async (req, res) => {
   }
   const tasks = await withPeople(Task.find(filter).sort({ dueDate: 1, createdAt: -1 })).lean()
   res.json(tasks.map(serializeTask))
+})
+
+// Open (not yet approved) tasks per department, across every task of the user's brands. Counts only.
+// A task sits with its first unverified department; without departments, with its members' departments.
+router.get('/department-load', async (req, res) => {
+  const isAdmin = ['admin', 'superadmin'].includes(req.user.role)
+  if (!isAdmin && !isClientServicingDept(deptOf(req.user))) {
+    return res.status(403).json({ message: 'Only Client Servicing can see the team workload' })
+  }
+  const keys = assignedBrandKeys(req.user)
+  let brands = await Company.find().select('name accounts').lean()
+  if (!isAdmin) brands = brands.filter((b) => keys.includes(brandKey(b.name)))
+  if (req.query.company) brands = brands.filter((b) => String(b._id) === req.query.company)
+
+  const tasks = await Task.find({ company: { $in: brands.map((b) => b._id) } })
+    .populate('members', 'employment.department').lean()
+
+  // Keyed without case, so "Design" and "design" are one department.
+  const load = new Map()
+  const add = (name, n) => {
+    const label = String(name || '').trim()
+    if (!label) return
+    const row = load.get(label.toLowerCase()) || { department: label, tasks: 0 }
+    row.tasks += n
+    load.set(label.toLowerCase(), row)
+  }
+  // Departments in the brands' scope of work show even when they have nothing to do.
+  brands.forEach((b) => scopeOf(b).forEach((s) => s.departments.forEach((d) => add(d, 0))))
+  for (const task of tasks) {
+    if (task.status === 'approved') continue
+    if (task.departments?.length) {
+      add(currentDept(task), 1)
+      continue
+    }
+    const names = [...new Set((task.members || []).map(deptOf).filter((d) => d && !isClientServicingDept(d)))]
+    if (names.length) names.forEach((name) => add(name, 1))
+    else add('Unassigned', 1)
+  }
+  res.json([...load.values()].sort((a, b) => a.department.localeCompare(b.department)))
 })
 
 router.get('/:id', async (req, res) => {
@@ -737,6 +777,12 @@ router.post('/:id/close', async (req, res) => {
   if (task.status !== 'approved') throw bad('The task must be approved first')
   if (task.stage === 'finished') throw bad('This task is already finished')
 
+  if (stage === 'published') {
+    const date = String(req.body.date || '')
+    const day = new Date(`${date}T00:00:00Z`)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(day.getTime())) throw bad('Choose a publish date')
+    task.publishDate = day
+  }
   task.stage = stage
   await task.save()
   await task.populate('assignedTo members', PEOPLE_FIELDS)
