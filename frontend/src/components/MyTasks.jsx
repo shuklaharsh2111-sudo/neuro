@@ -13,7 +13,7 @@ import '../styles/taskboard.css'
 // [label, color, task status in the database]. A stage without a status is not recorded by the app yet.
 const GROUPS = [
   { title: 'Task Pipeline', stages: [['New', '#64748b', 'new'], ['WIP', '#0284c7', 'in_progress'], ['QC', '#7c3aed', 'completed'], ['Pending Approval', '#f97316', 'pending']] },
-  { title: 'Task Status', stages: [['Revision', '#f59e0b', 'revision'], ['Rejected', '#ef4444', 'rejected'], ['Approved', '#10b981', 'approved']] },
+  { title: 'Task Status', stages: [['Approved', '#10b981', 'approved'], ['Rejected', '#ef4444', 'rejected'], ['Revision', '#f59e0b', 'revision']] },
   { title: 'Published & Finished', stages: [['Published', '#4f46e5', 'published'], ['Coordination', '#b45309', 'coordination'], ['Finished', '#0d9488', 'finished']] },
 ]
 
@@ -64,10 +64,14 @@ export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved,
         const stages = group.stages.map(([label, color, status]) => (
           { label, color, tasks: status ? mine.filter(t => boxOf(t, user) === status) : [] }))
         const total = stages.reduce((n, st) => n + st.tasks.length, 0)
+        // On Task Management, Task Status has a pie chart on the left and its columns on the right.
+        const split = columnsOnly && group.title === 'Task Status'
         return (
           <div key={group.title} className="mt-group">
             <h2>{group.title} <span>{total} tasks</span></h2>
-            {columnsOnly && <section className="tb-card"><StageBars stages={stages} /></section>}
+            {columnsOnly && !split && <section className="tb-card"><StageBars stages={stages} /></section>}
+            <div className={split ? 'mt-split' : undefined}>
+            {split && <section className="tb-card"><StageChart stages={stages} /></section>}
             <div className="tb-card mt">
               {stages.map(stage => (
                 <section key={stage.label} className="mt-col" style={{ '--stage': stage.color }}>
@@ -91,6 +95,7 @@ export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved,
                   )}
                 </section>
               ))}
+            </div>
             </div>
           </div>
         )

@@ -148,3 +148,7 @@ html[data-theme='dark'] .tb { --tb-bg: #1b1d22; }
 .mt-pie th, .mt-pie td { padding: 5px 8px; text-align: right; border-bottom: 1px solid var(--border, #eef0f4); }
 .mt-pie th:first-child, .mt-pie td:first-child { text-align: left; }
 .mt-pie i { display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; }
+
+.mt-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 14px; }
+.mt-split > .tb-card { min-width: 0; }
+@media (max-width: 900px) { .mt-split { grid-template-columns: 1fr; } }
