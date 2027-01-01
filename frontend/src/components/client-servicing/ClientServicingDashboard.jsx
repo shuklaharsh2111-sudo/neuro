@@ -1,4 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import axios from 'axios'
+import PerformanceZone from '../PerformanceZone'
 import { CalendarDays, Plus } from 'lucide-react'
 import AddMeetingModal from '../meetings/AddMeetingModal'
 import MeetingList from '../meetings/MeetingList'
@@ -261,6 +263,148 @@ function MeetingsPanel({ companies }) {
     )
 }
 
+function getLocalDateKey(date) {
+    const year = date.getFullYear()
+    const month = String(date.getMonth() + 1).padStart(2, '0')
+    const day = String(date.getDate()).padStart(2, '0')
+    return `${year}-${month}-${day}`
+}
+
+function AttendancePanel() {
+    const [days, setDays] = useState([])
+    const [loading, setLoading] = useState(true)
+    const [error, setError] = useState('')
+
+    useEffect(() => {
+        let active = true
+
+        const loadAttendance = async () => {
+            try {
+                setLoading(true)
+                setError('')
+
+                const today = new Date()
+                const dates = Array.from({ length: 7 }, (_, index) => {
+                    const date = new Date(today)
+                    date.setHours(12, 0, 0, 0)
+                    date.setDate(today.getDate() - (6 - index))
+                    return date
+                }).reverse()
+
+                const months = [...new Set(
+                    dates.map(date => getLocalDateKey(date).slice(0, 7))
+
+                )]
+
+                const responses = await Promise.all(
+                    months.map(month =>
+                        axios.get('/api/my-attendance/monthly', {
+                            params: { month },
+                            withCredentials: true,
+                        })
+                    )
+                )
+
+                const records = responses.flatMap(response =>
+                    response.data?.days || []
+                )
+
+                const recordMap = new Map(
+                    records.map(record => [
+                        getLocalDateKey(new Date(`${record.date}T12:00:00`)),
+                        record,
+                    ])
+                )
+
+                const result = dates.map(date => {
+                    const key = getLocalDateKey(date)
+
+                    return {
+                        date: key,
+                        record: recordMap.get(key) || null,
+                    }
+                })
+
+                if (active) setDays(result)
+            } catch (err) {
+                if (active) {
+                    setError(
+                        err.response?.data?.message ||
+                        'Unable to load attendance'
+                    )
+                }
+            } finally {
+                if (active) setLoading(false)
+            }
+        }
+
+        loadAttendance()
+
+        return () => {
+            active = false
+        }
+    }, [])
+
+    return (
+        <section className="cs-task-box cs-last-seven-attendance">
+            <div className="cs-box-header">
+                <div>
+                    <span className="cs-panel-eyebrow">PERSONAL OVERVIEW</span>
+                    <h3>Last 7 Days Attendance</h3>
+                </div>
+                <CalendarDays size={19} />
+            </div>
+
+            <div className="cs-attendance-list">
+                {loading ? (
+                    <div className="cs-box-empty">Loading attendance...</div>
+                ) : error ? (
+                    <div className="cs-box-empty">{error}</div>
+                ) : (
+                    days.map(({ date, record }) => {
+                        const formattedDate = new Date(
+                            `${date}T12:00:00`
+                        ).toLocaleDateString('en-IN', {
+                            weekday: 'short',
+                            day: '2-digit',
+                            month: 'short',
+                        })
+
+                        const status = record?.status || 'No Record'
+                        const statusClass = status
+                            .toLowerCase()
+                            .replace(/[^a-z0-9]+/g, '-')
+                            .replace(/^-|-$/g, '')
+
+                        return (
+                            <div className="cs-attendance-row" key={date}>
+                                <div className="cs-attendance-date">
+                                    <strong>{formattedDate}</strong>
+                                    <span>
+                                        {record?.loginTime || '--:--'}
+                                        {' - '}
+                                        {record?.logoutTime || '--:--'}
+                                    </span>
+                                </div>
+
+                                <div className="cs-attendance-info">
+                                    {record?.workingHours && (
+                                        <span>{record.workingHours}</span>
+                                    )}
+                                    <span className={`cs-attendance-status ${statusClass}`}>
+                                        {status}
+                                    </span>
+                                </div>
+                            </div>
+                        )
+                    })
+                )}
+            </div>
+        </section>
+    )
+}
+
+
 export default function ClientServicingDashboard({
     me,
     companies = [],
@@ -269,6 +413,45 @@ export default function ClientServicingDashboard({
 }) {
     const [selectedBrandId, setSelectedBrandId] = useState(null)
     const [openTask, setOpenTask] = useState(null)
+    const [upcomingBrands, setUpcomingBrands] = useState([])
+    const [upcomingLoading, setUpcomingLoading] = useState(true)
+
+    useEffect(() => {
+        let active = true
+
+        const loadUpcomingBrands = async () => {
+            try {
+                setUpcomingLoading(true)
+
+                const response = await axios.get('/api/companies', {
+                    withCredentials: true,
+                })
+
+                const data = response.data?.companies || response.data || []
+
+                if (active) {
+                    setUpcomingBrands(
+                        (Array.isArray(data) ? data : []).filter(company =>
+                            ['Prospect', 'Onboarding'].includes(
+                                company.ownership?.status
+                            )
+                        )
+                    )
+                }
+            } catch (error) {
+                console.error('Unable to load upcoming brands:', error)
+                if (active) setUpcomingBrands([])
+            } finally {
+                if (active) setUpcomingLoading(false)
+            }
+        }
+
+        loadUpcomingBrands()
+
+        return () => {
+            active = false
+        }
+    }, [])
 
     const assignedBrands = useMemo(
         () => Array.isArray(companies) ? companies.slice(0, BRAND_SLOTS) : [],
@@ -310,6 +493,13 @@ export default function ClientServicingDashboard({
             return true
         })
     }, [allTasks, assignedBrandIds, selectedBrandId])
+
+    const performanceTasks = useMemo(
+        () => allTasks.filter(task =>
+            assignedBrandIds.includes(getId(task.company))
+        ),
+        [allTasks, assignedBrandIds]
+    )
 
     const myTasks = useMemo(
         () => uniqueTasks(
@@ -510,9 +700,6 @@ export default function ClientServicingDashboard({
                     />
                 </div>
             </section>
-
-            <DepartmentLoad brandId={selectedBrandId} tasks={tasks} />
-
             <section className="cs-department-load-full">
                 <DepartmentLoad
                     brandId={selectedBrandId}
@@ -599,4 +786,4 @@ export default function ClientServicingDashboard({
             )}
         </main>
     )
-}
+}
