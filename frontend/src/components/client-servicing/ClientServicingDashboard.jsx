@@ -43,6 +43,11 @@ export default function ClientServicingDashboard({
 
     const today = getToday()
 
+    const brandSlots = Array.from({ length: BRAND_SLOTS }, (_, index) => ({
+        id: `brand-slot-${index}`,
+        brand: assignedBrands[index] || null,
+    }))
+
     const getBrandTasks = (brand) => {
         const brandId = getId(brand)
 
@@ -78,71 +83,70 @@ export default function ClientServicingDashboard({
 
     return (
         <main className="cs-dashboard">
-            <section className="cs-active-brands">
-                <div className="cs-section-header">
-                    <div>
-                        <span className="cs-eyebrow">YOUR PORTFOLIO</span>
-                        <h2>Active Brands</h2>
+<section className="cs-active-brands">
+    <div className="cs-section-header">
+        <div>
+            <span className="cs-eyebrow">YOUR PORTFOLIO</span>
+            <h2>Active Brands</h2>
+        </div>
+    </div>
+
+    <div className="cs-brand-slots">
+        {brandSlots.map(({ id, brand }) => {
+            if (!brand) {
+                return (
+                    <article className="cs-brand-item cs-brand-empty" key={id}>
+                        <div className="cs-brand-identity">
+                            <div className="cs-brand-circle cs-brand-placeholder" />
+                        </div>
+                    </article>
+                )
+            }
+
+            const name = getBrandName(brand)
+            const logo = getBrandLogo(brand)
+            const { overdue, today: todayTasks } = getBrandTasks(brand)
+
+            return (
+                <article className="cs-brand-item" key={getId(brand)}>
+                    <div className="cs-brand-identity">
+                        <div className="cs-brand-circle">
+                            {logo ? (
+                                <img src={logo} alt={`${name} logo`} />
+                            ) : (
+                                <span className="cs-brand-initials">
+                                    {brand.initials || name.slice(0, 2).toUpperCase()}
+                                </span>
+                            )}
+                        </div>
+
+                        <span className="cs-brand-name">{name}</span>
                     </div>
 
-                    <span className="cs-brand-count">
-                        {assignedBrands.length}/{BRAND_SLOTS} Assigned
-                    </span>
-                </div>
+                    <div className="cs-brand-task-sections">
+                        {overdue.length > 0 && (
+                            <section className="cs-task-section">
+                                <TaskCards
+                                    tasks={overdue}
+                                    onOpen={task => setOpenTask({ task, company: brand })}
+                                />
+                            </section>
+                        )}
 
-                {assignedBrands.length ? (
-                    <div className="cs-brand-slots">
-                        {assignedBrands.map((brand) => {
-                            const name = getBrandName(brand)
-                            const logo = getBrandLogo(brand)
-                            const { overdue, today: todayTasks } = getBrandTasks(brand)
-
-                            return (
-                                <article
-                                    className="cs-brand-item"
-                                    key={getId(brand)}
-                                >
-                                    <div className="cs-brand-identity">
-                                        <div className="cs-brand-circle">
-                                            {logo ? (
-                                                <img src={logo} alt={`${name} logo`} />
-                                            ) : (
-                                                <span className="cs-brand-initials">
-                                                    {brand.initials || name.slice(0, 2).toUpperCase()}
-                                                </span>
-                                            )}
-                                        </div>
-
-                                        <span className="cs-brand-name">{name}</span>
-                                    </div>
-
-                                    <div className="cs-brand-task-sections">
-                                        <section className="cs-task-section">
-                                            {overdue.length > 0 && (
-                                                <TaskCards
-                                                    tasks={overdue}
-                                                    onOpen={task => setOpenTask({ task, company: brand })}
-                                                />
-                                            )}
-                                        </section>
-
-                                        <section className="cs-task-section">
-                                            {todayTasks.length > 0 && (
-                                                <TaskCards
-                                                    tasks={todayTasks}
-                                                    onOpen={task => setOpenTask({ task, company: brand })}
-                                                />
-                                            )}
-                                        </section>
-                                    </div>
-                                </article>
-                            )
-                        })}
+                        {todayTasks.length > 0 && (
+                            <section className="cs-task-section">
+                                <TaskCards
+                                    tasks={todayTasks}
+                                    onOpen={task => setOpenTask({ task, company: brand })}
+                                />
+                            </section>
+                        )}
                     </div>
-                ) : (
-                    <p className="cs-no-brands">No brands assigned to you yet.</p>
-                )}
-            </section>
+                </article>
+            )
+        })}
+    </div>
+</section>
 
             {openTask && (
                 <NewTaskModal
