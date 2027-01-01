@@ -457,6 +457,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
   const departmentsOf = (value) => (scope || []).find((s) => `${s.service}|${s.platform}` === value)?.departments || []
   // The saved task's verification list; refreshed from every server reply.
   const [flow, setFlow] = useState(task?.departments || [])
+  const [publishDate, setPublishDate] = useState(() => task?.publishDate || new Date().toLocaleDateString('en-CA'))
   const [savedType, setSavedType] = useState(init.taskType)
   const [qc, setQc] = useState(task?.qc || '') // QC answer on a task without departments
   const [stage, setStage] = useState(task?.stage || '')
@@ -1440,10 +1441,16 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                       {canEdit && !readOnly && stage !== 'finished' && [['finished', 'Finish'], ['published', 'Publish'], ['coordination', 'Coordinate']]
                         .filter(([next]) => next !== stage)
                         .map(([next, label]) => (
-                          <button key={next} type="button" className="btn" onClick={() => stepAction('close', { stage: next })}>
+                          <button key={next} type="button" className="btn" disabled={next === 'published' && !publishDate}
+                            onClick={() => stepAction('close', { stage: next, date: publishDate })}>
                             {label}
                           </button>
                         ))}
+                      {canEdit && !readOnly && !['published', 'finished'].includes(stage) && (
+                        <label className="field__hint">
+                          Publish date <input type="date" value={publishDate} onChange={(e) => setPublishDate(e.target.value)} />
+                        </label>
+                      )}
                     </div>
                   )}
                 </section>

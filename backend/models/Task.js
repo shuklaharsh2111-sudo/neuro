@@ -29,6 +29,8 @@ const taskSchema = new mongoose.Schema(
 
     // Set with the Publish / Coordinate / Finish buttons, on approved tasks only.
     stage: { type: String, enum: ['', 'published', 'coordination', 'finished'], default: '' },
+    // The day chosen with the Publish button.
+    publishDate: { type: Date },
 
     dueDate: { type: Date },
     dueTime: { type: String, default: '' },

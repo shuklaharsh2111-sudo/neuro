@@ -463,6 +463,7 @@ export const serializeTask = (t) => ({
   status: t.status,
   stage: t.status === 'approved' ? t.stage || '' : '',
   dueDate: iso(t.dueDate),
+  publishDate: iso(t.publishDate),
   dueTime: t.dueTime || '',
   reminder: t.reminder || { preset: 'none' },
   company: t.company ? String(t.company) : '',
@@ -776,6 +777,12 @@ router.post('/:id/close', async (req, res) => {
   if (task.status !== 'approved') throw bad('The task must be approved first')
   if (task.stage === 'finished') throw bad('This task is already finished')
 
+  if (stage === 'published') {
+    const date = String(req.body.date || '')
+    const day = new Date(`${date}T00:00:00Z`)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(day.getTime())) throw bad('Choose a publish date')
+    task.publishDate = day
+  }
   task.stage = stage
   await task.save()
   await task.populate('assignedTo members', PEOPLE_FIELDS)
