@@ -6,6 +6,7 @@ import CommonDashboard from './components/CommonDashboard'
 import MyTasks from './components/MyTasks'
 import TeamPanel from './components/TeamPanel'
 import Playbook from './components/Playbook'
+import Meetings from './components/meetings/Meetings'
 import MyAttendance from './pages/MyAttendance'
 import { decorateCompany } from './data/dashboardData'
 import './App.css'
@@ -159,6 +160,8 @@ function App() {
                 onTaskSaved={load}
               />
             )}
+
+            {activeSection === 'meetings' && <Meetings companies={companies} />}
 
             {activeSection === 'attendance' && <MyAttendance />}
 

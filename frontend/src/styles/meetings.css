@@ -1,0 +1,80 @@
+.modal-overlay.mtg { display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 1000; }
+.mtg .modal-card { display: flex; flex-direction: column; width: 100%; max-width: 460px; max-height: 90vh; border-radius: 14px; background: var(--card-bg, #fff); color: var(--text-h, #20243a); text-align: left; overflow: hidden; }
+html[data-theme='dark'] .mtg .modal-card { background: #1b1f27; }
+.mtg .modal-card.wide { max-width: 640px; }
+.mtg .modal-head, .mtg .modal-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 18px; }
+.mtg .modal-foot { justify-content: flex-end; }
+.mtg .modal-head h2, .mtg h3 { margin: 0; font-size: 17px; }
+.mtg .modal-body { display: flex; flex-direction: column; gap: 14px; padding: 4px 18px; overflow-y: auto; }
+.mtg label { display: grid; gap: 4px; font-size: 12px; font-weight: 600; }
+.mtg input, .mtg select { min-width: 0; padding: 9px 10px; border: 1px solid var(--border, #d1d5db); border-radius: 8px; background: transparent; color: inherit; font: inherit; }
+.mtg select option { color: #111; }
+.mtg input.invalid { border-color: #dc2626; }
+.mtg button { font: inherit; cursor: pointer; }
+.mtg button:disabled { opacity: .5; cursor: not-allowed; }
+.mtg .modal-close, .mtg .attendee-add, .mtg .attendee-remove { display: grid; place-items: center; padding: 6px; border: 1px solid var(--border, #d1d5db); border-radius: 8px; background: none; color: inherit; }
+.mtg .btn-ghost, .mtg .btn-primary { padding: 9px 16px; border-radius: 9px; border: 1px solid var(--border, #d1d5db); background: none; color: inherit; font-weight: 700; }
+.mtg .btn-primary { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+.mtg-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mtg .md-facts { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; font-size: 13px; }
+.mtg .md-facts > * { display: flex; align-items: center; gap: 5px; }
+.mtg .meeting-company { font-size: 12px; color: #64748b; }
+.mtg .prio-pill { text-transform: capitalize; }
+.mtg .prio-pill.high { color: #dc2626; }
+.mtg .prio-pill.medium { color: #d97706; }
+.mtg .prio-pill.low { color: #059669; }
+.mtg .attendee-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-weight: 700; font-size: 13px; }
+.mtg .md-attendees { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.mtg .md-attendee { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.mtg .mom-attendee-text { display: grid; min-width: 0; }
+.mtg .avatar { display: grid; place-items: center; flex: 0 0 32px; height: 32px; border-radius: 50%; color: #fff; font-size: 12px; font-weight: 700; }
+.mtg .attendee-block { margin-bottom: 8px; }
+.mtg .attendee-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; }
+.mtg .field-error, .mtg .error-message { color: #dc2626; }
+.mtg .success-message { color: #059669; }
+.mtg-page { display: flex; flex-direction: column; gap: 16px; text-align: left; }
+.mtg-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.mtg-head h1, .mtg-page h2 { margin: 0 0 8px; }
+.mtg-page h2 { font-size: 14px; }
+.mtg-add { display: inline-flex; align-items: center; gap: 6px; padding: 9px 14px; border: 0; border-radius: 9px; background: #4f46e5; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.mtg .x-field { display: grid; gap: 4px; font-size: 12px; font-weight: 600; }
+.mtg .req { color: #dc2626; font-style: normal; }
+.mtg .field-error { font-size: 11px; font-weight: 400; }
+.mtg fieldset { display: flex; flex-direction: column; gap: 18px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.mtg .meeting-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mtg .mom-section { display: flex; flex-direction: column; gap: 8px; }
+.mtg .mom-row { display: grid; gap: 8px; align-items: center; }
+.mtg .mom-row.point { grid-template-columns: 22px minmax(0, 1fr) auto; }
+.mtg .mom-row.step { grid-template-columns: minmax(0, 1fr) 150px auto; }
+.mtg .mom-attendee { display: flex; align-items: center; gap: 10px; padding: 8px; border: 1px solid var(--border, #e5e7eb); border-radius: 10px; }
+.mtg .mom-attendee .mom-attendee-text { flex: 1; }
+.mtg .mom-attendee.absent b { text-decoration: line-through; }
+.mtg .mom-avatar { background: #4f46e5; }
+.mtg .mom-attend-toggle, .mtg .priority-group { display: flex; gap: 8px; }
+.mtg .mom-attend-toggle button, .mtg .priority-btn { display: flex; align-items: center; gap: 5px; padding: 7px 10px; border: 1px solid var(--border, #d1d5db); border-radius: 8px; background: none; color: inherit; }
+.mtg .mom-attend-toggle .present.on, .mtg .priority-btn.low.on { background: #059669; color: #fff; }
+.mtg .mom-attend-toggle .absent.on, .mtg .priority-btn.high.on { background: #dc2626; color: #fff; }
+.mtg .priority-btn.medium.on { background: #d97706; color: #fff; }
+.mtg .mom-banner { margin: 0; padding: 8px 12px; border: 1px solid #d97706; border-radius: 8px; color: #d97706; font-size: 13px; }
+.mtg [hidden] { display: none; }
+.mom-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; font-size: 13px; }
+.mom-grid h4 { margin: 0 0 6px; }
+.mom-grid .plain { padding: 0; list-style: none; }
+.mom-grid .plain li { display: flex; gap: 6px; align-items: center; }
+.mom-grid .att-out-text { text-decoration: line-through; }
+.mtg-tabs { display: flex; gap: 8px; }
+.mtg-tabs button { padding: 7px 14px; border: 1px solid var(--border, #e5e7eb); border-radius: 999px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.mtg-tabs button[aria-pressed='true'] { background: #4f46e5; color: #fff; }
+.mtg-record { padding: 10px 12px; border: 1px solid var(--border, #e5e7eb); border-radius: 10px; }
+.mtg-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; text-align: left; }
+.mtg-card { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--border, #e5e7eb); border-radius: 12px; }
+.mtg-date { display: grid; place-items: center; width: 46px; padding: 6px 0; border-radius: 10px; background: rgba(79, 70, 229, .1); font-size: 11px; }
+.mtg-date b { font-size: 18px; }
+.mtg-body { display: grid; gap: 3px; flex: 1 1 180px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 12px; text-align: left; cursor: pointer; }
+.mtg-body strong { font-size: 14px; }
+.mtg-avatars { display: flex; gap: 4px; }
+.mtg-avatars i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #64748b; color: #fff; font-size: 10px; font-style: normal; }
+.mtg-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.mtg-actions button { display: flex; align-items: center; gap: 5px; padding: 8px 12px; border: 1px solid var(--border, #d1d5db); border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.mtg-actions .mtg-join { background: #4f46e5; border-color: #4f46e5; color: #fff; }
+.mtg-actions button:disabled { opacity: .45; cursor: not-allowed; }
