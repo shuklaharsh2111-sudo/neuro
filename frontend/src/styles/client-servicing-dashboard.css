@@ -1022,3 +1022,75 @@ html[data-theme='dark'] .cs-upcoming-brands {
         grid-template-columns: 1fr;
     }
 }
+.cs-task-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.cs-overdue-date-filter {
+    min-width: 115px;
+    max-width: 145px;
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid var(--line, #e2e8f0);
+    border-radius: 8px;
+    background: var(--card, #fff);
+    color: var(--text-h, #20243a);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    outline: none;
+}
+
+.cs-overdue-date-filter:focus {
+    border-color: #6366f1;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
+}
+
+@media (max-width: 520px) {
+    .cs-task-header-actions {
+        gap: 6px;
+    }
+
+    .cs-overdue-date-filter {
+        min-width: 95px;
+        max-width: 110px;
+        padding: 0 5px;
+        font-size: 11px;
+    }
+}
+
+/* Dark Theme - Overdue Date Filter */
+[data-theme="dark"] .cs-overdue-date-filter,
+.dark .cs-overdue-date-filter,
+.theme-dark .cs-overdue-date-filter {
+    background: #1e2435;
+    color: #e2e8f0;
+    border-color: rgba(148, 163, 184, 0.25);
+    color-scheme: dark;
+}
+
+[data-theme="dark"] .cs-overdue-date-filter option,
+.dark .cs-overdue-date-filter option,
+.theme-dark .cs-overdue-date-filter option {
+    background: #1e2435;
+    color: #e2e8f0;
+}
+
+[data-theme="dark"] .cs-overdue-date-filter:focus,
+.dark .cs-overdue-date-filter:focus,
+.theme-dark .cs-overdue-date-filter:focus {
+    border-color: #818cf8;
+    box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.18);
+}
+
+/* Smooth theme transition */
+.cs-overdue-date-filter {
+    transition:
+        background 0.25s ease,
+        color 0.25s ease,
+        border-color 0.25s ease,
+        box-shadow 0.25s ease;
+}

@@ -49,6 +49,23 @@ const getToday = () => {
     return `${year}-${month}-${day}`
 }
 
+const getWeekRange = (offset = 0) => {
+    const date = new Date()
+    date.setHours(12, 0, 0, 0)
+
+    const mondayOffset = (date.getDay() + 6) % 7
+    date.setDate(date.getDate() - mondayOffset + (offset * 7))
+
+    const start = getLocalDateKey(date)
+
+    date.setDate(date.getDate() + 6)
+
+    return {
+        start,
+        end: getLocalDateKey(date),
+    }
+}
+
 const getDateKey = value => {
     if (!value) return ''
     if (typeof value === 'string') return value.slice(0, 10)
@@ -166,6 +183,7 @@ function TaskPanel({
     onOpen,
     emptyText,
     className = '',
+    headerAction = null,
 }) {
     const groups = useMemo(() => {
         const map = new Map()
@@ -195,7 +213,11 @@ function TaskPanel({
                     <span className="cs-panel-eyebrow">{eyebrow}</span>
                     <h3>{title}</h3>
                 </div>
-                <span className="cs-task-total">{tasks.length}</span>
+
+                <div className="cs-task-header-actions">
+                    {headerAction}
+                    <span className="cs-task-total">{tasks.length}</span>
+                </div>
             </div>
 
             <div className="cs-box-body">
@@ -412,6 +434,7 @@ export default function ClientServicingDashboard({
     onTaskSaved,
 }) {
     const [selectedBrandId, setSelectedBrandId] = useState(null)
+    const [overduePeriod, setOverduePeriod] = useState('all')
     const [openTask, setOpenTask] = useState(null)
     const [upcomingBrands, setUpcomingBrands] = useState([])
     const [upcomingLoading, setUpcomingLoading] = useState(true)
@@ -530,25 +553,47 @@ export default function ClientServicingDashboard({
 
     const today = getToday()
 
-    const overdueTasks = useMemo(
-        () => uniqueTasks(
+    const overdueTasks = useMemo(() => {
+        let startDate = ''
+        let endDate = today
+
+        if (overduePeriod === 'today') {
+            startDate = today
+        } else if (overduePeriod === 'lastWeek') {
+            const range = getWeekRange(-1)
+            startDate = range.start
+            endDate = range.end
+        } else if (overduePeriod === 'thisWeek') {
+            const range = getWeekRange(0)
+            startDate = range.start
+            endDate = range.end
+        } else if (overduePeriod === 'nextWeek') {
+            const range = getWeekRange(1)
+            startDate = range.start
+            endDate = range.end
+        }
+
+        return uniqueTasks(
             visibleTasks
                 .filter(task => {
                     const status = String(task.status || '').toLowerCase()
                     const dueDate = getDateKey(task.dueDate)
 
-                    return (
-                        dueDate &&
-                        dueDate <= today &&
-                        !['completed', 'approved'].includes(status)
-                    )
+                    if (!dueDate || ['completed', 'approved'].includes(status)) {
+                        return false
+                    }
+
+                    if (overduePeriod === 'all') {
+                        return dueDate <= today
+                    }
+
+                    return dueDate >= startDate && dueDate <= endDate
                 })
                 .sort((a, b) =>
                     getDateKey(a.dueDate).localeCompare(getDateKey(b.dueDate))
                 )
-        ),
-        [visibleTasks, today]
-    )
+        )
+    }, [visibleTasks, today, overduePeriod])
 
     const getTaskCompany = task => {
         const companyId = getId(task.company)
@@ -654,8 +699,22 @@ export default function ClientServicingDashboard({
                     tasks={overdueTasks}
                     companies={assignedBrands}
                     onOpen={openTaskModal}
-                    emptyText="No overdue or due-today tasks."
+                    emptyText="No tasks available for this date range."
                     className="cs-overdue-panel"
+                    headerAction={
+                        <select
+                            className="cs-overdue-date-filter"
+                            value={overduePeriod}
+                            onChange={e => setOverduePeriod(e.target.value)}
+                            aria-label="Filter tasks by due date"
+                        >
+                            <option value="all">All</option>
+                            <option value="today">Today</option>
+                            <option value="lastWeek">Last Week</option>
+                            <option value="thisWeek">This Week</option>
+                            <option value="nextWeek">Next Week</option>
+                        </select>
+                    }
                 />
 
                 <MeetingsPanel companies={companies} />
@@ -786,4 +845,4 @@ export default function ClientServicingDashboard({
             )}
         </main>
     )
-}
+}
