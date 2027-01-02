@@ -446,9 +446,6 @@ export default function MusicPlayer() {
                         </div>
                     )}
 
-                    <div className="music-player__footer">
-                        Powered by YouTube
-                    </div>
                 </div>
             )}
         </div>
