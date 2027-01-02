@@ -9,7 +9,7 @@ import NewTaskModal from './NewTaskModal'
 import TaskCards from './TaskCards'
 import { canCreateTask } from '../utils/roles'
 import { isMine, boxOf } from '../utils/myTasks'
-import { getCompanyOverdueTasks } from '../data/dashboardData'
+import { getCompanyOverdueTasks, getBrandHealth, HEALTH_META } from '../data/dashboardData'
 import '../styles/taskboard.css'
 
 // [label, color, task status in the database]. A stage without a status is not recorded by the app yet.
@@ -54,6 +54,9 @@ export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved,
   const overdueIds = new Set(overdue.map(t => t.id))
   const overdueList = mine.filter(t => overdueIds.has(t.id))
   const groups = columnsOnly ? GROUPS : MY_GROUPS
+  // Company health slices: how many brands are healthy, need attention, are at risk or have no tasks.
+  const health = Object.entries(HEALTH_META).map(([key, { label, color }]) => (
+    { label, color, tasks: companies.filter(c => getBrandHealth(tasks, c.id).key === key) }))
   const count = status => {
     if (status === 'total') return mine.length
     if (status === 'overdue') return overdue.length
@@ -111,8 +114,10 @@ export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved,
             )}
             {publishing && <PublishWeek tasks={mine} brandOf={brandOf} onOpen={setOpen} />}
             {columnsOnly && !split && <section className="tb-card"><StageBars stages={stages} /></section>}
-            <div className={split ? 'mt-split' : undefined}>
-            {split && <section className="tb-card"><StageChart stages={shown} /></section>}
+            <div className={split ? `mt-split${publishing ? ' mt-split--health' : ''}` : undefined}>
+            {split && (publishing
+              ? <section className="tb-card mt-health"><h2>COMPANY HEALTH</h2><StageChart stages={health} label="Company health" /></section>
+              : <section className="tb-card"><StageChart stages={shown} /></section>)}
             <div className="mt">
               {shown.map(stage => (
                 <section key={stage.label} id={columnsOnly ? undefined : `mt-${stage.status}`} className="mt-col"

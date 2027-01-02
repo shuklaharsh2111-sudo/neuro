@@ -152,7 +152,9 @@ html[data-theme='dark'] .tb { --tb-bg: #1b1d22; }
 
 .mt-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 14px; }
 .mt-split > .tb-card { min-width: 0; }
-@media (max-width: 900px) { .mt-split { grid-template-columns: 1fr; } }
+.mt-split--health { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.mt-health { order: 1; }
+@media (max-width: 900px) { .mt-split, .mt-split--health { grid-template-columns: 1fr; } }
 .pw-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
 .pw-bar h2 { margin: 0 auto 0 0; }
 .pw-bar button, .pw-bar input { display: flex; align-items: center; gap: 4px; padding: 6px 10px; border: 1px solid var(--border, #e5e7eb); border-radius: 8px; background: none; color: inherit; font: inherit; font-size: 12px; }

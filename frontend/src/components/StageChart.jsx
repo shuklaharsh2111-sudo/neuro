@@ -7,7 +7,7 @@ import { CanvasRenderer } from 'echarts/renderers'
 echarts.use([PieChart, LegendComponent, TitleComponent, TooltipComponent, CanvasRenderer])
 
 // Animated pie chart: one slice per stage that has tasks.
-export default function StageChart({ stages }) {
+export default function StageChart({ stages, label = 'Tasks by stage' }) {
   const box = useRef(null)
   const chart = useRef(null)
 
@@ -23,7 +23,7 @@ export default function StageChart({ stages }) {
   useEffect(() => {
     const rows = JSON.parse(data).filter(r => r[1] > 0)
     chart.current.setOption({
-      title: { show: !rows.length, text: 'No tasks yet', left: 'center', top: 'middle', textStyle: { color: '#94a3b8', fontSize: 13, fontWeight: 500 } },
+      title: { show: !rows.length, text: 'Nothing to show yet', left: 'center', top: 'middle', textStyle: { color: '#94a3b8', fontSize: 13, fontWeight: 500 } },
       tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
       legend: { bottom: 0, icon: 'circle', textStyle: { color: '#64748b', fontSize: 11 } },
       series: [{
@@ -34,5 +34,5 @@ export default function StageChart({ stages }) {
     }, true)
   }, [data])
 
-  return <div ref={box} style={{ width: '100%', height: 300 }} role="img" aria-label="Tasks by stage" />
+  return <div ref={box} style={{ width: '100%', height: 300 }} role="img" aria-label={label} />
 }
