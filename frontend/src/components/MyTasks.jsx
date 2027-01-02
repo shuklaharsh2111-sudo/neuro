@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Plus } from 'lucide-react'
+import { CirclePlus, Loader, ShieldCheck, Clock, BadgeCheck, XCircle, RotateCcw, Send, Truck, Flag } from 'lucide-react'
+import StatCard from './StatCard'
 import StageChart from './StageChart'
 import StageBars from './StageBars'
 import PublishWeek from './PublishWeek'
@@ -24,6 +25,11 @@ const MY_GROUPS = [
   { id: 'status', title: 'Task Status', stages: [['Pending Approval', '#f97316', 'pending'], ['Approved', '#10b981', 'approved'], ['Rejected', '#ef4444', 'rejected'], ['Revision', '#f59e0b', 'revision']] },
   { id: 'finished', title: 'Finished', stages: [['Finished', '#0d9488', 'finished']] },
 ]
+
+const ICONS = {
+  New: CirclePlus, WIP: Loader, QC: ShieldCheck, 'Pending Approval': Clock, Approved: BadgeCheck, Rejected: XCircle,
+  Revision: RotateCcw, Published: Send, 'Vendor Management': Truck, Finished: Flag,
+}
 
 // Count badges, one array per row: [label, chip style, task status in the database].
 const BADGES = [
@@ -98,10 +104,19 @@ export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved,
             {columnsOnly && !split && <section className="tb-card"><StageBars stages={stages} /></section>}
             <div className={split ? 'mt-split' : undefined}>
             {split && <section className="tb-card"><StageChart stages={shown} /></section>}
-            <div className="tb-card mt">
+            <div className="mt">
               {shown.map(stage => (
                 <section key={stage.label} className="mt-col" style={{ '--stage': stage.color }}>
-                  <h3>{stage.label.toUpperCase()}<b>{stage.tasks.length}</b></h3>
+                  <StatCard label={stage.label} value={stage.tasks.length} icon={ICONS[stage.label]}
+                    onAction={stage.label === 'New' && canCreateTask(user) ? () => setPicking(!picking) : undefined}
+                    actionLabel="Add new task" />
+                  {stage.label === 'New' && picking && (
+                    <div className="mt-add">
+                      {companies.map(c => (
+                        <button key={c.id} type="button" onClick={() => { setNewFor(c); setPicking(false) }}>{c.name}</button>
+                      ))}
+                    </div>
+                  )}
                   <div className="mt-list">
                     {stage.tasks.map(task => {
                       const brand = brandOf(task)
@@ -111,14 +126,6 @@ export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved,
                     })}
                     {!stage.tasks.length && <p className="muted">No tasks</p>}
                   </div>
-                  {stage.label === 'New' && canCreateTask(user) && (
-                    <div className="mt-add">
-                      <button type="button" onClick={() => setPicking(!picking)}><Plus size={14} /> Add task</button>
-                      {picking && companies.map(c => (
-                        <button key={c.id} type="button" onClick={() => { setNewFor(c); setPicking(false) }}>{c.name}</button>
-                      ))}
-                    </div>
-                  )}
                 </section>
               ))}
             </div>
