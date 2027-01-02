@@ -503,4 +503,25 @@ router.post('/leaves', protect, async (req, res) => {
   }
 })
 
+// The signed-in person's own uploaded documents. Nobody else's can be asked for.
+router.get('/documents', protect, async (req, res) => {
+  try {
+    const me = await User.findById(req.user._id).select('documents statutory.bankProof').lean()
+    const documents = [...(me?.documents || [])]
+    const proof = me?.statutory?.bankProof
+    if (proof?.url) documents.push({ ...proof, category: 'Bank Proof' })
+    res.json({
+      documents: documents.filter((d) => d.url).map((d) => ({
+        category: d.category || 'Other',
+        name: d.originalName || d.name || d.category || 'Document',
+        url: d.url,
+        uploadedAt: d.uploadedAt || null,
+      })),
+    })
+  } catch (err) {
+    console.error('My documents error:', err)
+    res.status(500).json({ message: 'Unable to load your documents' })
+  }
+})
+
 export default router

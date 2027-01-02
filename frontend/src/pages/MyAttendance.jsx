@@ -123,7 +123,7 @@ export default function MyAttendance() {
       <header className="my-att-header">
         <div>
           <span className="my-att-eyebrow">EMPLOYEE SELF SERVICE</span>
-          <h1>My Attendance</h1>
+          <h1>My HR</h1>
           <p>Track your daily presence, working hours and leave requests.</p>
         </div>
         <div className="my-att-header-actions">
@@ -289,8 +289,49 @@ export default function MyAttendance() {
         )}
       </section>
 
+      <MyDocuments reload={reload} />
+
       {openLeave && <LeaveDetailsModal leave={openLeave} onClose={() => setOpenLeave(null)} />}
     </div>
+  )
+}
+
+// Every document uploaded on this person's account.
+function MyDocuments({ reload }) {
+  const [docs, setDocs] = useState(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+    axios.get('/api/my-attendance/documents', api)
+      .then(({ data }) => { if (!cancelled) { setDocs(data.documents); setError('') } })
+      .catch(() => { if (!cancelled) setError('Could not load your documents. Use refresh to try again.') })
+    return () => { cancelled = true }
+  }, [reload])
+
+  return (
+    <section className="my-att-leaves">
+      <div className="my-att-section-head">
+        <div><h2>My Documents</h2><p>Documents uploaded on your account</p></div>
+      </div>
+      {error ? <div className="my-att-empty">{error}</div>
+        : !docs ? <div className="my-att-empty">Loading documents…</div>
+        : !docs.length ? <div className="my-att-empty">No documents uploaded yet.</div>
+        : (
+          <div className="my-att-leave-list">
+            {docs.map((d) => (
+              <div className="my-att-leave-row" key={d.url}>
+                <div>
+                  <strong>{d.category}</strong>
+                  <span>{d.name}</span>
+                  {d.uploadedAt && <small>Uploaded {new Date(d.uploadedAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</small>}
+                </div>
+                <a className="my-att-btn" href={d.url} target="_blank" rel="noreferrer">View</a>
+              </div>
+            ))}
+          </div>
+        )}
+    </section>
   )
 }
 
