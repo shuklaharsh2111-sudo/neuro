@@ -54,6 +54,14 @@ router.get('/:id/scope', protect, async (req, res) => {
 // ---------------- Playbook: the brand's Do's and Don'ts ----------------
 const LISTS = ['dos', 'donts']
 
+// The department tag and count of a point. Only the ones sent are returned.
+function pointExtras(body = {}) {
+  const extras = {}
+  if ('department' in body) extras.department = String(body.department ?? '').trim().slice(0, 60)
+  if ('count' in body) extras.count = Math.min(999, Math.max(0, Math.trunc(Number(body.count)) || 0))
+  return extras
+}
+
 // The brand, if this user is allowed to see it.
 async function visibleBrand(req) {
   const brand = isValidObjectId(req.params.id) ? await Company.findById(req.params.id).select('name') : null
@@ -70,6 +78,8 @@ async function sendPlaybook(req, res) {
   const view = (list = []) => list.map((p) => ({
     id: String(p._id),
     text: p.text,
+    department: p.department || '',
+    count: p.count || 0,
     canRemove: canRemoveAny(req.user) || String(p.createdBy) === String(req.user._id),
   }))
   res.json({ dos: view(book?.dos), donts: view(book?.donts) })
@@ -87,9 +97,26 @@ router.post('/:id/playbook', protect, async (req, res) => {
   if (!LISTS.includes(list) || !text) return res.status(400).json({ message: 'Write the point first' })
   await Playbook.updateOne(
     { company: req.params.id },
-    { $push: { [list]: { text, createdBy: req.user._id } } },
+    { $push: { [list]: { text, ...pointExtras(req.body), createdBy: req.user._id } } },
     { upsert: true },
   )
+  await sendPlaybook(req, res)
+})
+
+// Change a point's department tag or count. Same rights as removing it.
+router.patch('/:id/playbook/:list/:pointId', protect, async (req, res) => {
+  const { list, pointId } = req.params
+  if (!(await visibleBrand(req)) || !LISTS.includes(list) || !isValidObjectId(pointId)) {
+    return res.status(404).json({ message: 'Point not found' })
+  }
+  const extras = Object.entries(pointExtras(req.body))
+  if (extras.length) {
+    const match = { _id: pointId, ...(canRemoveAny(req.user) ? {} : { createdBy: req.user._id }) }
+    await Playbook.updateOne(
+      { company: req.params.id, [list]: { $elemMatch: match } },
+      { $set: Object.fromEntries(extras.map(([key, value]) => [`${list}.$.${key}`, value])) },
+    )
+  }
   await sendPlaybook(req, res)
 })
 
