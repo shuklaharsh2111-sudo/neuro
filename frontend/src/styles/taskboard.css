@@ -102,7 +102,7 @@ html[data-theme='dark'] .tb { --tb-bg: #1b1d22; }
 .bc-col header b { font-size: 12px; padding: 2px 8px; border-radius: 6px; background: rgba(100,116,139,.1); }
 .bc-list { flex: 1; display: grid; gap: 8px; align-content: start; max-height: 320px; overflow-y: auto; border-top: 1px solid var(--border, #eef0f4); padding-top: 12px; }
 .bc-add { display: flex; justify-content: center; align-items: center; gap: 6px; padding: 10px 0 0; border: 0; border-top: 1px solid var(--border, #eef0f4); background: none; color: inherit; font-size: 12px; font-family: inherit; cursor: pointer; }
-.mt-group { display: flex; flex-direction: column; gap: 10px; }
+.mt-group { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 14px; background: var(--tb-bg, #fff); border: 1px solid var(--border, #e5e7eb); border-radius: 18px; }
 .mt-group > h2 { margin: 6px 0 0; font-size: 15px; color: var(--text-h, #0f172a); }
 .mt-group > h2 span { margin-left: 8px; padding: 2px 8px; font-size: 11px; font-weight: 500; border-radius: 6px; background: rgba(100,116,139,.1); }
 .mt { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); gap: 12px; align-items: start; overflow-x: auto; }
