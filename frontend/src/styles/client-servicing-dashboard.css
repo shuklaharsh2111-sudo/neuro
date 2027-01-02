@@ -128,16 +128,58 @@
   border: 1px solid #d1d5db;
 }
 
+/* Brand Health - Thick Outer Ring + Gap + Glow */
+
 .cs-brand-health {
-  position: relative;
-  border: 3px solid var(--health-color, #9ca3af) !important;
-  box-shadow: 0 0 0 3px var(--card-bg, #fff);
-  transition: border-color .25s ease, box-shadow .25s ease;
+    position: relative;
+    border: 1px solid var(--border, #e5e7eb) !important;
+    box-shadow:
+        0 0 0 5px var(--card-bg, #fff),
+        0 0 0 9px var(--health-color, #9ca3af),
+        0 0 15px color-mix(in srgb, var(--health-color) 65%, transparent),
+        0 0 26px color-mix(in srgb, var(--health-color) 35%, transparent);
+    animation: cs-brand-health-pulse 1.8s ease-in-out infinite;
+    will-change: box-shadow, filter;
+}
+
+@keyframes cs-brand-health-pulse {
+    0%, 100% {
+        box-shadow:
+            0 0 0 5px var(--card-bg, #fff),
+            0 0 0 9px var(--health-color, #9ca3af),
+            0 0 12px color-mix(in srgb, var(--health-color) 50%, transparent),
+            0 0 20px color-mix(in srgb, var(--health-color) 30%, transparent);
+        filter: brightness(1);
+    }
+
+    50% {
+        box-shadow:
+            0 0 0 5px var(--card-bg, #fff),
+            0 0 0 12px var(--health-color, #9ca3af),
+            0 0 19px color-mix(in srgb, var(--health-color) 90%, transparent),
+            0 0 32px color-mix(in srgb, var(--health-color) 65%, transparent);
+        filter: brightness(1.2);
+    }
 }
 
 .cs-brand-button:hover .cs-brand-health {
-  box-shadow: 0 0 0 3px var(--card-bg, #fff),
-    0 0 10px color-mix(in srgb, var(--health-color) 35%, transparent);
+    animation-duration: 1s;
+}
+
+.cs-brand-button:hover .cs-brand-health {
+    animation-duration: 1s;
+}
+
+.cs-brand-button:hover .cs-brand-health {
+    animation-duration: 1s;
+}
+
+.cs-brand-button:hover .cs-brand-health {
+    animation-duration: 1s;
+}
+
+.cs-brand-button:hover .cs-brand-health {
+    animation-duration: 1s;
 }
 
 /* Top row: Overdue + Meetings */
@@ -519,9 +561,14 @@ html[data-theme='dark'] .cs-brand-health {
   box-shadow: 0 0 0 3px var(--card-bg, #1b1f27);
 }
 
+html[data-theme='dark'] .cs-brand-health {
+    box-shadow:
+        0 0 0 3px var(--card-bg, #1b1f27),
+        0 0 10px color-mix(in srgb, var(--health-color) 45%, transparent);
+}
+
 html[data-theme='dark'] .cs-brand-button:hover .cs-brand-health {
-  box-shadow: 0 0 0 3px var(--card-bg, #1b1f27),
-    0 0 10px color-mix(in srgb, var(--health-color) 35%, transparent);
+    animation-duration: 1s;
 }
 
 html[data-theme='dark'] .cs-brand-placeholder {
@@ -1034,8 +1081,8 @@ html[data-theme='dark'] .cs-upcoming-brands {
 }
 
 .cs-overdue-date-filter {
-    min-width: 115px;
-    max-width: 145px;
+    min-width: 190px;
+    max-width: 240px;
     height: 34px;
     padding: 0 10px;
     border: 1px solid var(--line, #e2e8f0);
@@ -1112,3 +1159,147 @@ html[data-theme='dark'] .cs-upcoming-brands {
 .cs-team-hit span { position: absolute; bottom: calc(100% + 4px); left: 50%; z-index: 5; display: grid; width: max-content; max-width: 190px; padding: 6px 10px; border-radius: 8px; background: #0f172a; color: #fff; font-size: 11px; text-align: left; transform: translateX(-50%); visibility: hidden; pointer-events: none; }
 .cs-team-hit:hover i, .cs-team-hit:focus i { opacity: 1; }
 .cs-team-hit:hover span, .cs-team-hit:focus span { visibility: visible; }
+
+.cs-overdue-date-navigation {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.cs-overdue-date-arrow {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--line, #e2e8f0);
+    border-radius: 8px;
+    background: var(--card, #ffffff);
+    color: var(--text-h, #20243a);
+    cursor: pointer;
+    transition: background 0.2s ease, color 0.2s ease,
+        border-color 0.2s ease, transform 0.2s ease;
+}
+
+.cs-overdue-date-arrow:hover:not(:disabled) {
+    background: var(--primary, #3949ab);
+    color: #ffffff;
+    border-color: var(--primary, #3949ab);
+    transform: translateY(-1px);
+}
+
+.cs-overdue-date-arrow:active:not(:disabled) {
+    transform: scale(0.95);
+}
+
+.cs-overdue-date-arrow:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.cs-overdue-date-label {
+    min-width: 175px;
+    text-align: center;
+    color: var(--text-h, #20243a);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+    .cs-overdue-date-navigation {
+        gap: 5px;
+    }
+
+    .cs-overdue-date-label {
+        min-width: 145px;
+        font-size: 11px;
+    }
+}
+
+/* Overdue Date Navigation - Light & Dark Theme */
+
+.cs-overdue-date-navigation {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.cs-overdue-date-arrow {
+    width: 32px;
+    height: 32px;
+    flex: 0 0 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid var(--border, #e5e7eb);
+    border-radius: 9px;
+    background: var(--card-bg, #ffffff);
+    color: var(--text-h, #20243a);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.cs-overdue-date-arrow:hover:not(:disabled) {
+    background: var(--hover, rgba(57, 73, 171, 0.09));
+    border-color: var(--primary, #3949ab);
+    color: var(--primary, #3949ab);
+}
+
+.cs-overdue-date-arrow:active:not(:disabled) {
+    transform: scale(0.94);
+}
+
+.cs-overdue-date-arrow:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.cs-overdue-date-arrow:focus-visible {
+    outline: 2px solid var(--primary, #3949ab);
+    outline-offset: 2px;
+}
+
+.cs-overdue-date-label {
+    min-width: 175px;
+    text-align: center;
+    color: var(--text-h, #20243a);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* Dark Theme */
+html[data-theme='dark'] .cs-overdue-date-arrow {
+    background: var(--card-bg, #1b1f27);
+    border-color: var(--border, #2d333d);
+    color: var(--text-h, #eef0f4);
+}
+
+html[data-theme='dark'] .cs-overdue-date-arrow:hover:not(:disabled) {
+    background: var(--hover, #262b35);
+    border-color: var(--primary, #8b9aff);
+    color: var(--primary, #a5b4fc);
+}
+
+html[data-theme='dark'] .cs-overdue-date-label {
+    color: var(--text-h, #eef0f4);
+}
+
+@media (max-width: 520px) {
+    .cs-overdue-date-navigation {
+        gap: 5px;
+    }
+
+    .cs-overdue-date-label {
+        min-width: 145px;
+        font-size: 11px;
+    }
+}
