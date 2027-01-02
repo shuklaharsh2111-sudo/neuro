@@ -9,7 +9,7 @@ import NewTaskModal from './NewTaskModal'
 import TaskCards from './TaskCards'
 import { canCreateTask } from '../utils/roles'
 import { isMine, boxOf } from '../utils/myTasks'
-import { getCompanyOverdueTasks } from '../data/dashboardData'
+import { getCompanyOverdueTasks, getBrandHealth, HEALTH_META } from '../data/dashboardData'
 import '../styles/taskboard.css'
 
 // [label, color, task status in the database]. A stage without a status is not recorded by the app yet.
@@ -40,6 +40,13 @@ const BADGES = [
 export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved, columnsOnly = false }) {
   const [open, setOpen] = useState(null)
   const [picking, setPicking] = useState(false)
+  const [filter, setFilter] = useState('') // status of the chip last clicked
+  // A chip click scrolls to its column (or the red Overdue box) and outlines it.
+  const goTo = status => {
+    setFilter(status === 'total' ? '' : status)
+    document.getElementById(`mt-${status}`)?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'nearest' })
+  }
+  const mark = status => (filter === status ? { outline: '2px solid #4f46e5', outlineOffset: -2 } : undefined)
   const [newFor, setNewFor] = useState(null)
   const mine = tasks.filter(t => isMine(t, user))
   const brandOf = task => companies.find(c => c.id === task.company)
@@ -47,6 +54,9 @@ export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved,
   const overdueIds = new Set(overdue.map(t => t.id))
   const overdueList = mine.filter(t => overdueIds.has(t.id))
   const groups = columnsOnly ? GROUPS : MY_GROUPS
+  // Company health slices: how many brands are healthy, need attention, are at risk or have no tasks.
+  const health = Object.entries(HEALTH_META).map(([key, { label, color }]) => (
+    { label, color, tasks: companies.filter(c => getBrandHealth(tasks, c.id).key === key) }))
   const count = status => {
     if (status === 'total') return mine.length
     if (status === 'overdue') return overdue.length
@@ -61,9 +71,11 @@ export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved,
         {BADGES.map(row => (
           <div key={row[0][0]} style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(110px, 1fr))', gap: 6 }}>
             {row.map(([label, tone, status]) => (
-              <div key={label} className={`tb-chip tb-chip--${tone}`} style={{ cursor: 'default' }}>
+              <button key={label} type="button" className={`tb-chip tb-chip--${tone}`}
+                aria-pressed={status === 'total' ? !filter : filter === status}
+                onClick={() => goTo(status)}>
                 {label} <b>{count(status)}</b>
-              </div>
+              </button>
             ))}
           </div>
         ))}
@@ -77,20 +89,9 @@ export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved,
         <PerformanceZone zoneOnly user={user} companies={companies} tasks={tasks} onTaskSaved={onTaskSaved} />
       </div>
       </>}
-      {!columnsOnly && (
-        <section className="tb-card mt-overdue">
-          <h2>OVERDUE Tasks<b>{overdueList.length}</b></h2>
-          <div className="mt-overdue__row">
-            {overdueList.map(task => (
-              <TaskCards key={task.id} tasks={[task]} brand={brandOf(task) || {}} onOpen={setOpen} />
-            ))}
-            {!overdueList.length && <p className="muted">No overdue tasks</p>}
-          </div>
-        </section>
-      )}
       {groups.map(group => {
         const stages = group.stages.map(([label, color, status]) => (
-          { label, color, tasks: status ? mine.filter(t => boxOf(t, user) === status) : [] }))
+          { label, color, status, tasks: status ? mine.filter(t => boxOf(t, user) === status) : [] }))
         const total = stages.reduce((n, st) => n + st.tasks.length, 0)
         // On Task Management, these groups have a pie chart on the left and their columns on the right.
         const publishing = columnsOnly && group.id === 'publishing'
@@ -98,15 +99,29 @@ export default function MyTasks({ user, companies = [], tasks = [], onTaskSaved,
         // Published tasks are in the calendar there, so they get no column or slice.
         const shown = publishing ? stages.filter(st => st.label !== 'Published') : stages
         return (
-          <div key={group.id} className="mt-group">
+          <div key={group.id} id={!columnsOnly && group.id === 'pipeline' ? 'mt-total' : undefined} className="mt-group">
             <h2>{group.title} <span>{total} tasks</span></h2>
+            {!columnsOnly && group.id === 'pipeline' && (
+              <section id="mt-overdue" className="tb-card mt-overdue" style={mark('overdue')}>
+                <h2>OVERDUE Tasks<b>{overdueList.length}</b></h2>
+                <div className="mt-overdue__row">
+                  {overdueList.map(task => (
+                    <TaskCards key={task.id} tasks={[task]} brand={brandOf(task) || {}} onOpen={setOpen} />
+                  ))}
+                  {!overdueList.length && <p className="muted">No overdue tasks</p>}
+                </div>
+              </section>
+            )}
             {publishing && <PublishWeek tasks={mine} brandOf={brandOf} onOpen={setOpen} />}
             {columnsOnly && !split && <section className="tb-card"><StageBars stages={stages} /></section>}
-            <div className={split ? 'mt-split' : undefined}>
-            {split && <section className="tb-card"><StageChart stages={shown} /></section>}
+            <div className={split ? `mt-split${publishing ? ' mt-split--health' : ''}` : undefined}>
+            {split && (publishing
+              ? <section className="tb-card mt-health"><h2>COMPANY HEALTH</h2><StageChart stages={health} label="Company health" /></section>
+              : <section className="tb-card"><StageChart stages={shown} /></section>)}
             <div className="mt">
               {shown.map(stage => (
-                <section key={stage.label} className="mt-col" style={{ '--stage': stage.color }}>
+                <section key={stage.label} id={columnsOnly ? undefined : `mt-${stage.status}`} className="mt-col"
+                  style={{ '--stage': stage.color, ...mark(stage.status) }}>
                   <StatCard label={stage.label} value={stage.tasks.length} icon={ICONS[stage.label]}
                     onAction={stage.label === 'New' && canCreateTask(user) ? () => setPicking(!picking) : undefined}
                     actionLabel="Add new task" />

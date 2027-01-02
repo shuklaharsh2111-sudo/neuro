@@ -6,10 +6,24 @@ import '../styles/taskboard.css'
 
 const SIDES = [['dos', "Do's", '#059669'], ['donts', "Don'ts", '#dc2626']]
 
+const DEPARTMENTS = [
+  'Strategy', 'Creative', 'Social Media', 'Performance Marketing',
+  'Content & Copywriting', 'Video Production', 'Client Servicing',
+  'Business Development', 'Operations', 'HR', 'Finance', 'Technology',
+]
+const EMPTY = { text: '', department: '', count: '' }
+
+const departmentOptions = (
+  <>
+    <option value="">Department</option>
+    {DEPARTMENTS.map((d) => <option key={d}>{d}</option>)}
+  </>
+)
+
 // One brand's Do's (left) and Don'ts (right), each with a box to add points.
 function BrandPlaybook({ brand }) {
   const [book, setBook] = useState(null)
-  const [drafts, setDrafts] = useState({ dos: '', donts: '' })
+  const [drafts, setDrafts] = useState({ dos: EMPTY, donts: EMPTY })
   const [error, setError] = useState('')
   const url = `/api/companies/${brand.id}/playbook`
 
@@ -31,12 +45,14 @@ function BrandPlaybook({ brand }) {
 
   const add = async (e, list) => {
     e.preventDefault()
-    const text = drafts[list].trim()
+    const text = drafts[list].text.trim()
     if (!text) return
-    if (await run(() => axios.post(url, { list, text }, { withCredentials: true }))) {
-      setDrafts((d) => ({ ...d, [list]: '' }))
+    const { department, count } = drafts[list]
+    if (await run(() => axios.post(url, { list, text, department, count }, { withCredentials: true }))) {
+      setDrafts((d) => ({ ...d, [list]: EMPTY }))
     }
   }
+  const draft = (list, change) => setDrafts((d) => ({ ...d, [list]: { ...d[list], ...change } }))
 
   return (
     <>
@@ -44,22 +60,35 @@ function BrandPlaybook({ brand }) {
       <div className="pb">
         {SIDES.map(([list, title, color]) => (
           <section key={list} className="pb-side" style={{ '--side': color }}>
-            <h4>{title}</h4>
-            <ul>
+            <h4>{title} <span className="pb-total">{book?.[list].length ?? 0}</span></h4>
+            <div className="pb-row pb-row--head" aria-hidden="true">
+              <span>Point</span><span>Department</span><span>Count</span><span />
+            </div>
+            <ul className="pb-table">
               {book?.[list].map((point) => (
-                <li key={point.id}>
+                <li key={point.id} className="pb-row">
                   <span>{point.text}</span>
-                  {point.canRemove && (
-                    <button type="button" aria-label={`Remove: ${point.text}`}
-                      onClick={() => run(() => axios.delete(`${url}/${list}/${point.id}`, { withCredentials: true }))}>×</button>
-                  )}
+                  <span>{point.department ? <em className="pb-tag">{point.department}</em> : '—'}</span>
+                  <span>{point.count || '—'}</span>
+                  <span>
+                    {point.canRemove && (
+                      <button type="button" aria-label={`Remove: ${point.text}`}
+                        onClick={() => run(() => axios.delete(`${url}/${list}/${point.id}`, { withCredentials: true }))}>×</button>
+                    )}
+                  </span>
                 </li>
               ))}
             </ul>
             {book && !book[list].length && <p className="muted">No points yet</p>}
-            <form onSubmit={(e) => add(e, list)}>
-              <input value={drafts[list]} maxLength={500} placeholder="Add a point" aria-label={`Add to ${title}`}
-                onChange={(e) => setDrafts((d) => ({ ...d, [list]: e.target.value }))} />
+            <form className="pb-row" onSubmit={(e) => add(e, list)}>
+              <input value={drafts[list].text} maxLength={500} placeholder="Add a point" aria-label={`Add to ${title}`}
+                onChange={(e) => draft(list, { text: e.target.value })} />
+              <select className="pb-dept" value={drafts[list].department} aria-label={`Department for new ${title} point`}
+                onChange={(e) => draft(list, { department: e.target.value })}>
+                {departmentOptions}
+              </select>
+              <input className="pb-count" type="number" min="0" max="999" placeholder="Count" value={drafts[list].count}
+                aria-label={`Count for new ${title} point`} onChange={(e) => draft(list, { count: e.target.value })} />
               <button type="submit">Add</button>
             </form>
           </section>

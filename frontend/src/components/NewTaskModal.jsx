@@ -365,7 +365,11 @@ function BrandDosDonts({ brandId }) {
               <h4>{title}</h4>
               <ul>
                 {book[list].map((point) => (
-                  <li key={point.id}><span>{point.text}</span></li>
+                  <li key={point.id}>
+                    <span>{point.text}</span>
+                    {point.department && <em className="pb-tag">{point.department}</em>}
+                    {point.count > 0 && <b className="pb-tag">×{point.count}</b>}
+                  </li>
                 ))}
               </ul>
               {!book[list].length && <p className="muted">No points yet</p>}
