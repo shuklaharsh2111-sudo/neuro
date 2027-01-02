@@ -54,17 +54,30 @@ export default function Sidebar({ user = {}, isAdmin = false, activeSection = 'd
     { id: 'active-brands', label: 'Active Brands', icon: Activity },
   ]
 
-const employeeItems = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'task-management', label: 'Task Management', icon: ListChecks },
-  { id: 'my-tasks', label: 'My Tasks', icon: ClipboardList },
-  ...(isManager(user) && String(user?.department || '').trim().toLowerCase() !== 'client servicing'
-  ? [{ id: 'team', label: 'My Team', icon: Users }]
-  : []),
-  { id: 'meetings', label: 'Meetings', icon: Video },
-  { id: 'attendance', label: 'HR', icon: CalendarDays },
-  { id: 'playbook', label: 'Playbook', icon: BookOpen }
-]
+const isClientServicing =
+  String(user?.department || '').trim().toLowerCase() === 'client servicing'
+
+const employeeItems = isClientServicing
+  ? [
+      { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+      { id: 'my-tasks', label: 'My Tasks', icon: ClipboardList },
+      { id: 'task-management', label: 'Tasks Management', icon: ListChecks },
+      { id: 'meetings', label: 'Meetings', icon: Video },
+      { id: 'playbook', label: 'Playbook', icon: BookOpen },
+      { id: 'report', label: 'Report', icon: Activity },
+      { id: 'attendance', label: 'HR', icon: CalendarDays },
+    ]
+  : [
+      { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+      { id: 'task-management', label: 'Task Management', icon: ListChecks },
+      { id: 'my-tasks', label: 'My Tasks', icon: ClipboardList },
+      ...(isManager(user)
+        ? [{ id: 'team', label: 'My Team', icon: Users }]
+        : []),
+      { id: 'meetings', label: 'Meetings', icon: Video },
+      { id: 'attendance', label: 'HR', icon: CalendarDays },
+      { id: 'playbook', label: 'Playbook', icon: BookOpen },
+    ]
 
   return (
     <aside className="sidebar">
