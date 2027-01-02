@@ -690,9 +690,6 @@ export default function ClientServicingDashboard({
             <section className="cs-active-brands">
                 <div className="cs-section-header">
                     <div>
-                        <span className="cs-panel-eyebrow">
-                            YOUR PORTFOLIO
-                        </span>
                         <h2>Active Brands</h2>
                     </div>
 
