@@ -1,10 +1,9 @@
 
 import { useEffect, useState } from 'react'
-import { Music2 } from 'lucide-react'
 import ThemeToggle from './ThemeToggle'
 import WaterGlasses from './WaterGlasses'
+import MusicPlayer from './MusicPlayer'
 import '../styles/topnavbar.css'
-
 
 function getGreeting(date) {
   const hour = date.getHours()
@@ -15,6 +14,7 @@ function getGreeting(date) {
 
 export default function TopNavbar({ user, actions = null }) {
   const [now, setNow] = useState(() => new Date())
+
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 1000)
     return () => clearInterval(timer)
@@ -23,12 +23,16 @@ export default function TopNavbar({ user, actions = null }) {
   const name = user?.name || 'User'
   const firstName = name.split(' ')[0]
 
-  const dayText = now.toLocaleDateString('en-IN', { weekday: 'long' })
+  const dayText = now.toLocaleDateString('en-IN', {
+    weekday: 'long'
+  })
+
   const dateText = now.toLocaleDateString('en-IN', {
     day: 'numeric',
     month: 'long',
     year: 'numeric'
   })
+
   const timeText = now.toLocaleTimeString('en-IN', {
     hour: '2-digit',
     minute: '2-digit',
@@ -40,7 +44,7 @@ export default function TopNavbar({ user, actions = null }) {
     <header className="top-navbar">
       <div className="top-navbar__left">
         <h1 className="top-navbar__greeting">
-          {getGreeting(now)}, {firstName} 👋
+          {getGreeting(now)}, {firstName}
         </h1>
 
         <div className="top-navbar__datetime">
@@ -58,15 +62,7 @@ export default function TopNavbar({ user, actions = null }) {
         <div className="top-navbar__controls">
           <div className="top-navbar__icons">
             <ThemeToggle inline />
-
-            <button
-              type="button"
-              className="top-navbar__icon-button"
-              aria-label="Music"
-              title="Music"
-            >
-              <Music2 size={18} />
-            </button>
+            <MusicPlayer />
           </div>
 
           <WaterGlasses />

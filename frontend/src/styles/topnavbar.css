@@ -165,3 +165,119 @@
     gap: 5px;
   }
 }
+
+.top-navbar__music {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 38px;
+  padding: 3px 8px;
+  border: 1px solid var(--line, rgba(120, 130, 160, 0.2));
+  border-radius: 12px;
+  background: var(--surface, rgba(255, 255, 255, 0.06));
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.top-navbar__music-button {
+  width: 29px;
+  height: 29px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-h, inherit);
+  cursor: pointer;
+  transition: background 0.2s ease, transform 0.2s ease;
+}
+
+.top-navbar__music-button:hover {
+  background: rgba(120, 130, 160, 0.15);
+  transform: scale(1.06);
+}
+
+.top-navbar__music-play {
+  background: #3949ab;
+  color: #fff;
+}
+
+.top-navbar__music-play:hover {
+  background: #303f9f;
+}
+
+.top-navbar__music-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-left: 4px;
+  padding-left: 9px;
+  border-left: 1px solid var(--line, rgba(120, 130, 160, 0.2));
+}
+
+.top-navbar__music-thumb {
+  width: 29px;
+  height: 29px;
+  flex-shrink: 0;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+.top-navbar__music-details {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 65px;
+  max-width: 115px;
+  gap: 2px;
+  overflow: hidden;
+}
+
+.top-navbar__music-title,
+.top-navbar__music-artist {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.top-navbar__music-title {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--text-h, inherit);
+}
+
+.top-navbar__music-artist {
+  font-size: 10px;
+  color: var(--text-muted, #888);
+}
+
+@media (max-width: 768px) {
+  .top-navbar__music-details {
+    display: none;
+  }
+
+  .top-navbar__music-info {
+    padding-left: 5px;
+    gap: 4px;
+  }
+}
+
+@media (max-width: 480px) {
+  .top-navbar__music {
+    gap: 2px;
+    padding: 3px 4px;
+  }
+
+  .top-navbar__music-button {
+    width: 25px;
+    height: 27px;
+  }
+
+  .top-navbar__music-thumb {
+    width: 26px;
+    height: 26px;
+  }
+}

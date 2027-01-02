@@ -20,6 +20,7 @@ import { startPurgeJob } from './utils/purgeDeleted.js'
 import holidayRoutes from './routes/holidays.js'
 import { seedHolidays } from './utils/seedHolidays.js'
 import { loadWeeklyOff } from './utils/weeklyOff.js'
+import musicRoutes from './routes/music.js'
 
 const app = express()
 
@@ -45,6 +46,7 @@ app.use('/api/announcements', announcementRoutes)
 app.use('/api/superadmin', superAdminRoutes)
 app.use('/api/my-attendance', myAttendanceRoutes)
 app.use('/api/holidays', holidayRoutes)
+app.use('/api/music', musicRoutes)
 
 app.use(express.static(frontendPath))
 
