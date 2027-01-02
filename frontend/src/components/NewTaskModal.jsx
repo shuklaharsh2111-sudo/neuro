@@ -22,6 +22,7 @@ import { alignMeta } from './DeliverablesTable'
 import FilePreview, { InlinePreview, fileUrl, fmtSize, previewKind } from './FilePreview'
 import { getAutoPriority, daysRemaining } from '../data/dashboardData'
 import { isManager } from '../utils/roles'
+import '../styles/taskboard.css'
 
 const REMINDER_PRESETS = [
   { value: 'none', label: 'No reminder' },
@@ -41,44 +42,6 @@ const initials = (name) =>
     .slice(0, 2)
     .join('')
     .toUpperCase()
-// A numbered list of text inputs (1., 2., 3. …) used for deliverables and competitors.
-function NumberedList({ items, setItems, placeholder, minRows, addLabel, allowAdd = true, onRemove }) {
-  const update = (index, value) =>
-    setItems((prev) => prev.map((item, i) => (i === index ? value : item)))
-  const remove = (index) => {
-    setItems((prev) => prev.filter((_, i) => i !== index))
-    if (onRemove) onRemove(index)
-  }
-  return (
-    <div className="numbered">
-      {items.map((item, index) => (
-        <div key={index} className="numbered__row">
-          <span className="numbered__n">{index + 1}.</span>
-          <input
-            value={item}
-            onChange={(e) => update(index, e.target.value)}
-            placeholder={`${placeholder} ${index + 1}`}
-          />
-          {items.length > minRows && (
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={() => remove(index)}
-              aria-label={`Remove ${index + 1}`}
-            >
-              <X size={14} />
-            </button>
-          )}
-        </div>
-      ))}
-      {allowAdd && (
-        <button type="button" className="link-btn" onClick={() => setItems((prev) => [...prev, ''])}>
-          <Plus size={13} /> {addLabel}
-        </button>
-      )}
-    </div>
-  )
-}
 // Attach files and/or paste links. Used for the reference and for every deliverable.
 function AttachBox({
   files,
@@ -374,6 +337,45 @@ function useBriefFiles({ route, field, initFiles, initMeta, taskId, onSaved }) {
   const hasPending = () => Object.keys(pending.current).length > 0
   return { files, setFiles, meta, status, upload, uploadPending, hasPending }
 }
+// The brand's Do's and Don'ts from its Playbook, read-only.
+function BrandDosDonts({ brandId }) {
+  const [book, setBook] = useState(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+    setBook(null)
+    setError('')
+    axios
+      .get(`/api/companies/${brandId}/playbook`, { withCredentials: true })
+      .then(({ data }) => { if (!cancelled) setBook(data) })
+      .catch(() => { if (!cancelled) setError('Could not load the playbook. Close and try again.') })
+    return () => { cancelled = true }
+  }, [brandId])
+
+  return (
+    <div className="field">
+      <span>Do's and Don'ts</span>
+      {error && <em className="field__error">{error}</em>}
+      {!error && !book && <em className="field__hint">Loading…</em>}
+      {book && (
+        <div className="pb">
+          {[['dos', "Do's", '#059669'], ['donts', "Don'ts", '#dc2626']].map(([list, title, color]) => (
+            <section key={list} className="pb-side" style={{ '--side': color }}>
+              <h4>{title}</h4>
+              <ul>
+                {book[list].map((point) => (
+                  <li key={point.id}><span>{point.text}</span></li>
+                ))}
+              </ul>
+              {!book[list].length && <p className="muted">No points yet</p>}
+            </section>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
 const STATUS_LABEL = {
   new: 'New',
   in_progress: 'Work in Progress',
@@ -489,8 +491,12 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
   // Reference files picked before the task is saved: name -> { file, url }. They are previewed from the
   // browser and uploaded as soon as the task is created.
   const pendingRefs = useRef({})
-  const [deliverables, setDeliverables] = useState(init.deliverables)
-  const [deliverableMeta, setDeliverableMeta] = useState(init.deliverableMeta)
+  // There is no deliverables list in the form. Work is still stored per deliverable, so a task
+  // has one, named after its title. Tasks saved earlier with their own list keep it.
+  const autoDeliverable = init.deliverables.length === 1 &&
+    (!init.deliverables[0].trim() || init.deliverables[0] === init.title)
+  const deliverables = autoDeliverable ? [title.trim()] : init.deliverables
+  const deliverableMeta = init.deliverableMeta
   const [errors, setErrors] = useState({}) // Brief fields that are required but empty
   const [started, setStarted] = useState(false)
   const [taskId, setTaskId] = useState(task?.id ?? null)
@@ -707,17 +713,6 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
       const next = typeof updater === 'function' ? updater(cur[field]) : updater
       return { ...prev, [i]: { ...cur, [field]: next } }
     })
-  // Keep attachments aligned when a deliverable is removed.
-  const shiftSubmissions = (removed) =>
-    setSubmissions((prev) => {
-      const out = {}
-      Object.keys(prev).forEach((k) => {
-        const n = Number(k)
-        if (n < removed) out[n] = prev[k]
-        else if (n > removed) out[n - 1] = prev[k]
-      })
-      return out
-    })
   const toggleMember = (member) =>
     setMembers((prev) =>
       prev.some((x) => x.id === member.id) ? prev.filter((x) => x.id !== member.id) : [...prev, member]
@@ -737,12 +732,6 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
     setCommentText('')
   }
 
-  // Removing a deliverable also removes its uploads and its saved owner, so the rest stay lined up.
-  const removeDeliverableData = (index) => {
-    shiftSubmissions(index)
-    setDeliverableMeta((prev) => prev.filter((_, i) => i !== index))
-  }
-
   const submissionList = () => deliverables.map((_, i) => getSub(i))
   const briefFields = () => ({
     title: title.trim(),
@@ -758,7 +747,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
     deliverableMeta: alignMeta(deliverableMeta, deliverables.length),
   })
 
-  // Required in the Brief: title, finish date, members, objective, description and at least one deliverable.
+  // Required in the Brief: title, finish date, members, objective and description.
   // Reference (files + links) and competitors are optional.
   const validateBrief = () => {
     const found = {}
@@ -768,7 +757,6 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
     if (!members.length) found.members = 'Assign at least one member.'
     if (!isEdit && !objective.trim()) found.objective = 'Add the objective.'
     if (!description.trim()) found.description = 'Add a description.'
-    if (!deliverables.some((d) => d.trim())) found.deliverables = 'Add at least one deliverable.'
     return found
   }
   const checkBrief = () => {
@@ -782,7 +770,7 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
   useEffect(() => {
     if (Object.keys(errors).length) setErrors(validateBrief())
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [title, objective, taskType, dueDate, members, description, deliverables])
+  }, [title, objective, taskType, dueDate, members, description])
 
   const [teamOpen, setTeamOpen] = useState(false)
   const stepAction = async (path, body) => {
@@ -1221,21 +1209,8 @@ export default function NewTaskModal({ user, company, task, onClose, onSaved, re
                   />
                 </div>
 
-                <fieldset disabled={!canEdit} style={{ display: 'contents' }}>
-                {/* 6. List of deliverables */}
-                <div className="field">
-                  <span>List of deliverables *</span>
-                  <NumberedList
-                    items={deliverables}
-                    setItems={setDeliverables}
-                    placeholder="Deliverable"
-                    minRows={1}
-                    addLabel="Add deliverable"
-                    onRemove={removeDeliverableData}
-                  />
-                  {errors.deliverables && <em className="field__error">{errors.deliverables}</em>}
-                </div>
-                </fieldset>
+                {/* The brand's Do's and Don'ts, from its Playbook */}
+                {brandId && <BrandDosDonts brandId={brandId} />}
 
               </div>
             </div>
